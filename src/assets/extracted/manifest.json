@@ -25,6 +25,26 @@
       "type": "fourier_contour",
       "url": "/src/assets/extracted/gemini_silhouette_fourier.json",
       "source": "assets/concepts/gemini_portrait.jpg"
+    },
+    "stardust_curled": {
+      "type": "point_cloud",
+      "url": "/src/assets/extracted/stardust_curled_cloud.json",
+      "source": "assets/concepts/stardust_curled.jpg"
+    },
+    "stardust_portrait": {
+      "type": "point_cloud",
+      "url": "/src/assets/extracted/stardust_portrait_cloud.json",
+      "source": "assets/concepts/stardust_portrait.jpg"
+    },
+    "stardust_chair": {
+      "type": "point_cloud",
+      "url": "/src/assets/extracted/stardust_chair_cloud.json",
+      "source": "assets/concepts/stardust_chair.webp"
+    },
+    "stardust_sprint": {
+      "type": "point_cloud",
+      "url": "/src/assets/extracted/stardust_sprint_cloud.json",
+      "source": "assets/concepts/stardust_sprint.webp"
     }
   }
 }

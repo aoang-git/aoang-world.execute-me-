@@ -1,563 +1,1036 @@
 /**
- * V4.0 Act I (`0x00 // ENV_INIT_GENESIS`, 0.00s – 29.74s)
- * 严格遵循 AGENTS.md 反直白美学与 docs/STORYBOARD_MASTER.md Block 01-03 分镜：
- *   - 0.00s – 1.25s: 纯暗冷启 -> 水平供电母线逐级合闸 -> 1.25s 重鼓点亮 3D 动捕棚顶灯与透视地板
- *   - 1.25s – 3.90s: 八角形光学玻璃安全罩缓缓升起（既是摇篮亦是边界）+ PROTECTI✦N 隐喻排版
- *   - 3.92s – 4.18s: 4.00s 强鼓点瞬闪语域 B 米白三墨 URDF 蓝图板（OBJECT CREATION）
- *   - 4.18s – 7.50s: 真 3D 着色刚体胶囊部件逐件磁吸落位拼装（零火柴人）+ 7.25s 锁合环绕运镜
- *   - 7.50s – 10.00s: 42% 焦点礼让 -> 右侧极简 RL 参数注入列 + 垂直激光扫描 -> 10.00s 异色双孔初亮
- *   - 10.00s – 15.80s: 玻璃罩扩展为广阔测试场，远方地平线亮起唯一不可触及的暖金目标坐标
- *   - 15.88s – 27.60s: 16.00s 爆发前奏 -> 3D 刚体首次承受重力跌倒 (ep=0000 -> 0008) 与幽灵轨迹叠加
- *   - 27.60s – 29.74s: 能量坍缩为四角星奇点 -> 水平拉裂为 Act II 示波器基准电子束
+ * V5.0 Round 2 Scene 1 — ACT I (`00:00.00 – 00:29.74`): Stardust Embodied Awakening × Live FOC/CAN Control
+ * 严格遵循 AGENTS.md V5.0 铁律与二轮导演审片全部 7 项强制标准：
+ *   - 零火柴人、零 rig3d.js 铁管人、零蓝图板人形简笔画（4.00s 采用纯 FOC Clarke/Park d-q 矢量相量板！）
+ *   - 24,000 粒子保色相宝石级真彩星尘 + 5 条连贯 3D 彩色流体星带散射变形（零灰白漂洗、零雪花噪点）
+ *   - 真实星尘粒子径向冲击波位移（彻底移除一切廉价平面几何圆圈/椭圆）
+ *   - stardust_sprint 左缘严格保持 >= 355px，与左侧 28..290px FOC 遥测轨留足 >= 65px 纯黑呼吸净空
+ *   - 绝不镜像反转异色双瞳（左洋红 #FF3E9D / 右暖金 #FFC94A 始终保持经典规范）
  */
 
 import { PALETTE, FONTS, rgba } from '../../engine/theme.js';
-import { clamp, easeInOutCubic, easeOutCubic, easeOutExpo, hash1D, lerp, smoothstep, TAU } from '../../engine/math.js';
+import { clamp, easeInOutCubic, easeOutCubic, hash1D, lerp, smoothstep, TAU } from '../../engine/math.js';
 import { drawStarSpark, stampGlow } from '../opticalDarkroom.js';
-import { createCamera3D, computeAssemblyPose, computeLocomotionPose, renderRig3D } from '../kit/rig3d.js';
-import {
-  drawMocapStudioBackdrop,
-  drawMocapFloor3D,
-  drawGlassContainmentDome3D,
-  drawOpticalScanPlane3D,
-  drawStarGlyphWord,
-} from '../kit/mocapStage.js';
-import { drawUrdfBlueprintPlate, drawInvertedImpactPlate } from '../kit/printPlate.js';
+import { drawStarGlyphWord } from '../kit/mocapStage.js';
+import { drawFocControlBlueprintPlate, drawSimulationPhasePlate } from '../kit/printPlate.js';
+import { renderStardustMorph, drawCrispCrossFlare } from '../kit/stardustMorph.js';
+import { drawFocCanTelemetry } from '../kit/focTelemetry.js';
 
-const INIT_PARAMS = [
-  { key: 'sim.gravity', val: '-9.81 m/s²', col: PALETTE.silverWhite },
-  { key: 'sim.dt', val: '0.002 s', col: PALETTE.silverWhite },
-  { key: 'policy.arch', val: 'ppo_mlp_256', col: PALETTE.phosphorCyan },
-  { key: 'obs.stereo_L', val: '#FF3E9D', col: PALETTE.eyeMagenta },
-  { key: 'obs.stereo_R', val: '#FFC94A', col: PALETTE.eyeGold },
-  { key: 'reward.token', val: '0x46495348', col: PALETTE.warmDawnGold },
-  { key: 'act.purr_hz', val: '26.5 Hz', col: PALETTE.auroraViolet },
-  { key: 'target.xyz', val: '[+12.0, 0.0, 0.0]', col: PALETTE.warmDawnGold },
-];
+// Shot 1 轨道微星尘 (800 pts) 与 Shot 6–8 3D 视差风洞速度线 (120 条) — 零每帧分配
+const ORBIT_SPARK_COUNT = 800;
+const ORBIT_ANG = new Float32Array(ORBIT_SPARK_COUNT);
+const ORBIT_RAD = new Float32Array(ORBIT_SPARK_COUNT);
+const ORBIT_SPD = new Float32Array(ORBIT_SPARK_COUNT);
+const ORBIT_Z = new Float32Array(ORBIT_SPARK_COUNT);
+const ORBIT_COL = new Uint8Array(ORBIT_SPARK_COUNT);
+const ORBIT_SZ = new Float32Array(ORBIT_SPARK_COUNT);
+const ORBIT_PALETTE = ['#9E6BFF', '#5B84FF', '#4CE6FF', '#EEF4FF', '#FF4CA6', '#FFC94A'];
+
+for (let i = 0; i < ORBIT_SPARK_COUNT; i++) {
+  ORBIT_ANG[i] = hash1D(i, 1103) * TAU;
+  ORBIT_RAD[i] = 48 + Math.pow(hash1D(i, 1109), 0.72) * 440;
+  ORBIT_SPD[i] = (0.55 + hash1D(i, 1117) * 1.65) * (hash1D(i, 1123) > 0.18 ? 1 : -1);
+  ORBIT_Z[i] = (hash1D(i, 1129) - 0.5) * 260;
+  const r = hash1D(i, 1151);
+  ORBIT_COL[i] = r < 0.34 ? 0 : r < 0.62 ? 1 : r < 0.82 ? 2 : r < 0.93 ? 3 : r < 0.965 ? 4 : 5;
+  ORBIT_SZ[i] = 1.0 + hash1D(i, 1153) * 1.45;
+}
+
+const WIND_STREAK_COUNT = 110;
+const WIND_X0 = new Float32Array(WIND_STREAK_COUNT);
+const WIND_Y = new Float32Array(WIND_STREAK_COUNT);
+const WIND_DEPTH = new Float32Array(WIND_STREAK_COUNT);
+const WIND_LEN = new Float32Array(WIND_STREAK_COUNT);
+const WIND_COL = new Uint8Array(WIND_STREAK_COUNT);
+const WIND_PALETTE = ['#4CE6FF', '#9B74FF', '#5D86FF', '#FFC94A', '#FF4CA6'];
+
+for (let i = 0; i < WIND_STREAK_COUNT; i++) {
+  WIND_X0[i] = hash1D(i, 2203);
+  WIND_Y[i] = hash1D(i, 2207);
+  WIND_DEPTH[i] = 0.35 + hash1D(i, 2213) * 1.15;
+  WIND_LEN[i] = 22 + hash1D(i, 2221) * 86;
+  const c = hash1D(i, 2237);
+  WIND_COL[i] = c < 0.34 ? 0 : c < 0.68 ? 1 : c < 0.84 ? 2 : c < 0.94 ? 3 : 4;
+}
 
 /**
- * 0.00s – 1.35s：纯暗冷启供电母线逐级合闸（"Switch on the power line"）
+ * 根据实测重鼓时间点生成真实星尘粒子径向行波参数（零几何圆圈，纯粒子物理波！）
  */
-function drawColdPowerBus(ctx, w, h, t) {
-  if (t > 1.55) return;
-  const fadeOut = 1 - smoothstep(1.22, 1.55, t);
-  const cy = h * 0.5;
-  const x0 = w * 0.14;
-  const x1 = w * 0.86;
-  const span = x1 - x0;
-
-  ctx.save();
-  // 未通电时的极细水平暗母线
-  ctx.strokeStyle = rgba('#4A5D82', 0.25 * fadeOut);
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(x0, cy);
-  ctx.lineTo(x1, cy);
-  ctx.stroke();
-
-  // 0.18s 起电压脉冲沿母线由左向右飞驰，依次触发 3 级继电器开关节点
-  const pulseP = clamp((t - 0.14) / 1.08, 0, 1);
-  const headX = lerp(x0, x1, easeOutCubic(pulseP));
-
-  if (pulseP > 0.001) {
-    ctx.globalCompositeOperation = 'lighter';
-    const grad = ctx.createLinearGradient(x0, cy, headX, cy);
-    grad.addColorStop(0, rgba(PALETTE.starBlue, 0.18 * fadeOut));
-    grad.addColorStop(0.75, rgba(PALETTE.phosphorCyan, 0.78 * fadeOut));
-    grad.addColorStop(1, rgba(PALETTE.silverWhite, 0.98 * fadeOut));
-    ctx.strokeStyle = grad;
-    ctx.lineWidth = 2.0;
-    ctx.beginPath();
-    ctx.moveTo(x0, cy);
-    ctx.lineTo(headX, cy);
-    ctx.stroke();
-
-    drawStarSpark(ctx, headX, cy, 22 + pulseP * 14, PALETTE.silverWhite, 0.95 * fadeOut, 0);
-  }
-
-  // 三级真实具身供电轨节点（24V 伺服 / 5V 逻辑 / 3.3V IMU）
-  const relays = [
-    { u: 0.22, label: '24.0V  ACTUATOR_BUS' },
-    { u: 0.54, label: '5.0V   LOGIC_CORE' },
-    { u: 0.84, label: '3.3V   OPT_IMU' },
-  ];
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.font = `500 11.5px ${FONTS.mono}`;
-  ctx.textAlign = 'center';
-  for (const r of relays) {
-    const rx = x0 + span * r.u;
-    const tripped = pulseP >= r.u;
-    ctx.strokeStyle = rgba(tripped ? PALETTE.phosphorCyan : '#4A5D82', (tripped ? 0.85 : 0.3) * fadeOut);
-    ctx.lineWidth = 1.2;
-    ctx.strokeRect(rx - 5, cy - 5, 10, 10);
-    if (tripped) {
-      ctx.fillStyle = rgba(PALETTE.silverWhite, 0.9 * fadeOut);
-      ctx.fillRect(rx - 2, cy - 2, 4, 4);
+function buildParticleShockWaves(t, hitTimes, duration = 0.55, amp = 0.045) {
+  const waves = [];
+  for (let i = 0; i < hitTimes.length; i++) {
+    const dt = t - hitTimes[i];
+    if (dt >= 0 && dt <= duration) {
+      const p = dt / duration;
+      waves.push({
+        r: 0.08 + easeOutCubic(p) * 1.18,
+        width: 0.20,
+        amp: amp * (1 - p),
+        glow: (1 - p) * 0.9,
+      });
     }
-    ctx.fillStyle = rgba(tripped ? PALETTE.silverWhite : '#5E7299', (tripped ? 0.84 : 0.35) * fadeOut);
-    ctx.fillText(r.label, rx, cy + 26);
   }
-
-  // 左上方极简供电电压实时读数
-  const volts = (easeOutCubic(pulseP) * 24.0).toFixed(2);
-  ctx.textAlign = 'left';
-  ctx.fillStyle = rgba(PALETTE.phosphorCyan, 0.78 * fadeOut);
-  ctx.fillText(`> v_bus: ${volts}V`, x0, cy - 26);
-
-  ctx.restore();
+  return waves.length ? waves : null;
 }
 
 /**
- * 1.25s – 3.90s：左侧 42% 降暗启动自检日志（克制、真实、零废话）
+ * 纯黑深空底色（#04040A，Shot 9 末段平滑过渡至 Scene 2 示波器哑光磷光底 #060B0A）
  */
-function drawBootMarginTelemetry(ctx, w, h, t, alpha) {
-  if (alpha <= 0.01) return;
-  const lines = [
-    { at: 1.3, k: 'sim.backend', v: 'mujoco_step (2ms)' },
-    { at: 1.85, k: 'cage.guard', v: 'armed // clamp 18.0Nm' },
-    { at: 2.55, k: 'urdf.mesh', v: 'awaiting assembly...' },
-  ];
-
-  ctx.save();
-  ctx.font = `500 12px ${FONTS.mono}`;
-  ctx.textBaseline = 'top';
-  ctx.textAlign = 'left';
-  const x0 = 64;
-  let y = h * 0.36;
-
-  // 极细竖向导轨线
-  ctx.strokeStyle = rgba(PALETTE.phosphorCyan, 0.24 * alpha);
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(x0 - 14, y - 4);
-  ctx.lineTo(x0 - 14, y + 86);
-  ctx.stroke();
-
-  for (const item of lines) {
-    const p = smoothstep(item.at, item.at + 0.32, t);
-    if (p <= 0.01) continue;
-    ctx.fillStyle = rgba('#8DA2C8', 0.42 * p * alpha);
-    ctx.fillText(item.k.padEnd(13, ' '), x0, y);
-    ctx.fillStyle = rgba(PALETTE.silverWhite, 0.62 * p * alpha);
-    ctx.fillText(item.v, x0 + 114, y);
-    y += 28;
+function drawVoidBackdrop(ctx, w, h, t) {
+  if (t >= 28.0) {
+    const p = smoothstep(28.0, 29.74, t);
+    const r = Math.round(lerp(4, 6, p));
+    const g = Math.round(lerp(4, 11, p));
+    const b = Math.round(lerp(10, 10, p));
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+  } else {
+    ctx.fillStyle = '#04040A';
   }
-  ctx.restore();
+  ctx.fillRect(0, 0, w, h);
 }
 
 /**
- * 7.50s – 10.60s：右侧参数注入面板（遵循 42% 焦点礼让，逐拍锁定 8 组真实参数）
+ * Shot 1 (0.00s – 1.23s): 纯黑冷启 -> 0.32s 青白供电母线闪击 -> 800 颗微尘 3D 环绕收束
  */
-function drawParameterInjectionColumn(ctx, w, h, t, reveal) {
-  if (reveal <= 0.01) return;
-  const panelX = w * 0.63;
-  const panelW = w * 0.31;
-  const topY = h * 0.22;
-  const rowH = 44;
-
-  const progress = clamp((t - 7.55) / 2.45, 0, 1);
-  const lockedCount = Math.floor(progress * INIT_PARAMS.length);
-
-  ctx.save();
-  // 极克制半透明建筑玻璃底板
-  ctx.fillStyle = rgba('#090D18', 0.62 * reveal);
-  ctx.fillRect(panelX, topY, panelW, rowH * INIT_PARAMS.length + 96);
-  ctx.strokeStyle = rgba('#4E6694', 0.32 * reveal);
-  ctx.lineWidth = 1;
-  ctx.strokeRect(panelX, topY, panelW, rowH * INIT_PARAMS.length + 96);
-
-  // 标题栏
-  ctx.font = `600 12px ${FONTS.mono}`;
-  ctx.textBaseline = 'middle';
-  ctx.textAlign = 'left';
-  ctx.fillStyle = rgba(PALETTE.phosphorCyan, 0.85 * reveal);
-  ctx.fillText('INIT // PARAMETER_INJECTION', panelX + 20, topY + 24);
-  ctx.textAlign = 'right';
-  const pct = Math.round(progress * 100);
-  ctx.fillStyle = rgba(pct >= 100 ? PALETTE.warmDawnGold : PALETTE.silverWhite, 0.9 * reveal);
-  ctx.fillText(`${String(pct).padStart(3, ' ')}%`, panelX + panelW - 20, topY + 24);
-
-  // 分隔细线
-  ctx.strokeStyle = rgba('#4E6694', 0.25 * reveal);
-  ctx.beginPath();
-  ctx.moveTo(panelX + 18, topY + 42);
-  ctx.lineTo(panelX + panelW - 18, topY + 42);
-  ctx.stroke();
-
-  // 逐行锁定真实参数
-  INIT_PARAMS.forEach((p, idx) => {
-    const ry = topY + 64 + idx * rowH;
-    const isLocked = idx < lockedCount || progress >= 0.995;
-    const isCurrent = idx === lockedCount && progress < 0.995;
-
-    if (isCurrent) {
-      ctx.fillStyle = rgba(PALETTE.phosphorCyan, 0.1 * reveal);
-      ctx.fillRect(panelX + 14, ry - 15, panelW - 28, 30);
-    }
-
-    // 状态方块
-    ctx.fillStyle = rgba(
-      isLocked ? p.col : isCurrent ? PALETTE.phosphorCyan : '#3C4D6E',
-      (isLocked ? 0.9 : 0.42) * reveal
-    );
-    ctx.fillRect(panelX + 22, ry - 4, 8, 8);
-
-    // 键名
-    ctx.font = `500 12.5px ${FONTS.mono}`;
-    ctx.textAlign = 'left';
-    ctx.fillStyle = rgba('#8FA6CE', (isLocked ? 0.72 : 0.34) * reveal);
-    ctx.fillText(p.key, panelX + 42, ry);
-
-    // 数值（锁定前微跳随机十六进制，锁定瞬间清晰定格）
-    ctx.textAlign = 'right';
-    ctx.fillStyle = rgba(isLocked ? p.col : '#667CA3', (isLocked ? 0.95 : 0.45) * reveal);
-    const displayVal = isLocked
-      ? p.val
-      : isCurrent
-        ? `0x${Math.floor(hash1D(idx + Math.floor(t * 24), 509) * 0xffff).toString(16).toUpperCase().padStart(4, '0')}`
-        : '--------';
-    ctx.fillText(displayVal, panelX + panelW - 22, ry);
-  });
-
-  // 底部总初始化进度条
-  const barY = topY + rowH * INIT_PARAMS.length + 66;
-  const barW = panelW - 40;
-  ctx.fillStyle = rgba('#1D2942', 0.85 * reveal);
-  ctx.fillRect(panelX + 20, barY, barW, 5);
-  ctx.fillStyle = rgba(pct >= 100 ? PALETTE.warmDawnGold : PALETTE.phosphorCyan, 0.95 * reveal);
-  ctx.fillRect(panelX + 20, barY, barW * progress, 5);
-
-  ctx.restore();
-}
-
-/**
- * 16.00s – 27.60s：Block 02 & 03 —— 真实 3D 刚体首次重力跌倒 (Episode 0000 -> 0008) 与静默幽灵轨迹堆积
- */
-function renderFirstGravityEpisodes(ctx, w, h, t, beat, reveal) {
-  if (reveal <= 0.01) return;
-
-  // 阶段：16.1~21.4s 聚焦首场 Episode 0000；21.4~27.6s 连续重置 ep 0001..0006 叠加失败轨迹
-  const epTime = Math.max(0, t - 16.12);
-  const epIdx = Math.floor(epTime / 2.2);
-  const skill = clamp(0.05 + epIdx * 0.035, 0.05, 0.24);
-
-  // 侧面微仰 3/4 动捕追踪镜头（清晰展示重力下坠与远方暖金目标光点）
-  const camX = lerp(-0.6, 0.8, smoothstep(16.1, 27.2, t));
-  const cam = createCamera3D({
-    pos: { x: camX, y: 1.55, z: 4.95 },
-    lookAt: { x: camX + 0.55, y: 0.72, z: 0 },
-    focal: 940,
-    cx: w * 0.5,
-    cy: h * 0.52,
-  });
-
-  drawMocapStudioBackdrop(ctx, w, h, 0.92 * reveal, 0.5);
-  drawMocapFloor3D(ctx, cam, {
-    reveal,
-    extentX: 12,
-    extentZ: 6,
-    step: 1.0,
-    highlightRadius: 0,
-  });
-
-  // 远方地平线上唯一不可触及的暖金目标坐标（隐喻“你”——绝不画卡通人物，也不写大白话！）
-  const targetPt = cam.project(4.2, 0.95, 0);
-  if (targetPt.visible) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    stampGlow(ctx, targetPt.x, targetPt.y, 85, PALETTE.warmDawnGold, 0.22 * reveal, true);
-    drawStarSpark(ctx, targetPt.x, targetPt.y, 18 + beat.pulse * 6, PALETTE.warmDawnGold, 0.9 * reveal, t * 0.2);
-    ctx.restore();
-
-    ctx.save();
-    ctx.font = `500 11px ${FONTS.mono}`;
-    ctx.fillStyle = rgba(PALETTE.warmDawnGold, 0.62 * reveal);
-    ctx.textAlign = 'center';
-    ctx.fillText('target.xyz', targetPt.x, targetPt.y + 34);
-    ctx.restore();
-  }
-
-  // 往期失败的透明幽灵重心轨迹弧线 + 地板跌倒里程刻度（默默记录每一次多向前迈出的几厘米）
-  if (epIdx > 0) {
-    ctx.save();
-    for (let g = 0; g < Math.min(epIdx, 6); g++) {
-      const reach = -1.55 + 0.58 + g * 0.28;
-      ctx.strokeStyle = rgba(PALETTE.phosphorCyan, (0.20 + g * 0.04) * reveal);
-      ctx.lineWidth = 1.1;
-      ctx.setLineDash([5, 5]);
-      ctx.beginPath();
-      for (let s = 0; s <= 18; s++) {
-        const u = s / 18;
-        const wx = lerp(-1.55, reach, u);
-        const wy = u < 0.72 ? 0.86 + Math.sin(u * 9 + g) * 0.05 : lerp(0.84, 0.14, (u - 0.72) / 0.28);
-        const p = cam.project(wx, wy, -0.12 * (g % 3));
-        if (s === 0) ctx.moveTo(p.x, p.y);
-        else ctx.lineTo(p.x, p.y);
-      }
-      ctx.stroke();
-
-      // 地板跌倒里程细标
-      const mk = cam.project(reach, 0.01, -0.12 * (g % 3));
-      if (mk.visible) {
-        ctx.setLineDash([]);
-        ctx.fillStyle = rgba(PALETTE.alertRed, 0.55 * reveal);
-        ctx.fillRect(mk.x - 2, mk.y - 2, 4, 4);
-      }
-    }
-    ctx.setLineDash([]);
-    ctx.restore();
-  }
-
-  // 渲染当前活跃的真 3D 刚体人偶（承受 -9.81m/s² 重力迈步并真实扑街！）
-  const pose = computeLocomotionPose({
-    t: t - 16.0,
-    skill,
-    envSeed: epIdx + 3,
-    trackSpan: 4.4,
-    hurdleX: null,
-    originX: -0.25 + epIdx * 0.14,
-    facingYaw: Math.PI * 0.5,
-  });
-
-  renderRig3D(ctx, cam, pose, {
-    alpha: reveal,
-    eyeGlow: pose.isFallen ? 0.35 : 0.95,
-    showShadow: true,
-    detailLevel: 'full',
-    beatPulse: beat.pulse,
-  });
-
-  // 触地冲击圈（仅在真实摔倒瞬间扩散）
-  if (pose.isFallen && pose.fallImpact > 0.05) {
-    const pFloor = cam.project(pose.root.x, 0.01, 0);
-    const rr = (1 - pose.fallImpact) * 110 + 18;
-    ctx.save();
-    ctx.strokeStyle = rgba(PALETTE.alertRed, pose.fallImpact * 0.72 * reveal);
-    ctx.lineWidth = 1.3;
-    ctx.beginPath();
-    ctx.ellipse(pFloor.x, pFloor.y, rr, rr * 0.28, 0, 0, TAU);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // 左下冷冽极简物理遥测（零煽情文字，用冰冷数字传递力量）
-  ctx.save();
-  ctx.font = `500 12px ${FONTS.mono}`;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  const tx = 64;
-  const ty = h * 0.14;
-  const distM = Math.max(0, (pose.root.x + 1.8)).toFixed(2);
-  ctx.fillStyle = rgba(PALETTE.silverWhite, 0.68 * reveal);
-  ctx.fillText(`ep: ${String(epIdx).padStart(4, '0')}   dist: ${distM}m   r: ${pose.rewardVal.toFixed(1)}`, tx, ty);
-  ctx.fillStyle = rgba(pose.isFallen ? PALETTE.alertRed : PALETTE.phosphorCyan, 0.78 * reveal);
-  ctx.fillText(pose.isFallen ? 'term: torso_contact   resetting...' : 'state: active_balance   g: -9.81', tx, ty + 22);
-  ctx.restore();
-}
-
-/**
- * 27.60s – 29.74s：跨幕物理转场 I -> II（坍缩为四角星奇点 -> 水平拉裂为示波电子束）
- */
-function drawSingularityToBeamTransition(ctx, w, h, t) {
-  if (t < 27.6) return;
+function renderShot1PowerIgnition(ctx, w, h, t) {
   const cx = w * 0.5;
   const cy = h * 0.5;
+  const fadeOut = 1 - smoothstep(1.16, 1.32, t);
+  if (fadeOut <= 0.005) return;
+
+  const busP = clamp((t - 0.16) / 0.62, 0, 1);
+  const busFade = (1 - smoothstep(0.76, 1.22, t)) * fadeOut;
+  const x0 = w * 0.12;
+  const x1 = w * 0.88;
+  const headX = lerp(x0, x1, easeOutCubic(busP));
+
+  ctx.save();
+  if (busFade > 0.01) {
+    ctx.strokeStyle = rgba('#3A4E74', 0.22 * busFade);
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(x0, cy);
+    ctx.lineTo(x1, cy);
+    ctx.stroke();
+
+    if (busP > 0.005) {
+      ctx.globalCompositeOperation = 'lighter';
+      const grad = ctx.createLinearGradient(x0, cy, headX, cy);
+      grad.addColorStop(0, rgba(PALETTE.starBlue, 0.08 * busFade));
+      grad.addColorStop(0.68, rgba(PALETTE.phosphorCyan, 0.72 * busFade));
+      grad.addColorStop(1, rgba('#FFFFFF', 0.98 * busFade));
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 1.9;
+      ctx.beginPath();
+      ctx.moveTo(x0, cy);
+      ctx.lineTo(headX, cy);
+      ctx.stroke();
+
+      stampGlow(ctx, headX, cy, 42, PALETTE.phosphorCyan, 0.42 * busFade, true);
+      drawCrispCrossFlare(ctx, headX, cy, 24 + (1 - busP) * 14, '#A8F6FF', 0.95 * busFade);
+    }
+  }
+
+  const spawnP = smoothstep(0.24, 0.68, t);
+  if (spawnP > 0.01) {
+    const tiltP = easeInOutCubic(smoothstep(0.76, 1.23, t));
+    const coilIn = easeInOutCubic(smoothstep(0.78, 1.23, t));
+    const pitch = lerp(0.18, 0.92, tiltP);
+    const yaw = t * 0.55 + tiltP * 0.65;
+    const cosP = Math.cos(pitch);
+    const sinP = Math.sin(pitch);
+    const cosY = Math.cos(yaw);
+    const sinY = Math.sin(yaw);
+
+    const activeCount = Math.floor(ORBIT_SPARK_COUNT * spawnP);
+    const swirlAccel = 1 + coilIn * 2.8;
+
+    ctx.globalCompositeOperation = 'source-over';
+    for (let c = 0; c < ORBIT_PALETTE.length; c++) {
+      ctx.fillStyle = ORBIT_PALETTE[c];
+      for (let i = 0; i < activeCount; i++) {
+        if (ORBIT_COL[i] !== c) continue;
+        const localBirth = clamp((spawnP - i / ORBIT_SPARK_COUNT) * 3.5, 0, 1);
+        if (localBirth <= 0.02) continue;
+
+        const r = ORBIT_RAD[i] * lerp(1.0, 0.24, coilIn) * (0.4 + 0.6 * easeOutCubic(localBirth));
+        const ang = ORBIT_ANG[i] + t * ORBIT_SPD[i] * swirlAccel;
+        let ox = Math.cos(ang) * r;
+        let oy = Math.sin(ang) * r * 0.46;
+        let oz = ORBIT_Z[i] * (1 - coilIn * 0.55);
+
+        const flatMix = 1 - smoothstep(0.28, 0.78, t);
+        oy *= 1 - flatMix * 0.75;
+
+        const x1r = ox * cosY + oz * sinY;
+        const z1r = -ox * sinY + oz * cosY;
+        const y2r = oy * cosP - z1r * sinP;
+        const z2r = oy * sinP + z1r * cosP;
+
+        const persp = 960 / Math.max(220, 960 + z2r);
+        const sx = cx + x1r * persp;
+        const sy = cy + y2r * persp;
+        const sz = ORBIT_SZ[i] * clamp(persp, 0.65, 1.45);
+
+        ctx.globalAlpha = clamp((0.52 + 0.46 * localBirth) * fadeOut, 0, 0.96);
+        ctx.fillRect(sx - sz * 0.5, sy - sz * 0.5, sz, sz);
+      }
+    }
+
+    if (coilIn > 0.02) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 1;
+      stampGlow(ctx, cx, cy, 48 + coilIn * 44, PALETTE.auroraViolet, 0.28 * coilIn * fadeOut, true);
+      drawCrispCrossFlare(ctx, cx, cy, 12 + coilIn * 36, '#DDF6FF', 0.85 * coilIn * fadeOut);
+    }
+  }
+
+  const vbusNow = easeOutCubic(clamp((t - 0.16) / 0.65, 0, 1)) * 48.0;
+  const labelAlpha = smoothstep(0.10, 0.30, t) * 0.42 * fadeOut;
+  if (labelAlpha > 0.01) {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.font = `500 11px ${FONTS.mono}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    const pwrStatus = vbusNow >= 47.2 ? '// PWR_OK' : '// RAMPING';
+    ctx.fillStyle = rgba(PALETTE.phosphorCyan, labelAlpha);
+    ctx.fillText(`VBUS: ${vbusNow.toFixed(1).padStart(4, ' ')}V  ${pwrStatus}`, 36, 46);
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Shot 2 极微弱 3D 约束立方体角落线 + 3.08s 菱形约束轮廓脉冲
+ */
+function drawContainmentCubeCornerLines(ctx, w, h, alpha, diamondPulse = 0) {
+  if (alpha <= 0.008 && diamondPulse <= 0.008) return;
+  const cx = w * 0.5;
+  const cy = h * 0.52;
+
+  ctx.save();
+  if (alpha > 0.008) {
+    const cornerX = cx + 68;
+    const floorY = h * 0.77;
+    ctx.strokeStyle = rgba('#7B94C4', clamp(alpha * 0.18, 0, 0.22));
+    ctx.lineWidth = 0.85;
+    ctx.beginPath();
+    ctx.moveTo(cornerX, h * 0.08);
+    ctx.lineTo(cornerX, floorY);
+    ctx.moveTo(cornerX, floorY);
+    ctx.lineTo(w * 0.19, h * 0.835);
+    ctx.moveTo(cornerX, floorY);
+    ctx.lineTo(w * 0.81, h * 0.835);
+    ctx.stroke();
+
+    const bx0 = cx - 355;
+    const bx1 = cx + 355;
+    const by0 = cy - 385;
+    const by1 = cy + 375;
+    const arm = 22;
+    ctx.strokeStyle = rgba(PALETTE.phosphorCyan, clamp(alpha * 0.24, 0, 0.28));
+    ctx.lineWidth = 1.0;
+    const corners = [
+      [bx0, by0, 1, 1],
+      [bx1, by0, -1, 1],
+      [bx0, by1, 1, -1],
+      [bx1, by1, -1, -1],
+    ];
+    for (const [x, y, dx, dy] of corners) {
+      ctx.beginPath();
+      ctx.moveTo(x + dx * arm, y);
+      ctx.lineTo(x, y);
+      ctx.lineTo(x, y + dy * arm);
+      ctx.stroke();
+    }
+  }
+
+  if (diamondPulse > 0.01) {
+    const r = lerp(330, 410, 1 - diamondPulse);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = rgba(PALETTE.phosphorCyan, diamondPulse * 0.26);
+    ctx.lineWidth = 1.05;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r * 1.08);
+    ctx.lineTo(cx + r * 0.94, cy);
+    ctx.lineTo(cx, cy + r * 1.08);
+    ctx.lineTo(cx - r * 0.94, cy);
+    ctx.closePath();
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Shot 4 (7.23s–8.62s) 垂直发光数据幕扫描激光面
+ */
+function drawDataCurtainLine(ctx, cx, cy, scale, scanX, strength) {
+  if (strength <= 0.01) return;
+  const sx = cx + scanX * scale;
+  const topY = cy - scale * 1.05;
+  const botY = cy + scale * 1.05;
 
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  if (t < 28.95) {
-    const p = smoothstep(27.6, 28.95, t);
-    const starR = lerp(24, 175, easeOutCubic(p));
-    drawStarSpark(ctx, cx, cy, starR, PALETTE.silverWhite, 0.35 + p * 0.65, p * 0.55);
-    stampGlow(ctx, cx, cy, 92 * p, PALETTE.phosphorCyan, 0.44 * p, true);
-  } else {
-    const p = smoothstep(28.95, 29.74, t);
-    const beamHalfW = easeOutExpo(p) * (w * 0.46);
-    ctx.strokeStyle = rgba(PALETTE.phosphorCyan, 0.88);
-    ctx.lineWidth = lerp(3.2, 1.8, p);
+
+  const veilW = 68;
+  const grad = ctx.createLinearGradient(sx - veilW, 0, sx + 12, 0);
+  grad.addColorStop(0, rgba(PALETTE.phosphorCyan, 0));
+  grad.addColorStop(0.82, rgba(PALETTE.phosphorCyan, 0.12 * strength));
+  grad.addColorStop(0.95, rgba('#E8FCFF', 0.40 * strength));
+  grad.addColorStop(1, rgba(PALETTE.phosphorCyan, 0));
+  ctx.fillStyle = grad;
+  ctx.fillRect(sx - veilW, topY, veilW + 12, botY - topY);
+
+  const lineGrad = ctx.createLinearGradient(0, topY, 0, botY);
+  lineGrad.addColorStop(0, rgba(PALETTE.phosphorCyan, 0));
+  lineGrad.addColorStop(0.15, rgba(PALETTE.phosphorCyan, 0.72 * strength));
+  lineGrad.addColorStop(0.5, rgba('#FFFFFF', 0.92 * strength));
+  lineGrad.addColorStop(0.85, rgba(PALETTE.phosphorCyan, 0.72 * strength));
+  lineGrad.addColorStop(1, rgba(PALETTE.phosphorCyan, 0));
+  ctx.strokeStyle = lineGrad;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(sx, topY);
+  ctx.lineTo(sx, botY);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * Shot 5 (10.47s–14.2s) 椅脚下极微弱 3D 透视地面十字 + X / Z 坐标刻度（无圆环覆盖人物）
+ */
+function drawChairFloorReference(ctx, cx, floorY, alpha) {
+  if (alpha <= 0.008) return;
+  ctx.save();
+  ctx.strokeStyle = rgba('#7A94C4', alpha * 0.24);
+  ctx.lineWidth = 0.9;
+
+  ctx.beginPath();
+  ctx.moveTo(cx - 290, floorY);
+  ctx.lineTo(cx + 290, floorY);
+  ctx.moveTo(cx - 140, floorY + 64);
+  ctx.lineTo(cx + 140, floorY - 64);
+  ctx.stroke();
+
+  // X 轴细刻度短线
+  ctx.strokeStyle = rgba(PALETTE.phosphorCyan, alpha * 0.24);
+  for (let k = -3; k <= 3; k++) {
+    if (k === 0) continue;
+    const tx = cx + k * 75;
     ctx.beginPath();
-    for (let i = 0; i <= 80; i++) {
-      const u = i / 80;
-      const x = lerp(cx - beamHalfW, cx + beamHalfW, u);
-      const y = cy + Math.sin(u * Math.PI * 6 + t * 38) * 14 * p * Math.sin(u * Math.PI);
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
+    ctx.moveTo(tx, floorY - 4);
+    ctx.lineTo(tx, floorY + 4);
     ctx.stroke();
-    drawStarSpark(ctx, cx, cy, lerp(155, 26, p), PALETTE.silverWhite, 1 - p * 0.65, 0.55);
+  }
+
+  ctx.font = `500 10px ${FONTS.mono}`;
+  ctx.fillStyle = rgba(PALETTE.phosphorCyan, alpha * 0.36);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('+X', cx + 298, floorY);
+  ctx.fillText('+Z', cx + 146, floorY - 68);
+  ctx.fillText('0.00m', cx + 12, floorY + 14);
+  ctx.restore();
+}
+
+/**
+ * Shot 6–8 3D 视差水平风洞速度尘线（严格限制在中央净空走廊内，避免干扰左右 FOC/CAN 轨）
+ */
+function drawWindTunnelStreaks(ctx, w, h, t, intensity, beat) {
+  if (intensity <= 0.01) return;
+  const speed = 1.55 + intensity * 1.45;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < WIND_STREAK_COUNT; i++) {
+    const depth = WIND_DEPTH[i];
+    const u = (WIND_X0[i] + t * speed * depth) % 1;
+    const x = lerp(320, w - 310, u);
+    const y = lerp(74, h - 92, WIND_Y[i]);
+    const len = WIND_LEN[i] * depth * (0.6 + intensity * 0.55 + (beat.pulse || 0) * 0.3);
+    const edgeFade = Math.sin(u * Math.PI);
+    const a = clamp(edgeFade * intensity * (0.14 + 0.22 * depth), 0, 0.36);
+    if (a <= 0.01) continue;
+
+    const col = WIND_PALETTE[WIND_COL[i]];
+    const grad = ctx.createLinearGradient(x - len, y, x, y);
+    grad.addColorStop(0, rgba(col, 0));
+    grad.addColorStop(1, rgba(col, a));
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 0.7 + depth * 0.55;
+    ctx.beginPath();
+    ctx.moveTo(x - len, y);
+    ctx.lineTo(x, y);
+    ctx.stroke();
   }
   ctx.restore();
 }
 
 /**
- * 渲染 Act I 完整场景 (0.00s – 29.74s)
+ * Shot 9 (27.95s–29.74s) 翠绿示波电子束光学加强与 29.68s 中心炽绿磷光奇点（零廉价椭圆！）
+ */
+function drawOscilloscopeBeamOverlay(ctx, w, h, t, beat, beamMix, horizCollapse) {
+  if (beamMix <= 0.02) return;
+  const cx = w * 0.5;
+  const cy = h * 0.5;
+  const halfW = lerp(w * 0.42, 0, easeInOutCubic(horizCollapse));
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  if (halfW > 4) {
+    const amp = lerp(42 + (beat.rms || 0.5) * 34, 6, smoothstep(28.0, 29.4, t)) * (1 - horizCollapse);
+    const segs = 128;
+
+    ctx.strokeStyle = rgba('#2BFF7A', 0.36 * beamMix);
+    ctx.lineWidth = 6.2 * (1 - horizCollapse * 0.55);
+    ctx.beginPath();
+    for (let i = 0; i <= segs; i++) {
+      const u = i / segs;
+      const nx = u * 2 - 1;
+      const sx = cx + nx * halfW;
+      const env = Math.sin(u * Math.PI);
+      const wy =
+        (Math.sin(nx * 14.0 + t * 26.0) * 0.52 +
+          Math.sin(nx * 31.0 - t * 44.0) * 0.28 * (0.4 + (beat.high || 0) * 1.1) +
+          Math.cos(nx * 53.0 + t * 62.0) * 0.16 * (0.3 + (beat.rms || 0))) *
+        amp *
+        env;
+      if (i === 0) ctx.moveTo(sx, cy + wy);
+      else ctx.lineTo(sx, cy + wy);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = rgba('#E0FFEC', 0.94 * beamMix);
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+  }
+
+  const dotPower = smoothstep(29.25, 29.66, t);
+  if (dotPower > 0.01) {
+    stampGlow(ctx, cx, cy, lerp(64, 34, dotPower), '#2BFF7A', 0.54 * dotPower, true);
+    stampGlow(ctx, cx, cy, 14, '#E8FFF0', 0.95 * dotPower, false);
+    drawCrispCrossFlare(ctx, cx, cy, lerp(36, 18, dotPower), '#6EFFA8', 0.92 * dotPower);
+  } else if (t >= 27.98 && t <= 28.45) {
+    const hitFade = 1 - smoothstep(28.0, 28.42, t);
+    stampGlow(ctx, cx, cy, 110 * hitFade + 20, '#3CF2FF', 0.42 * hitFade, true);
+    drawCrispCrossFlare(ctx, cx, cy, 46 * hitFade + 10, '#D8FFE8', 0.88 * hitFade);
+  }
+
+  ctx.restore();
+}
+
+/**
+ * 渲染 Act I / Scene 1 完整场景 (0.00s – 29.74s)
  */
 export function renderAct1SiliconGenesis(ctx, state) {
-  const { w, h, t, beat } = state;
+  const { w, h, t, beat, assets } = state;
 
-  // === 1. 0.00s – 15.88s：冷启 -> 保护罩 -> 3D 刚体拼装 -> 参数注入与异色初亮 -> 沙盒展开 ===
-  if (t < 15.92) {
-    // 4.00s 重鼓瞬间：0.22s 米白三墨 URDF 蓝图冲击板（语域 B 反差打击！）
-    if (t >= 3.92 && t <= 4.18) {
-      const flashA = smoothstep(3.92, 3.97, t) * (1 - smoothstep(4.11, 4.18, t));
-      drawUrdfBlueprintPlate(ctx, w, h, { alpha: clamp(flashA * 1.15, 0, 1) });
-      return;
-    }
-
-    // 1.25s 重鼓点亮动捕棚顶灯（0~1.25s 保持真暗态，彻底消灭开场散点屏保）
-    const studioLight = smoothstep(1.18, 1.42, t);
-    // 7.50s~10.6s 参数注入段人偶礼让至左 39%，10.6s 后平滑回中并拉远镜头准备进入 Simulation
-    const shiftLeft = smoothstep(7.4, 8.2, t) * (1 - smoothstep(10.6, 11.8, t));
-    const pullBack = smoothstep(11.0, 15.6, t);
-    const orbitYaw = smoothstep(5.5, 8.2, t) * 0.36 * (1 - shiftLeft * 0.45) + Math.sin(t * 0.35) * 0.06 * studioLight;
-
-    const camDist = lerp(3.75, 5.4, pullBack);
-    const camY = lerp(1.38, 1.65, pullBack);
-    const camPos = {
-      x: Math.sin(orbitYaw) * camDist,
-      y: camY,
-      z: Math.cos(orbitYaw) * camDist,
-    };
-
-    const cam = createCamera3D({
-      pos: camPos,
-      lookAt: { x: 0, y: 0.96, z: 0 },
-      focal: 940,
-      cx: w * lerp(0.5, 0.38, shiftLeft),
-      cy: h * 0.52,
-    });
-
-    drawMocapStudioBackdrop(ctx, w, h, studioLight, lerp(0.5, 0.38, shiftLeft));
-    drawColdPowerBus(ctx, w, h, t);
-
-    if (studioLight > 0.01) {
-      // 3D 透视动捕测试地板
-      drawMocapFloor3D(ctx, cam, {
-        reveal: smoothstep(1.2, 2.2, t),
-        extentX: 8,
-        extentZ: 8,
-        highlightRadius: lerp(1.42, 2.6, pullBack),
-      });
-
-      // 1.25s~3.90s 左侧极简 42% 启动自检日志
-      const bootLogAlpha = smoothstep(1.28, 1.6, t) * (1 - smoothstep(3.6, 3.92, t));
-      drawBootMarginTelemetry(ctx, w, h, t, bootLogAlpha);
-
-      // 八角形光学玻璃保护罩（1.35s 升起，11.2s 起随 Simulation 展开向外扩张变淡）
-      const domeRise = smoothstep(1.35, 3.15, t);
-      const domeAlpha = (1 - smoothstep(12.2, 15.4, t)) * (shiftLeft > 0.2 ? 0.52 : 0.92);
-      drawGlassContainmentDome3D(ctx, cam, {
-        rise: domeRise,
-        alpha: domeAlpha,
-        radius: lerp(1.38, 2.45, pullBack),
-        height: 2.15,
-        rotOffset: orbitYaw * 0.25,
-      });
-
-      // 4.18s 起渲染真正的 3D 着色刚体人偶逐件磁吸拼装！
-      if (t >= 4.15) {
-        const pose = computeAssemblyPose(t, 4.18);
-        const scanActive = t >= 7.6 && t <= 10.15;
-        const scanY = scanActive ? lerp(0.05, 1.78, smoothstep(7.6, 10.0, t)) : null;
-        // 10.00s 最强重鼓瞬间：双目非对称针孔光学传感器初亮！
-        const eyeGlow = smoothstep(9.88, 10.12, t);
-        const showCallouts = t >= 4.8 && t <= 7.45;
-
-        renderRig3D(ctx, cam, pose, {
-          alpha: 1.0,
-          eyeGlow,
-          scanY,
-          showCallouts,
-          showShadow: true,
-          detailLevel: 'full',
-          beatPulse: beat.pulse,
-        });
-
-        if (scanActive) {
-          const scanFade = smoothstep(7.6, 7.9, t) * (1 - smoothstep(9.95, 10.18, t));
-          drawOpticalScanPlane3D(ctx, cam, scanY, 0.95, scanFade);
-        }
-
-        // 10.00s 重鼓初始化锁定闪光环
-        if (t >= 9.95 && t <= 10.75) {
-          const p = (t - 9.95) / 0.8;
-          const headP = cam.project(0, 1.56, 0);
-          ctx.save();
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.strokeStyle = rgba(PALETTE.warmDawnGold, (1 - p) * 0.72);
-          ctx.lineWidth = 1.6 * (1 - p) + 0.4;
-          ctx.beginPath();
-          ctx.arc(headP.x, headP.y, easeOutExpo(p) * 280 + 18, 0, TAU);
-          ctx.stroke();
-          ctx.restore();
-        }
-      }
-
-      // 7.50s~10.9s 右侧极简真实 RL 参数注入列
-      const paramReveal = smoothstep(7.45, 7.95, t) * (1 - smoothstep(10.45, 11.1, t));
-      drawParameterInjectionColumn(ctx, w, h, t, paramReveal);
-
-      // 克制的四角星符号主视觉字标（与画面构图融为一体，不喧宾夺主）
-      const protWordAlpha = smoothstep(1.8, 2.35, t) * (1 - smoothstep(3.45, 3.88, t));
-      if (protWordAlpha > 0.01) {
-        drawStarGlyphWord(ctx, 'PROTECTI✦N', w * 0.5, h * 0.21, {
-          fontSize: 44,
-          alpha: protWordAlpha * 0.88,
-          starColor: PALETTE.phosphorCyan,
-          starPulse: beat.pulse,
-        });
-      }
-
-      const initWordAlpha = smoothstep(9.62, 9.98, t) * (1 - smoothstep(10.9, 11.4, t));
-      if (initWordAlpha > 0.01) {
-        drawStarGlyphWord(ctx, 'INITIALIZATI✦N', w * 0.38, h * 0.11, {
-          fontSize: 36,
-          alpha: initWordAlpha * 0.94,
-          starColor: PALETTE.warmDawnGold,
-          starPulse: beat.pulse,
-        });
-      }
-
-      const simWordAlpha = smoothstep(12.2, 13.0, t) * (1 - smoothstep(15.2, 15.8, t));
-      if (simWordAlpha > 0.01) {
-        drawStarGlyphWord(ctx, 'SIMULATI✦N', w * 0.5, h * 0.18, {
-          fontSize: 48,
-          alpha: simWordAlpha * 0.9,
-          starColor: PALETTE.warmDawnGold,
-          starPulse: beat.pulse,
-        });
-      }
-
-      // 13.5s~15.8s：远方地平线初次亮起“你”的微弱暖金目标坐标
-      const targetHint = smoothstep(13.2, 15.4, t);
-      if (targetHint > 0.01) {
-        const tp = cam.project(4.6, 0.95, -2.5);
-        if (tp.visible) {
-          ctx.save();
-          ctx.globalCompositeOperation = 'lighter';
-          drawStarSpark(ctx, tp.x, tp.y, 16 + beat.pulse * 6, PALETTE.warmDawnGold, targetHint * 0.85, t * 0.3);
-          ctx.restore();
-        }
-      }
-    }
-    return;
-  }
-
-  // === 2. 15.92s – 16.14s：16.00s 爆发前奏语域 B 三墨冲击板 ===
-  if (t >= 15.92 && t <= 16.14) {
-    const a = smoothstep(15.92, 15.97, t) * (1 - smoothstep(16.08, 16.14, t));
-    drawInvertedImpactPlate(ctx, w, h, {
-      alpha: clamp(a * 1.15, 0, 1),
-      headline: 'SIMULATION',
-      codeLeft: 'EPISODE // 0000',
-      codeRight: 'G = -9.81 m/s²',
-      accent: '#2C4CFF',
+  // === 语域 C 冲击板 1：4.00s (3.98s – 4.15s) 纯 FOC Clarke/Park d-q 矢量控制蓝图板（零火柴人！）===
+  if (t >= 3.98 && t <= 4.15) {
+    const a = smoothstep(3.98, 4.005, t) * (1 - smoothstep(4.11, 4.15, t));
+    drawFocControlBlueprintPlate(ctx, w, h, {
+      alpha: clamp(a * 1.18, 0, 1),
+      title: 'OBJECT CREATI✦N',
+      code: 'SPEC // FOC_12DOF_PARK_CLARKE // REV 05',
+      subRight: 'VBUS 48.0V  ·  20.0kHz ISR  ·  G -9.81',
     });
     return;
   }
 
-  // === 3. 16.14s – 29.74s：真 3D 刚体首次重力跌倒群像 + 坍缩转场 ===
-  const epReveal = smoothstep(16.14, 16.45, t) * (1 - smoothstep(27.5, 28.4, t));
-  renderFirstGravityEpisodes(ctx, w, h, t, beat, epReveal);
-  drawSingularityToBeamTransition(ctx, w, h, t);
+  // === 语域 C 冲击板 2：16.00s (15.98s – 16.15s) 阶跃响应与相平面 SIMULATI✦N 冲击板 ===
+  if (t >= 15.98 && t <= 16.15) {
+    const a = smoothstep(15.98, 16.005, t) * (1 - smoothstep(16.11, 16.15, t));
+    drawSimulationPhasePlate(ctx, w, h, {
+      alpha: clamp(a * 1.18, 0, 1),
+      title: 'SIMULATI✦N',
+      codeLeft: 'EPISODE // 0001',
+      codeRight: 'FOC_IQ: 18.9A  ·  20.0kHz  ·  G -9.81',
+    });
+    return;
+  }
+
+  drawVoidBackdrop(ctx, w, h, t);
+
+  const poseCurled = assets?.stardust_curled || null;
+  const posePortrait = assets?.stardust_portrait || null;
+  const poseChair = assets?.stardust_chair || null;
+  const poseSprint = assets?.stardust_sprint || null;
+
+  const cx = w * 0.5;
+  const cy = h * 0.5;
+
+  // === SHOT 1 (0.00s – 1.23s): 纯黑冷启 -> 电源母线闪击 -> 800 轨道微星尘 ===
+  if (t < 1.23) {
+    renderShot1PowerIgnition(ctx, w, h, t);
+    return;
+  }
+
+  if (!poseCurled || !posePortrait || !poseChair || !poseSprint) {
+    drawStarSpark(ctx, cx, cy, 48, PALETTE.phosphorCyan, 0.85, t * 0.4);
+    return;
+  }
+
+  let assetA = poseCurled;
+  let assetB = poseCurled;
+  let morphT = 0;
+  let centerX = cx;
+  let centerY = h * 0.51;
+  let scale = 420;
+  let yaw = 0;
+  let pitch = 0;
+  let roll = 0;
+  let scatter = 0;
+  let morphSwirl = 1.0;
+  let vortexTwist = 2.6;
+  let eyeLead = 0.14;
+  let eyePersistence = 0.22;
+  let rimLift = 0;
+  let emberLift = 0;
+  let shockWaves = null;
+  let scanSweep = null;
+  let chairDissolve = 0;
+  let windWake = 0;
+  let shearRight = 0;
+  let inhale = 0;
+  let pinchAmount = 0;
+  let beamColorMix = 0;
+  let beamWaveAmp = 0;
+  let horizCollapse = 0;
+  let eyeGlowBoost = 1.0;
+  let flareDensity = 1.0;
+  let cloudAlpha = 1.0;
+  let sizeScale = 1.0;
+
+  const tele = {
+    leftAlpha: 0.37,
+    rightAlpha: 0.36,
+    vbus: 48.0,
+    iqRef: 0.38,
+    iqMeas: 0.36,
+    idRef: 0.0,
+    idMeas: -0.01,
+    vd: -0.14,
+    vq: 1.9,
+    errQ: 0.022,
+    kp: 40.0,
+    kd: 1.8,
+    elecHz: 1.4,
+    waveReveal: 0,
+    stateLabel: 'HOLD_CLAMP',
+    stateColor: PALETTE.phosphorCyan,
+    scrollRate: 5.5,
+    torqueScale: 0.25,
+    injectProgress: -1,
+    rlEpisode: -1,
+    rlMeanR: 0,
+    rlVel: 0,
+    rlFalls: 0,
+    redirectMode: false,
+  };
+
+  // --- SHOT 2 (1.23s – 3.98s): PROTECTION — 彩色星带旋涡聚拢成 Pose A (stardust_curled) ---
+  if (t < 3.98) {
+    assetA = poseCurled;
+    assetB = poseCurled;
+    const converge = easeOutCubic(smoothstep(1.23, 2.17, t));
+    scatter = (1 - converge) * 1.35;
+    vortexTwist = 2.8;
+    centerY = h * 0.52;
+    scale = lerp(385, 420, converge) + Math.sin(t * 2.1) * 2.5;
+    yaw = Math.sin(t * 0.55) * 0.045;
+    cloudAlpha = smoothstep(1.22, 1.32, t);
+    rimLift = smoothstep(3.55, 3.98, t);
+    shockWaves = buildParticleShockWaves(t, [1.23, 3.08], 0.58, 0.042);
+
+    const glint308 = Math.exp(-Math.pow((t - 3.08) / 0.22, 2));
+    eyeGlowBoost = 0.90 + converge * 0.25 + glint308 * 0.52;
+
+    const cubeA = smoothstep(1.38, 2.15, t) * (1 - smoothstep(3.65, 3.98, t));
+    const diamondP = t >= 3.04 && t <= 3.56 ? Math.sin(clamp((t - 3.04) / 0.52, 0, 1) * Math.PI) : 0;
+    drawContainmentCubeCornerLines(ctx, w, h, cubeA, diamondP);
+
+    tele.leftAlpha = smoothstep(1.28, 1.75, t) * 0.37;
+    tele.rightAlpha = smoothstep(1.95, 2.45, t) * 0.36;
+    tele.iqRef = 0.38 + rimLift * 1.8;
+    tele.iqMeas = tele.iqRef - 0.02;
+    tele.vq = 1.65 + rimLift * 4.2;
+    tele.elecHz = 1.2 + rimLift * 2.2;
+    tele.waveReveal = smoothstep(3.1, 3.6, t);
+    tele.stateLabel = t < 1.85 ? 'ESD_CLAMP' : 'HOLD_CLAMP';
+    tele.torqueScale = 0.22 + rimLift * 0.4;
+  }
+
+  // --- SHOT 3 (4.15s – 7.23s): OBJECT CREATION — 彩色 3D 流体星带 -> 5.4s 双瞳先锁 -> Pose B (stardust_portrait) ---
+  else if (t < 7.23) {
+    assetA = poseCurled;
+    assetB = posePortrait;
+    morphT = clamp((t - 4.15) / 1.85, 0, 1);
+    eyeLead = 0.26;
+    eyePersistence = 0.20;
+    morphSwirl = 1.15;
+    vortexTwist = 2.9;
+
+    const pulse447 = Math.exp(-Math.pow((t - 4.47) / 0.14, 2));
+    const pulse493 = Math.exp(-Math.pow((t - 4.93) / 0.14, 2));
+    const vortexEnv = smoothstep(4.14, 4.35, t) * (1 - smoothstep(5.15, 5.92, t));
+    scatter = vortexEnv * (0.40 + (pulse447 + pulse493) * 0.30);
+    shockWaves = buildParticleShockWaves(t, [4.47, 4.93, 5.85], 0.52, 0.04);
+
+    centerY = lerp(h * 0.52, h * 0.51, easeInOutCubic(morphT));
+    scale = lerp(420, 446, easeOutCubic(morphT)) + smoothstep(6.0, 7.23, t) * 14;
+    yaw = lerp(-0.12, 0.03, easeInOutCubic(morphT)) + Math.sin(t * 0.8) * 0.03;
+    eyeGlowBoost = 1.05 + smoothstep(5.25, 5.65, t) * 0.30;
+    flareDensity = 1.05;
+
+    const lockP = smoothstep(4.2, 6.1, t);
+    tele.leftAlpha = 0.38;
+    tele.rightAlpha = 0.37;
+    tele.iqRef = lerp(6.4, 2.85, lockP) + (beat.pulse || 0) * 0.6;
+    tele.iqMeas = tele.iqRef - lerp(0.45, 0.04, lockP);
+    tele.vd = lerp(-1.15, -0.42, lockP);
+    tele.vq = lerp(14.8, 8.6, lockP);
+    tele.errQ = lerp(0.42, 0.02, lockP);
+    tele.kp = lerp(24.0, 48.0, lockP);
+    tele.kd = lerp(1.2, 2.0, lockP);
+    tele.elecHz = lerp(4.2, 2.2, lockP);
+    tele.waveReveal = 1.0;
+    tele.stateLabel = lockP < 0.75 ? 'SERVO_ARMED' : 'CLOSED_LOOP';
+    tele.stateColor = lockP < 0.75 ? PALETTE.eyeGold : PALETTE.ledGreen;
+    tele.scrollRate = lerp(12.5, 6.8, lockP);
+    tele.torqueScale = lerp(1.1, 0.55, lockP);
+  }
+
+  // --- SHOT 4 (7.23s – 10.47s): INITIALIZATION — 数据幕扫描 -> 彩色轨道剥离 -> 10.00s/10.47s 内爆锁定 ---
+  else if (t < 10.47) {
+    assetA = posePortrait;
+    assetB = poseChair;
+
+    if (t < 8.62) {
+      morphT = 0;
+      const scanP = clamp((t - 7.23) / 1.38, 0, 1);
+      const curScanX = lerp(-0.82, 0.96, easeInOutCubic(scanP));
+      const scanStr = Math.sin(scanP * Math.PI) * 1.05;
+      scanSweep = { x: curScanX, strength: scanStr, width: 0.28 };
+      scale = 456 + Math.sin(scanP * Math.PI) * 8;
+      yaw = lerp(0.03, -0.06, scanP);
+      eyeGlowBoost = 1.15;
+      shockWaves = buildParticleShockWaves(t, [7.23], 0.55, 0.038);
+
+      drawDataCurtainLine(ctx, cx, h * 0.51, scale, curScanX, scanStr);
+    } else {
+      const peelP = clamp((t - 8.62) / 1.85, 0, 1);
+      morphT = easeInOutCubic(peelP);
+      eyeLead = 0.14;
+      eyePersistence = 0.22;
+      morphSwirl = 1.08;
+      vortexTwist = 2.7;
+
+      const hit862 = Math.exp(-Math.pow((t - 8.62) / 0.16, 2));
+      const hit908 = Math.exp(-Math.pow((t - 9.08) / 0.16, 2));
+      const implodePeak = Math.exp(-Math.pow((t - 10.08) / 0.18, 2));
+      scatter = (hit862 * 0.28 + hit908 * 0.36) * (1 - smoothstep(9.5, 10.25, t));
+      shockWaves = buildParticleShockWaves(t, [8.62, 9.08, 10.00], 0.58, 0.052);
+
+      scale = lerp(456, 424, morphT) + implodePeak * 16;
+      yaw = lerp(-0.06, 0.15, Math.sin(peelP * Math.PI)) * (1 - smoothstep(9.85, 10.45, t));
+      eyeGlowBoost = 1.12 + smoothstep(9.78, 10.12, t) * 0.58;
+      flareDensity = 1.1;
+    }
+
+    const inInject = t >= 7.65 && t <= 9.75;
+    const injectP = inInject ? clamp((t - 7.70) / 1.85, 0, 1) : -1;
+    const boostRail = smoothstep(7.65, 7.9, t) * (1 - smoothstep(9.45, 9.78, t));
+
+    tele.leftAlpha = lerp(0.38, 0.41, boostRail);
+    tele.rightAlpha = lerp(0.38, 0.42, boostRail);
+    tele.iqRef = lerp(2.85, 4.45, smoothstep(7.23, 10.0, t)) + (beat.pulse || 0) * 0.9;
+    tele.iqMeas = tele.iqRef - 0.05;
+    tele.vd = -0.62;
+    tele.vq = lerp(8.6, 12.4, smoothstep(7.23, 10.0, t));
+    tele.errQ = lerp(0.025, 0.011, smoothstep(8.0, 10.0, t));
+    tele.kp = 52.0;
+    tele.kd = 2.1;
+    tele.elecHz = 2.8;
+    tele.waveReveal = 1.0;
+    tele.stateLabel = t < 9.6 ? 'INIT_SYNC' : 'PLL_LOCKED';
+    tele.stateColor = t < 9.6 ? PALETTE.phosphorCyan : PALETTE.eyeGold;
+    tele.scrollRate = inInject ? 11.5 : 8.0;
+    tele.torqueScale = 0.72;
+    tele.injectProgress = injectP;
+  }
+
+  // --- SHOT 5 (10.47s – 15.08s): SIMULATION — Pose C (stardust_chair) 推进 + 13.70s 呼吸跌落椅先浮散 ---
+  else if (t < 15.08) {
+    assetA = poseChair;
+    assetB = poseChair;
+    morphT = 0;
+
+    const settle = smoothstep(10.47, 10.85, t);
+    scatter = (1 - settle) * 0.20;
+
+    const dolly = smoothstep(10.5, 13.7, t);
+    const breathDip = smoothstep(13.70, 15.05, t);
+    chairDissolve = breathDip * 0.94;
+    emberLift = 0.35 + breathDip * 0.3;
+
+    scale = lerp(428, 464, dolly) + breathDip * 12;
+    centerY = h * 0.515 - breathDip * 24;
+    yaw = lerp(-0.04, 0.055, dolly) + Math.sin(t * 1.1) * 0.02;
+
+    const glint123 = Math.exp(-Math.pow((t - 12.30) / 0.16, 2));
+    const glint128 = Math.exp(-Math.pow((t - 12.77) / 0.16, 2));
+    const glint132 = Math.exp(-Math.pow((t - 13.23) / 0.18, 2));
+    eyeGlowBoost = 1.08 + (glint123 + glint128) * 0.22 + glint132 * 0.42;
+    flareDensity = 1.05 + glint132 * 0.25;
+    shockWaves = buildParticleShockWaves(t, [12.30, 12.77, 13.23], 0.52, 0.036);
+
+    const floorA = smoothstep(10.55, 11.15, t) * (1 - smoothstep(13.75, 14.55, t));
+    drawChairFloorReference(ctx, cx, h * 0.895, floorA);
+
+    const railLevel = lerp(0.37, 0.20, breathDip);
+    tele.leftAlpha = railLevel;
+    tele.rightAlpha = railLevel;
+    tele.iqRef = lerp(4.1, 2.2, breathDip) + (beat.pulse || 0) * 0.8;
+    tele.iqMeas = tele.iqRef - 0.03;
+    tele.vd = -0.48;
+    tele.vq = lerp(11.4, 6.2, breathDip);
+    tele.errQ = 0.012;
+    tele.kp = 55.0;
+    tele.kd = 2.2;
+    tele.elecHz = lerp(2.4, 1.1, breathDip);
+    tele.waveReveal = 1.0;
+    tele.stateLabel = breathDip > 0.3 ? 'FLOAT_HOLD' : 'BAL_CTRL';
+    tele.stateColor = breathDip > 0.3 ? PALETTE.auroraViolet : PALETTE.phosphorCyan;
+    tele.scrollRate = lerp(7.2, 3.2, breathDip);
+    tele.torqueScale = lerp(0.65, 0.3, breathDip);
+  }
+
+  // --- SHOT 6 (15.08s – 15.98s): 双军鼓空气动力右向撕裂 + 15.75s 极限向心吸气蓄力 ---
+  else if (t < 15.98) {
+    assetA = poseChair;
+    assetB = poseSprint;
+    const prepP = clamp((t - 15.08) / 0.90, 0, 1);
+    morphT = easeInOutCubic(prepP) * 0.52;
+
+    const slam1 = Math.exp(-Math.pow((t - 15.13) / 0.15, 2));
+    const slam2 = Math.exp(-Math.pow((t - 15.56) / 0.16, 2));
+    shearRight = 0.28 + slam1 * 0.58 + slam2 * 0.82;
+    inhale = smoothstep(15.75, 15.97, t) * 0.85;
+    chairDissolve = 0.95;
+    scale = lerp(472, 540, prepP);
+    centerX = lerp(cx, w * 0.528, prepP);
+    eyeGlowBoost = 1.2 + slam2 * 0.4;
+    shockWaves = buildParticleShockWaves(t, [15.08, 15.53], 0.42, 0.052);
+
+    drawWindTunnelStreaks(ctx, w, h, t, 0.45 + slam1 * 0.35 + slam2 * 0.50, beat);
+
+    tele.leftAlpha = lerp(0.26, 0.40, prepP);
+    tele.rightAlpha = lerp(0.26, 0.40, prepP);
+    tele.iqRef = lerp(5.4, 19.8, easeOutCubic(prepP));
+    tele.iqMeas = tele.iqRef - 0.32;
+    tele.vd = -2.35;
+    tele.vq = lerp(14.0, 33.4, prepP);
+    tele.errQ = 0.048;
+    tele.kp = 72.0;
+    tele.kd = 2.6;
+    tele.elecHz = lerp(4.0, 11.5, prepP);
+    tele.waveReveal = 1.0;
+    tele.stateLabel = 'SURGE_ARM';
+    tele.stateColor = PALETTE.eyeGold;
+    tele.scrollRate = 18.0;
+    tele.torqueScale = 1.85;
+  }
+
+  // --- SHOT 7 (16.15s – 21.08s): 摇滚落点爆发 -> Pose D (stardust_sprint) 全速风洞尾流奔跑 ---
+  else if (t < 21.08) {
+    assetA = poseSprint;
+    assetB = poseSprint;
+    morphT = 0;
+
+    const dropSettle = smoothstep(16.15, 16.52, t);
+    scatter = (1 - dropSettle) * 0.48;
+    windWake = 0.95 + (beat.bass || 0) * 0.22;
+
+    // 精确安全净空：centerX = 1018px (w*0.530), scale <= 582 -> 最左侧脸缘 >= 375px（距左 FOC 轨 290px 留白 >= 85px！）
+    const strideBob = Math.sin(t * (130 / 60) * Math.PI) * 7.5;
+    const driftZoom = smoothstep(16.2, 21.0, t);
+    scale = lerp(554, 578, driftZoom) + (beat.pulse || 0) * 8;
+    centerX = w * 0.530 + Math.sin(t * 1.4) * 7;
+    centerY = h * 0.51 + strideBob;
+    yaw = -0.04 + Math.sin(t * 0.9) * 0.025;
+    eyeGlowBoost = 1.05 + (beat.pulse || 0) * 0.18;
+    flareDensity = 1.05;
+    shockWaves = buildParticleShockWaves(t, [16.47, 17.38, 17.85, 19.23, 19.70], 0.52, 0.042);
+
+    drawWindTunnelStreaks(ctx, w, h, t, 0.92, beat);
+
+    const p7 = clamp((t - 16.15) / (21.08 - 16.15), 0, 1);
+    tele.leftAlpha = 0.37;
+    tele.rightAlpha = 0.36;
+    tele.iqRef = 17.8 + Math.sin(t * 8.6) * 1.4 + (beat.pulse || 0) * 1.1;
+    tele.iqMeas = tele.iqRef - 0.16;
+    tele.vd = -2.14;
+    tele.vq = 31.8 + Math.sin(t * 4.3) * 1.6;
+    tele.errQ = lerp(0.036, 0.019, p7);
+    tele.kp = 68.0;
+    tele.kd = 2.45;
+    tele.elecHz = 8.4;
+    tele.waveReveal = 1.0;
+    tele.stateLabel = 'TORQUE_RUN';
+    tele.stateColor = PALETTE.eyeGold;
+    tele.scrollRate = 16.5;
+    tele.torqueScale = 1.65;
+    tele.rlEpisode = lerp(1, 128, p7);
+    tele.rlMeanR = lerp(-18.4, 22.8, p7);
+    tele.rlVel = lerp(2.15, 3.42, p7);
+    tele.rlFalls = Math.max(0, Math.round(lerp(4, 1, p7)));
+  }
+
+  // --- SHOT 8 (21.08s – 27.07s): 节拍锁死多姿态快切蒙太奇（绝不镜像反转异色瞳！全程安全舞台净空！）---
+  else if (t < 27.07) {
+    const p8 = clamp((t - 21.08) / (27.07 - 21.08), 0, 1);
+
+    if (t < 22.45) {
+      // 21.08s 强鼓：Sprint 化彩色丝带 -> 21.98s 锁死英雄特写 Pose B (stardust_portrait)!
+      assetA = poseSprint;
+      assetB = posePortrait;
+      const m = clamp((t - 21.08) / 0.86, 0, 1);
+      morphT = easeInOutCubic(m);
+      eyeLead = 0.18;
+      morphSwirl = 1.05;
+      vortexTwist = 2.6;
+      scatter = Math.exp(-Math.pow((t - 21.38) / 0.24, 2)) * 0.34;
+      shockWaves = buildParticleShockWaves(t, [21.08, 21.98], 0.50, 0.044);
+
+      scale = lerp(572, 524, morphT) + smoothstep(21.92, 22.42, t) * 20;
+      centerX = lerp(w * 0.530, cx, morphT);
+      centerY = lerp(h * 0.51, h * 0.545, morphT);
+      yaw = lerp(-0.04, 0.14, morphT);
+      eyeGlowBoost = 1.12 + smoothstep(21.75, 22.05, t) * 0.42;
+      flareDensity = 1.1;
+    } else if (t < 24.30) {
+      // 22.45s 强鼓：Portrait 彩色流体星带 -> 23.38s 戏剧性高仰角近景 Pose C (stardust_chair，保持经典左洋红/右暖金！)
+      assetA = posePortrait;
+      assetB = poseChair;
+      const m = clamp((t - 22.45) / 0.88, 0, 1);
+      morphT = easeInOutCubic(m);
+      eyeLead = 0.16;
+      morphSwirl = 1.12;
+      vortexTwist = -2.7;
+      scatter = Math.exp(-Math.pow((t - 22.86) / 0.24, 2)) * 0.38;
+      shockWaves = buildParticleShockWaves(t, [22.45, 23.38], 0.52, 0.044);
+
+      // 绝不 mirrorX！改以紧致中景构图 + 仰视 3D 倾角 + 升腾金紫星尘余烬实现惊艳差异化
+      scale = lerp(532, 526, morphT) + smoothstep(23.35, 24.25, t) * 20;
+      centerX = cx - 22;
+      centerY = lerp(h * 0.545, h * 0.57, morphT);
+      yaw = lerp(0.12, 0.17, morphT);
+      pitch = lerp(0, -0.075, morphT);
+      emberLift = smoothstep(23.1, 23.5, t) * 0.72;
+      eyeGlowBoost = 1.2 + smoothstep(23.25, 23.55, t) * 0.34;
+      flareDensity = 1.1;
+    } else {
+      // 24.30s 强鼓：Chair 螺旋切回高能推进 Pose D (stardust_sprint)，严格保障左侧脸部距 FOC 轨 >= 65px 净空！
+      assetA = poseChair;
+      assetB = poseSprint;
+      const m = clamp((t - 24.30) / 0.86, 0, 1);
+      morphT = easeInOutCubic(m);
+      eyeLead = 0.16;
+      morphSwirl = 1.08;
+      vortexTwist = 2.7;
+      scatter = Math.exp(-Math.pow((t - 24.72) / 0.22, 2)) * 0.36;
+      shockWaves = buildParticleShockWaves(t, [24.30, 25.25, 25.70, 26.62], 0.52, 0.046);
+
+      const pushIn = smoothstep(25.15, 27.05, t);
+      const strideBob = Math.sin(t * (130 / 60) * Math.PI) * 8.0 * smoothstep(24.9, 25.3, t);
+      // centerX = w*0.532 (1021px), scale 578..598 -> leftmost face >= 362px (>= 72px clear of left 290px FOC rail!)
+      scale = lerp(526, 582, morphT) + pushIn * 16 + (beat.pulse || 0) * 8;
+      centerX = lerp(cx - 22, w * 0.532, morphT);
+      centerY = lerp(h * 0.57, h * 0.51, morphT) + strideBob;
+      yaw = lerp(0.15, -0.045, morphT);
+      pitch = lerp(-0.07, 0, morphT);
+      windWake = smoothstep(24.85, 25.35, t) * 1.08;
+      eyeGlowBoost = 1.08 + (beat.pulse || 0) * 0.20;
+      flareDensity = 1.15;
+
+      drawWindTunnelStreaks(ctx, w, h, t, smoothstep(24.7, 25.25, t) * 1.05, beat);
+    }
+
+    const railDim = smoothstep(24.5, 25.6, t);
+    tele.leftAlpha = lerp(0.36, 0.33, railDim);
+    tele.rightAlpha = lerp(0.36, 0.33, railDim);
+    tele.iqRef = 16.5 + Math.sin(t * 9.2) * 2.4 + (beat.pulse || 0) * 1.5;
+    tele.iqMeas = tele.iqRef - 0.14;
+    tele.vd = -2.28;
+    tele.vq = 32.6;
+    tele.errQ = lerp(0.019, 0.008, p8);
+    tele.kp = 72.0;
+    tele.kd = 2.55;
+    tele.elecHz = 9.2;
+    tele.waveReveal = 1.0;
+    tele.stateLabel = 'POLICY_CONV';
+    tele.stateColor = PALETTE.ledGreen;
+    tele.scrollRate = 18.5;
+    tele.torqueScale = 1.75;
+    tele.rlEpisode = lerp(128, 1024, p8);
+    tele.rlMeanR = lerp(22.8, 68.4, p8);
+    tele.rlVel = lerp(3.42, 3.86, p8);
+    tele.rlFalls = 0;
+  }
+
+  // --- SHOT 9 (27.07s – 29.74s): 信号磁箍坍缩 -> 28.00s 重击化翠绿示波电子束 -> 29.68s 中心单点交接 Scene 2 ---
+  else {
+    assetA = poseSprint;
+    assetB = poseSprint;
+    morphT = 0;
+
+    const prePinch = smoothstep(27.07, 28.00, t);
+    const postCrash = smoothstep(27.96, 28.10, t);
+    pinchAmount = clamp(prePinch * 0.84 + postCrash * 0.16, 0, 1);
+    beamColorMix = smoothstep(27.82, 28.08, t);
+    beamWaveAmp = lerp(48 + (beat.rms || 0.6) * 38, 12, smoothstep(28.0, 29.4, t));
+    horizCollapse = smoothstep(29.36, 29.72, t);
+
+    scatter = (1 - postCrash) * prePinch * 0.24;
+    scale = lerp(598, 660, prePinch);
+    centerX = lerp(w * 0.532, cx, prePinch);
+    centerY = cy;
+    windWake = (1 - prePinch) * 0.55;
+    eyeGlowBoost = 1 - beamColorMix * 0.9;
+    flareDensity = lerp(1.0, 0.25, horizCollapse);
+    sizeScale = lerp(1.0, 0.85, postCrash);
+
+    const teleFadeOut = 1 - smoothstep(28.55, 29.25, t);
+    tele.leftAlpha = 0.34 * teleFadeOut;
+    tele.rightAlpha = 0.34 * teleFadeOut;
+    tele.iqRef = lerp(14.0, 0.0, smoothstep(27.1, 28.6, t));
+    tele.iqMeas = tele.iqRef;
+    tele.vd = 0;
+    tele.vq = lerp(24.0, 0.0, smoothstep(27.1, 28.6, t));
+    tele.errQ = 0.004;
+    tele.elecHz = lerp(8.0, 1.0, smoothstep(27.1, 28.6, t));
+    tele.waveReveal = teleFadeOut;
+    tele.stateLabel = 'XY_REDIRECT';
+    tele.stateColor = PALETTE.ledGreen;
+    tele.scrollRate = 6.0;
+    tele.torqueScale = 0.2;
+    tele.rlEpisode = 1024;
+    tele.rlMeanR = 68.4;
+    tele.rlVel = 3.86;
+    tele.rlFalls = 0;
+    tele.redirectMode = true;
+  }
+
+  // === 3. 渲染 24,000 粒子主视觉 ===
+  const morphResult = renderStardustMorph(ctx, assetA, assetB, morphT, {
+    t,
+    beat,
+    centerX,
+    centerY,
+    scale,
+    alpha: cloudAlpha,
+    yaw,
+    pitch,
+    roll,
+    mirrorX: false,
+    scatter,
+    morphSwirl,
+    vortexTwist,
+    eyeLead,
+    eyePersistence,
+    rimLift,
+    emberLift,
+    shockWaves,
+    scanSweep,
+    chairDissolve,
+    windWake,
+    shearRight,
+    inhale,
+    pinchAmount,
+    beamColorMix,
+    beamWaveAmp,
+    horizCollapse,
+    eyeGlowBoost,
+    flareDensity,
+    sizeScale,
+  });
+
+  // Shot 2 (3.08s) 眼角泪珠微星芒 & Shot 4 (10.00s) 异色双瞳交叉衍射强束
+  if (morphResult && morphResult.leftEye && morphResult.rightEye) {
+    if (t >= 2.85 && t <= 3.55) {
+      const tearGlint = Math.exp(-Math.pow((t - 3.08) / 0.24, 2));
+      if (tearGlint > 0.05) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        drawCrispCrossFlare(ctx, morphResult.leftEye.x - 4, morphResult.leftEye.y + 24, 13 * tearGlint, '#8AF0FF', 0.85 * tearGlint);
+        drawCrispCrossFlare(ctx, morphResult.rightEye.x + 6, morphResult.rightEye.y + 26, 14 * tearGlint, '#FFE28A', 0.88 * tearGlint);
+        ctx.restore();
+      }
+    } else if (t >= 9.85 && t <= 10.45) {
+      const xFlare = Math.exp(-Math.pow((t - 10.08) / 0.22, 2));
+      if (xFlare > 0.05) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        drawCrispCrossFlare(ctx, morphResult.leftEye.x, morphResult.leftEye.y, 34 * xFlare, PALETTE.eyeMagenta, 0.90 * xFlare);
+        drawCrispCrossFlare(ctx, morphResult.rightEye.x, morphResult.rightEye.y, 34 * xFlare, PALETTE.eyeGold, 0.90 * xFlare);
+        ctx.restore();
+      }
+    }
+  }
+
+  if (t >= 27.9) {
+    drawOscilloscopeBeamOverlay(ctx, w, h, t, beat, beamColorMix, horizCollapse);
+  }
+
+  // === 4. 克制隐喻四角星水印 (顶部安全留白 y = 94px) ===
+  const protA = smoothstep(2.05, 2.45, t) * (1 - smoothstep(3.45, 3.85, t));
+  if (protA > 0.01) {
+    drawStarGlyphWord(ctx, 'PROTECTI✦N', cx, 94, {
+      fontSize: 32,
+      alpha: protA * 0.46,
+      starColor: PALETTE.phosphorCyan,
+      starPulse: beat.pulse,
+      letterSpacing: 8,
+    });
+  }
+
+  const objA = smoothstep(5.85, 6.25, t) * (1 - smoothstep(6.85, 7.18, t));
+  if (objA > 0.01) {
+    drawStarGlyphWord(ctx, 'OBJECT CREATI✦N', cx, 94, {
+      fontSize: 30,
+      alpha: objA * 0.44,
+      starColor: PALETTE.warmDawnGold,
+      starPulse: beat.pulse,
+      letterSpacing: 7,
+    });
+  }
+
+  const initA = smoothstep(9.88, 10.08, t) * (1 - smoothstep(10.62, 10.95, t));
+  if (initA > 0.01) {
+    drawStarGlyphWord(ctx, 'INITIALIZATI✦N', cx, 94, {
+      fontSize: 32,
+      alpha: initA * 0.56,
+      starColor: PALETTE.warmDawnGold,
+      starPulse: beat.pulse,
+      letterSpacing: 7,
+    });
+  }
+
+  const simA = smoothstep(12.2, 12.65, t) * (1 - smoothstep(13.55, 13.95, t));
+  if (simA > 0.01) {
+    drawStarGlyphWord(ctx, 'SIMULATI✦N', cx, 94, {
+      fontSize: 32,
+      alpha: simA * 0.46,
+      starColor: PALETTE.warmDawnGold,
+      starPulse: beat.pulse,
+      letterSpacing: 8,
+    });
+  }
+
+  // === 5. 静默外围 FOC / CAN-FD 具身控制遥测轨 ===
+  drawFocCanTelemetry(ctx, w, h, t, beat, tele);
 }

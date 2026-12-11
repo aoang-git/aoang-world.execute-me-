@@ -121,33 +121,61 @@ export const ACTS = [
  * carrier: 'reticle' (光刻对准角标) | 'margin' (示波器余晖边栏) | 'ghost' (频谱幽灵字幕) | 'escape' (点阵逃逸尾迹)
  */
 export const LYRIC_CUES = [
-  // === ACT I: ENV_INIT_GENESIS (0.00s - 29.74s) ===
+  // === ACT I: ENV_INIT_GENESIS (0.00s - 29.74s) — 8 句精准单句人声校准 ===
   {
     start: 0.12,
-    end: 3.85,
-    text: 'Switch on the power line / Remember to put on PROTECTION',
-    sub: 'PWR_RAIL_UP: V_bias > 0.7V  //  ESD_CLAMP_OFF: LETTING_U_IN',
+    end: 2.05,
+    text: 'Switch on the power line',
+    sub: 'PWR_RAIL_UP: VBUS=48.0V',
     carrier: 'reticle',
   },
   {
-    start: 3.9,
-    end: 7.5,
-    text: "Lay down your pieces / And let's begin OBJECT CREATION",
-    sub: 'URDF_LOAD: GEMINI_12DOF.XML  //  MASS=42.0kg  GRAVITY=-9.81',
+    start: 2.10,
+    end: 3.88,
+    text: 'Remember to put on PROTECTION',
+    sub: 'ESD_CLAMP: ON // HOLD_CLAMP',
+    carrier: 'reticle',
+  },
+  {
+    start: 4.16,
+    end: 5.75,
+    text: 'Lay down your pieces',
+    sub: 'URDF_LOAD: 12DOF_ACTUATORS',
+    carrier: 'escape',
+  },
+  {
+    start: 5.80,
+    end: 7.50,
+    text: "And let's begin OBJECT CREATION",
+    sub: 'FOC_ISR: CLOSED_LOOP_LOCK',
     carrier: 'escape',
   },
   {
     start: 7.55,
-    end: 11.2,
-    text: 'Fill in my data parameters / INITIALIZATION',
-    sub: 'ALLOC_RINGBUF(0x46495348, 64)  //  PPO_POLICY_INIT: SEED=YOU',
+    end: 9.45,
+    text: 'Fill in my data parameters',
+    sub: 'PARAM_INJECT // 0x46495348',
+    carrier: 'margin',
+  },
+  {
+    start: 9.50,
+    end: 11.20,
+    text: 'INITIALIZATION',
+    sub: 'PLL_LOCK: 100% // BIAS_CAL: OK',
     carrier: 'margin',
   },
   {
     start: 11.25,
-    end: 15.1,
-    text: "Set up our new world / And let's begin the SIMULATION",
-    sub: 'sim.world.reset()  //  dt=0.002s  g=-9.81',
+    end: 13.10,
+    text: 'Set up our new world',
+    sub: 'SIM_WORLD: dt=0.002s g=-9.81',
+    carrier: 'ghost',
+  },
+  {
+    start: 13.15,
+    end: 15.10,
+    text: "And let's begin the SIMULATION",
+    sub: 'POLICY_ACTIVE // EPOCH_START',
     carrier: 'ghost',
   },
 

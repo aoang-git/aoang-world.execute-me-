@@ -12,6 +12,10 @@ const EMPTY_ASSETS = Object.freeze({
   gemini_fullbody: null,
   gemini_silhouette: null,
   dried_fish: null,
+  stardust_curled: null,
+  stardust_portrait: null,
+  stardust_chair: null,
+  stardust_sprint: null,
 });
 
 let cachedAssets = { ...EMPTY_ASSETS };

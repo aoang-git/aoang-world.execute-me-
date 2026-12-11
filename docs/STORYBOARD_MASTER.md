@@ -2,7 +2,7 @@
 
 - **Audio Master**: `assets/audio/world.execute (me) ; - Mili[Miracle Milk].flac`
 - **Exact Length**: `211.907s` (`12,715` frames @ `60fps`) | `130.00 BPM` | `beatOffsetSec = 0.080s`
-- **Overall Progress**: **V5.0 Redesign Initialized (< 10% complete)** — V4.0 procedural "iron-pipe man" approach is **RETIRED**.
+- **Overall Progress**: **V5.0 Scene 1 (`00:00–00:29.74`) IMPLEMENTED, 30/30 STRICT-AUDITED & LOCAL PREVIEWED** (Scene 2–8 pending; overall ~14% complete) — V4.0 procedural "iron-pipe man" approach is **RETIRED**.
 - **Working Discipline**:
   1. **One segment at a time** — never batch-rewrite the whole 212s video at once.
   2. **Pack every single second** with intentional creative choreography, signal physics, and subtle visual storytelling.

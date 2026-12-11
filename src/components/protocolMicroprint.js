@@ -11,7 +11,7 @@ import { stampGlow } from './opticalDarkroom.js';
 import { getAct56PlateWindow } from './motifs/tactileAndKinematics.js';
 
 function isAnyPrintPlateActive(t) {
-  if ((t >= 3.92 && t <= 4.18) || (t >= 15.92 && t <= 16.14) || (t >= 59.24 && t <= 59.46)) {
+  if ((t >= 3.98 && t <= 4.15) || (t >= 15.98 && t <= 16.15) || (t >= 59.24 && t <= 59.46)) {
     return true;
   }
   return Boolean(getAct56PlateWindow(t));
@@ -335,36 +335,40 @@ export function drawSpatialLyricAndMicroprint(ctx, state) {
       ? PALETTE.warmDawnGold
       : PALETTE.phosphorCyan;
 
-  // 1. 派发四种非侵入式协议黑话微印载体
-  switch (lyric.carrier) {
-    case 'margin':
-      drawMarginCarrier(ctx, w, h, t, lyric, accentHex);
-      break;
-    case 'reticle':
-      drawReticleCarrier(ctx, w, h, t, frame, lyric, accentHex);
-      break;
-    case 'escape':
-      drawEscapeCarrier(ctx, w, h, t, frame, lyric, accentHex);
-      break;
-    case 'ghost':
-    default:
-      drawGhostCarrier(ctx, w, h, t, beat, lyric, accentHex);
-      break;
+  // 1. 派发四种非侵入式协议黑话微印载体（V5.0 Act I 由专属 focTelemetry.js 左右控制轨接管，屏蔽旧边栏/角标微印防止碰撞）
+  if (act.id !== 'act1_silicon_genesis') {
+    switch (lyric.carrier) {
+      case 'margin':
+        drawMarginCarrier(ctx, w, h, t, lyric, accentHex);
+        break;
+      case 'reticle':
+        drawReticleCarrier(ctx, w, h, t, frame, lyric, accentHex);
+        break;
+      case 'escape':
+        drawEscapeCarrier(ctx, w, h, t, frame, lyric, accentHex);
+        break;
+      case 'ghost':
+      default:
+        drawGhostCarrier(ctx, w, h, t, beat, lyric, accentHex);
+        break;
+    }
   }
 
-  // 2. 物理化无边框空间歌词排版（无底盒、微弱发光骨架、逐字光学显影）
-  const fadeIn = easeOutCubic(clamp((t - lyric.start) / 0.45, 0, 1));
-  const fadeOut = clamp((lyric.end - t) / 0.45, 0, 1);
+  // 2. 物理化无边框空间歌词排版（无底盒、微弱发光骨架；Act I 采用干净利落的整句光学显影，杜绝截断残字）
+  const isAct1 = act.id === 'act1_silicon_genesis';
+  const fadeIn = easeOutCubic(clamp((t - lyric.start) / (isAct1 ? 0.22 : 0.45), 0, 1));
+  const fadeOut = clamp((lyric.end - t) / (isAct1 ? 0.26 : 0.45), 0, 1);
   const alpha = fadeIn * fadeOut;
   if (alpha <= 0.01) return;
 
   const fullText = lyric.text;
-  const revealedLen = Math.max(1, Math.ceil(fullText.length * easeOutCubic(lyric.progress)));
-  const shown = fullText.slice(0, revealedLen);
+  const shown = isAct1
+    ? fullText
+    : fullText.slice(0, Math.max(1, Math.ceil(fullText.length * easeOutCubic(lyric.progress))));
 
   // Act VIII 终局主歌词已融入中心终端退格演出，底部仅作轻柔余韵
   const baseY = h - 88;
-  const floatY = Math.sin(t * 1.6) * 2.0 + (1 - fadeIn) * 8;
+  const floatY = isAct1 ? (1 - fadeIn) * 5 : Math.sin(t * 1.6) * 2.0 + (1 - fadeIn) * 8;
 
   ctx.save();
   ctx.textAlign = 'center';
@@ -391,8 +395,8 @@ export function drawSpatialLyricAndMicroprint(ctx, state) {
   ctx.fillStyle = rgba(PALETTE.silverWhite, 0.92 * alpha);
   ctx.fillText(shown, w * 0.5, baseY + floatY);
 
-  // 正在显影时的光学粒子光标
-  if (lyric.progress < 0.98) {
+  // 正在显影时的光学粒子光标（仅非 Act I 逐字模式）
+  if (!isAct1 && lyric.progress < 0.98) {
     const metrics = ctx.measureText(shown);
     const cursorX = w * 0.5 + metrics.width * 0.5 + 8;
     ctx.globalCompositeOperation = 'lighter';

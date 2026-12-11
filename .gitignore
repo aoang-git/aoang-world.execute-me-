@@ -1,7 +1,5 @@
 node_modules/
-output/renders/*.mp4
-output/renders/*.mov
-output/renders/*.webm
+output/renders/
 output/snapshots/*.png
 output/audit_*/
 assets/audio/*.mp3
