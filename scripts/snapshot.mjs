@@ -13,7 +13,7 @@ import { findLocalBrowser } from './chrome-finder.mjs';
 
 function parseArgs(argv) {
   const args = {
-    times: [3.2, 52.0, 112.0, 142.5],
+    times: [2.8, 4.0, 7.2, 10.0, 17.5, 24.0, 42.5, 46.0, 57.0, 59.35, 86.8, 92.5, 118.05, 130.5, 136.0, 156.5, 162.1, 171.0, 186.5, 202.2, 205.8],
     width: 1280,
     height: 720,
     fps: 60,

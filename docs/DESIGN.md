@@ -84,8 +84,27 @@ V2.0 彻底摒弃 V1.0 中“直白 PCB 板卡 + 硬件仪表盘面板框体”�
 
 ---
 
-## 六、 工程演进计划
+## 六、 概念原画 → 纯数学资产提取管线（Phase 1 Boost）
 
-1. **阶段 A（当前完成）**：V2.0 叙事总纲定稿 + 同步更新 `src/engine/theme.js`（80/15/5 深空光学色板）与 `src/timeline/script.js`（全新 8 幕具身觉醒时间轴、完整原曲锚点与 16 组协议黑话微印表）。
-2. **阶段 B（核心计算动画引擎升级）**：按六大算法母题重写 `src/components/` 与 `src/scenes/`，把 V1.0 的硬件面板彻底替换为无边界深空暗室、H-Tree 时钟树、复数傅里叶示波器显像、5000 粒子 Hilbert 弹簧变形与 3D 具身之手。
-3. **阶段 C（音画精准咬合与多轮 AI 审片）**：放入原曲音频执行 `npm run audio:analyze`，逐幕校准卡点与转场，通过 `npm run snapshot` 多轮看图精修，最终导出 1080p60 / 4K60 成片。
+为在保持 **100% 确定性纯代码渲染** 的前提下，让关键角色特写与解剖形态跃升至动画主视觉水准，工程引入了可复用的概念原画数学提取管线：
+
+- **概念原画目录（`assets/concepts/`）**：存放纯黑背景、高对比度发光风格的概念原画（支持 `.jpg`/`.png`/`.webp`/`.svg`）。
+- **自动化提取脚本（`scripts/extract-assets.mjs` / `npm run assets:extract`）**：复用无头浏览器 Canvas 解码原画并执行确定性数学提取，产物落盘至 `src/assets/extracted/` 并同步生成 `manifest.json`（前端按清单并发预载，缺省可选资产零 404 报错并优雅回退程序化模型）：
+  1. **Hilbert 排序色彩加权点云提取器**（Efraimidis-Spirakis 无放回重要性采样 + Sobel 边缘加权 + 10 阶 Hilbert 空间曲线排序 + 语义锚点检测）：
+     - `gemini_eyes.*` → `src/assets/extracted/gemini_eyes_cloud.json`（5,000 点，驱动 Act IV 异色双瞳流体聚拢与捕光星芒对齐）
+     - `embodied_hand.*` → `src/assets/extracted/embodied_hand_cloud.json`（4,500 点，驱动 Act VII/VIII 仿生具身之手、掌心脉搏及五指指尖 RGB 色散涟漪对齐）
+  2. **64 阶复数傅里叶轮廓提取器**（形态学闭运算 → Moore-Neighbor 最长闭合外轮廓追踪 → $N=512$ 等弧长重采样 → $M=64$ 阶复数 DFT）：
+     - `gemini_silhouette.*`（可选）→ `src/assets/extracted/gemini_silhouette_fourier.json`（自动接入 Act II 示波器电子束显影）
+     - `dried_fish.*`（可选）→ `src/assets/extracted/dried_fish_fourier.json`（自动接入 Act IV 克拉尼中心小鱼干彩蛋）
+
+---
+
+## 七、 工程演进计划
+
+1. **阶段 A（已完成）**：V2.0 叙事总纲定稿 + 同步更新 `src/engine/theme.js`（80/15/5 深空光学色板）与 `src/timeline/script.js`。
+2. **阶段 B（已完成）**：按六大算法母题重写 `src/components/` 与 `src/scenes/`，落地无边界深空暗室、4 种非侵入式协议微印、六大计算母题与 3 大物理守恒跨幕转场。
+3. **阶段 C（已完成）**：落地概念原画 → 纯数学点云/傅里叶提取管线（`npm run assets:extract`），将 `gemini_eyes_cloud.json` 与 `embodied_hand_cloud.json` 深度接入 Act IV 与 Act VII/VIII。
+4. **阶段 D — V3.0「Sim-to-Real 虚拟世界强化学习 × 社区共识 Gemini 娘」真实音画咬合与 1080p60 完整成片（已完成）**：
+   - 加载原曲 `assets/audio/world.execute (me) ; - Mili[Miracle Milk].flac`（实测 `211.907s / 12,715 帧 @ 60fps / 130.00 BPM / beatOffset=0.080s`），逐句重新校准全部 8 幕与 26 组真实歌词卡点，并在顶部集成实时微波形进度标尺。
+   - 新增虚拟世界强化学习步态仿真母题 [rlLocomotionSim.js](file:///c:/Github/world.execute(me);/src/components/motifs/rlLocomotionSim.js)：在 Act I（`EP 0000` 初摔）、Act III（4×3 十二路平行 PPO 学走路训练控制台 + 双曲线 `mean_reward(step)` + 右侧 `ops` 执行栈）与 Act VI（`EP 4096 → 9999` 步态跨栏收敛）完整落地强化学习进化叙事。
+   - 接入社区共识版 Gemini 娘黑底线稿与白底全身立绘提取管线，产出全部 5 组确定性数学资产（`gemini_portrait_cloud`、`gemini_silhouette_fourier`、`gemini_eyes_cloud`、`embodied_hand_cloud`、`gemini_fullbody_cloud`），并用多进程 Raw-RGBA 并行管线完成完整 1080p60 带原曲音轨成片渲染与终检。

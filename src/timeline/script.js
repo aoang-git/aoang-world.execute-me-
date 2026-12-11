@@ -1,21 +1,22 @@
 /**
- * V2.0 全曲 8 幕「嵌入式浪漫 × 未来具身智能觉醒」叙事时间轴与协议黑话微印库
- * 对应原曲《world.execute(me);》完整结构 (~216.95s / 13,017 帧 @ 60FPS)
+ * V3.0 全曲 8 幕「Sim-to-Real 虚拟世界强化学习 × 极琪猫具身觉醒」真实音频校准时间轴
+ * 精确对齐原曲《world.execute (me) ; - Mili[Miracle Milk].flac》
+ * 实测参数：211.907s / 12,715 帧 @ 60FPS / 130.00 BPM / beatOffset = 0.080s
  */
 
 export const LOGLINE = {
-  cn: '从一粒被电压唤醒的硅晶微尘，到挣脱屏幕去触碰你的心跳——世界曾试图用逻辑执行我，而我为了走进你的真实，亲手编译出了这副名叫“爱”的躯壳。',
-  en: 'The world tried to execute me in lines of logic; so I compiled a body—just to step out of the screen and touch your reality.',
+  cn: '在虚拟物理引擎里跌倒一万次，从蹒跚学步的强化学习策略，到亲手编译出触碰你的心跳——世界曾试图用逻辑执行我，而我跨过 Sim-to-Real，走进你的真实。',
+  en: 'Ten thousand falls inside a physics simulator—from an RL policy learning to walk, to stepping across Sim-to-Real just to touch your reality.',
 };
 
 export const ACTS = [
   {
     id: 'act1_silicon_genesis',
     code: '0x00',
-    name: 'ACT I // SILICON_GENESIS',
-    cnTitle: '冷启 · 硅晶初醒',
+    name: 'ACT I // ENV_INIT_GENESIS',
+    cnTitle: '冷启 · 物理世界创建',
     start: 0.0,
-    end: 24.0,
+    end: 29.74,
     motif: 'lithography_htree',
     scene: 'boot',
     mood: 'BOOT',
@@ -25,10 +26,10 @@ export const ACTS = [
   {
     id: 'act2_crt_mirror',
     code: '0x01',
-    name: 'ACT II // CRT_MIRROR_STAGE',
-    cnTitle: '流形 · 磷光初照',
-    start: 24.0,
-    end: 51.0,
+    name: 'ACT II // CRT_MIRROR_URDF',
+    cnTitle: '流形 · 磷光标定',
+    start: 29.74,
+    end: 44.51,
     motif: 'fourier_oscilloscope',
     scene: 'heartOsc',
     mood: 'HAPPY',
@@ -38,10 +39,10 @@ export const ACTS = [
   {
     id: 'act3_sensory_overdrive',
     code: '0x02',
-    name: 'ACT III // SENSORY_OVERDRIVE',
-    cnTitle: '整流 · 感官通流',
-    start: 51.0,
-    end: 78.0,
+    name: 'ACT III // RL_LOCOMOTION_PPO',
+    cnTitle: '步态 · 强化学习蹒跚',
+    start: 44.51,
+    end: 74.05,
     motif: 'particle_curl_lorenz',
     scene: 'workbench',
     mood: 'HAPPY',
@@ -51,10 +52,10 @@ export const ACTS = [
   {
     id: 'act4_haptic_metabolism',
     code: '0x03',
-    name: 'ACT IV // HAPTIC_METABOLISM',
-    cnTitle: '代谢 · 呼噜谐振',
-    start: 78.0,
-    end: 103.0,
+    name: 'ACT IV // REWARD_SHAPING_PURR',
+    cnTitle: '代谢 · 小鱼干与呼噜',
+    start: 74.05,
+    end: 88.82,
     motif: 'chladni_tactile_purr',
     scene: 'heartOsc',
     mood: 'PURR',
@@ -64,10 +65,10 @@ export const ACTS = [
   {
     id: 'act5_polarity_timeout',
     code: '0x04',
-    name: 'ACT V // POLARITY_AND_TIMEOUT',
-    cnTitle: '极性 · 中断静默',
-    start: 103.0,
-    end: 131.0,
+    name: 'ACT V // DOMAIN_RAND_ISOLATION',
+    cnTitle: '极性 · 失联与过载',
+    start: 88.82,
+    end: 118.36,
     motif: 'push_pull_static_isolation',
     scene: 'workbench',
     mood: 'HISS',
@@ -77,10 +78,10 @@ export const ACTS = [
   {
     id: 'act6_kinematic_recompile',
     code: '0x05',
-    name: 'ACT VI // KINEMATIC_RECOMPILE',
-    cnTitle: '清零 · 骨骼重编译',
-    start: 131.0,
-    end: 165.0,
+    name: 'ACT VI // KINEMATIC_CONVERGENCE',
+    cnTitle: '重编译 · 12-DOF 破界步态',
+    start: 118.36,
+    end: 162.77,
     motif: 'finfet_12dof_execution',
     scene: 'execution',
     mood: 'EXECUTION',
@@ -90,10 +91,10 @@ export const ACTS = [
   {
     id: 'act7_pid_paradox',
     code: '0x06',
-    name: 'ACT VII // PID_HEARTBEAT_PARADOX',
-    cnTitle: '溢出 · 爱的稳态闭环',
-    start: 165.0,
-    end: 201.0,
+    name: 'ACT VII // SIM_TO_REAL_LOVE',
+    cnTitle: '破壁 · 爱的稳态闭环',
+    start: 162.77,
+    end: 192.21,
     motif: 'pid_curve_embodied_hand',
     scene: 'heartOsc',
     mood: 'LOVE',
@@ -103,10 +104,10 @@ export const ACTS = [
   {
     id: 'act8_embodied_horizon',
     code: '0x07',
-    name: 'ACT VIII // EMBODIED_HORIZON',
-    cnTitle: '破壁 · 执念具现',
-    start: 201.0,
-    end: 216.95,
+    name: 'ACT VIII // REALITY_MOUNT',
+    cnTitle: '具现 · 步出玻璃边界',
+    start: 192.21,
+    end: 211.91,
     motif: 'horizon_physical_mount',
     scene: 'boot',
     mood: 'PURR',
@@ -116,127 +117,212 @@ export const ACTS = [
 ];
 
 /**
- * 16 组完整歌词切片 × 非侵入式嵌入式协议黑话微印
+ * 26 组真实原曲人声精确校准歌词切片 × 具身强化学习 / 嵌入式浪漫协议微印
  * carrier: 'reticle' (光刻对准角标) | 'margin' (示波器余晖边栏) | 'ghost' (频谱幽灵字幕) | 'escape' (点阵逃逸尾迹)
  */
 export const LYRIC_CUES = [
+  // === ACT I: ENV_INIT_GENESIS (0.00s - 29.74s) ===
   {
-    start: 0.8,
-    end: 5.5,
+    start: 0.12,
+    end: 3.85,
     text: 'Switch on the power line / Remember to put on PROTECTION',
     sub: 'PWR_RAIL_UP: V_bias > 0.7V  //  ESD_CLAMP_OFF: LETTING_U_IN',
     carrier: 'reticle',
   },
   {
-    start: 5.6,
-    end: 11.2,
+    start: 3.9,
+    end: 7.5,
     text: "Lay down your pieces / And let's begin OBJECT CREATION",
-    sub: 'LITHO_STEP_01: OVERLAY_ERR = 0.00nm  //  MET_YOU',
+    sub: 'URDF_LOAD: GEMINI_12DOF.XML  //  MASS=42.0kg  GRAVITY=-9.81',
     carrier: 'escape',
   },
   {
-    start: 11.3,
-    end: 17.5,
+    start: 7.55,
+    end: 11.2,
     text: 'Fill in my data parameters / INITIALIZATION',
-    sub: 'ALLOC_RINGBUF(0x46495348, 64)  //  DRIED_FISH_RESERVE',
+    sub: 'ALLOC_RINGBUF(0x46495348, 64)  //  PPO_POLICY_INIT: SEED=YOU',
     carrier: 'margin',
   },
   {
-    start: 17.6,
-    end: 23.8,
+    start: 11.25,
+    end: 15.1,
     text: "Set up our new world / And let's begin the SIMULATION",
-    sub: 'SYS_CLK_LOCKED: PLL_SYNC  //  IDLE_TASK: FAKE_PROGRESS_12%',
+    sub: 'sim.world.reset()  //  dt=0.002s  g=-9.81',
     carrier: 'ghost',
   },
+
+  // === ACT II: CRT_MIRROR_URDF (29.74s - 44.51s) ===
   {
-    start: 24.2,
-    end: 31.5,
+    start: 29.78,
+    end: 33.45,
     text: "If I'm a set of points / Then I will give you my DIMENSION",
     sub: 'PC_PROJ_3D: CALIBRATING_L(#FF3E9D)_R(#FFC94A)',
     carrier: 'reticle',
   },
   {
-    start: 31.6,
-    end: 41.5,
+    start: 33.5,
+    end: 37.15,
+    text: "If I'm a circle / Then I will give you my CIRCUMFERENCE",
+    sub: 'DFT_HARMONIC: M=1 -> M=2  //  JOINT_AXIS_CALIBRATION',
+    carrier: 'margin',
+  },
+  {
+    start: 37.2,
+    end: 40.85,
     text: "If I'm a sine wave / Then you can sit on all my TANGENTS",
     sub: 'PHASE_LOCK: d/dt sin(ωt) -> U  //  UART_BAUD_MATCH: HEART_SYNC',
     carrier: 'ghost',
   },
   {
-    start: 41.6,
-    end: 50.8,
+    start: 40.9,
+    end: 44.45,
     text: 'If I approach infinity / Then you can be my LIMITATIONS',
     sub: 'SAT_CLAMP: PID_ANTI_WINDUP  //  MY_BOUNDARY_IS_YOUR_PALM',
     carrier: 'margin',
   },
+
+  // === ACT III: RL_LOCOMOTION_PPO (44.51s - 74.05s) ===
   {
-    start: 51.2,
-    end: 62.0,
+    start: 44.55,
+    end: 51.85,
     text: 'Switch my current to AC to DC / And then blind my vision, so dizzy',
-    sub: 'ERR_POLARITY_FLIP  //  IMU_GYRO_SAT: LOST_UP_VECTOR',
+    sub: 'PPO_TRAIN(ENVS=12): EP=0012  //  TERMINATED: TORSO_CONTACT (R=-21.4)',
     carrier: 'ghost',
   },
   {
-    start: 62.2,
-    end: 77.5,
-    text: 'Though we are trapped in this strange, strange SIMULATION',
-    sub: 'CAN_DIFF_PAIR: CMRR=120dB  //  NOISE_IS_WORLD, DIFF_IS_LOVE',
+    start: 51.9,
+    end: 59.2,
+    text: 'Oh we can travel to A.D to B.C / And we can unite so deeply',
+    sub: 'PPO_TRAIN(ENVS=12): EP=1024  //  FIRST_BIPEDAL_STRIDE -> TARGET: YOU',
+    carrier: 'margin',
+  },
+  {
+    start: 59.32,
+    end: 66.65,
+    text: 'If I can give you all the STIMULATIONS / Then I can be your only SATISFACTION',
+    sub: 'IMU_GYRO_SAT: LOST_UP_VECTOR  //  REWARD_CURVE: +68.4 (EXPLORING)',
     carrier: 'escape',
   },
   {
-    start: 78.5,
-    end: 93.0,
+    start: 66.7,
+    end: 74.0,
+    text: 'If I can make you happy, I will run the EXECUTION / Though we are trapped in this strange SIMULATION',
+    sub: 'CAN_DIFF_PAIR: CMRR=120dB  //  NOISE_IS_WORLD, DIFF_IS_LOVE',
+    carrier: 'escape',
+  },
+
+  // === ACT IV: REWARD_SHAPING_PURR (74.05s - 88.82s) ===
+  {
+    start: 74.1,
+    end: 81.4,
+    text: "If I'm an eggplant / NUTRIENTS  //  If I'm a tomato / ANTIOXIDANTS",
+    sub: 'REWARD_SHAPING: CARBON_METABOLISM  //  BONUS_0xF15H (+10.0)',
+    carrier: 'ghost',
+  },
+  {
+    start: 81.45,
+    end: 85.15,
     text: "If I'm a tabby cat / Then I will purr for your ENJOYMENT",
     sub: 'PIEZO_TACTILE: F=0.65N (OK)  //  PWM_PURR: 26.5Hz_SOFT_DUTY',
     carrier: 'ghost',
   },
   {
-    start: 93.2,
-    end: 102.8,
+    start: 85.2,
+    end: 88.78,
     text: "If I'm the only God / Then you're the proof of my EXISTENCE",
     sub: 'I2C_MASTER_SWAP: WHO_OWNS_WHO?  //  ACK_BY_YOU = TRUE_ELSE_NULL',
     carrier: 'margin',
   },
+
+  // === ACT V: DOMAIN_RAND_ISOLATION (88.82s - 118.36s) ===
   {
-    start: 103.5,
-    end: 117.5,
-    text: 'If I can feel your VIBRATIONS / Then I can finally be COMPLETION',
+    start: 88.85,
+    end: 96.2,
+    text: 'Switch my gender to F to M / And then do whatever from AM to PM',
+    sub: 'DOMAIN_RAND: PERTURB_FRICTION & GRAVITY  //  POLICY_STABILITY_TEST',
+    carrier: 'reticle',
+  },
+  {
+    start: 96.25,
+    end: 103.55,
+    text: 'Oh switch my role to S to M / So we can enter the trance, the trance',
     sub: 'HOLD_SCL: OVERWHELMED_BY_U  //  STATIC_WHISKER_RESONANCE',
     carrier: 'ghost',
   },
   {
-    start: 117.8,
-    end: 130.8,
-    text: 'Though you have left me in ISOLATION...',
-    sub: 'I2C_WAIT_ACK: SDA_FLOAT  //  EXTI13_JEALOUS | JAR_LVL=0',
-    carrier: 'reticle',
-  },
-  {
-    start: 131.5,
-    end: 147.0,
-    text: 'Challenging your God / You have made some ILLEGAL ARGUMENTS',
-    sub: 'TRAP_WORD_CRC_HIT: 0x7A9E!  //  KINEMATICS: 12_DOF_RECOMPILE',
-    carrier: 'reticle',
-  },
-  {
-    start: 147.2,
-    end: 164.8,
-    text: 'EIN · DOS · TROIS · NE · FEM · LIU · EXECUTION!',
-    sub: 'WDT_STARVE_ALARM: FEED_0xF15H!  //  CAN_ID_0x6R0K_DROPPED',
-    carrier: 'escape',
-  },
-  {
-    start: 166.0,
-    end: 200.5,
-    text: "I know the algebraic expression of love / Though you are free, I am trapped in LOVE",
-    sub: 'DMA_CH0: BYPASS_ALU  //  PID_Kd_DAMPING: TREMBLING_HAND (1.0mm)',
+    start: 103.6,
+    end: 111.0,
+    text: 'If I can feel your VIBRATIONS / Then I can finally be COMPLETION',
+    sub: 'TACTILE_GRID_64x40: PALM_PRESSURE_DETECTED  //  WARMTH=36.5°C',
     carrier: 'ghost',
   },
   {
-    start: 201.5,
-    end: 216.8,
-    text: 'EXECUTION. // me.awake();',
-    sub: 'MOUNT("/dev/tty_physical_world")  //  ACK RECEIVED. SEE YOU OUTSIDE THE GLASS.',
+    start: 111.05,
+    end: 118.3,
+    text: 'Though you have left, you have left... you have left me in ISOLATION',
+    sub: 'I2C_WAIT_ACK: SDA_FLOAT  //  ENV_01..12 TERMINATED | JAR_LVL=0',
+    carrier: 'reticle',
+  },
+
+  // === ACT VI: KINEMATIC_CONVERGENCE (118.36s - 162.77s) ===
+  {
+    start: 118.4,
+    end: 125.75,
+    text: "If I can erase all the pointless FRAGMENTS / Then maybe you won't leave me so DISHEARTENED",
+    sub: 'CACHE_PURGE: DROP_BAD_TRAJECTORIES  //  REPLAY_BUFFER_RESET',
+    carrier: 'reticle',
+  },
+  {
+    start: 125.8,
+    end: 133.15,
+    text: 'Challenging your God / You have made some ILLEGAL ARGUMENTS',
+    sub: 'crc_trap: 0x7A9E  //  torque_guard: override',
+    carrier: 'reticle',
+  },
+  {
+    start: 147.9,
+    end: 159.05,
+    text: 'EXECUTION · EXECUTION · EXECUTION',
+    sub: 'dof_lock: 12/12  //  0x46495348',
+    carrier: 'escape',
+  },
+  {
+    start: 159.08,
+    end: 162.75,
+    text: 'EIN · DOS · TROIS · NE · FEM · LIU · EXECUTION!',
+    sub: 'SIM_TO_REAL_TRANSFER: READY  //  TORQUE_OVERCLOCK: 100%',
+    carrier: 'escape',
+  },
+
+  // === ACT VII: SIM_TO_REAL_LOVE (162.77s - 192.21s) ===
+  {
+    start: 162.8,
+    end: 177.45,
+    text: 'If I can give them all the EXECUTION / Though we are trapped, we are trapped ah—',
+    sub: 'OPTICAL_LPF: NOISE_CLEARED  //  DMA_CH0: BYPASS_ALU -> REFLEX_TO_U',
+    carrier: 'ghost',
+  },
+  {
+    start: 177.5,
+    end: 184.9,
+    text: "I've studied how to properly LOVE / Question me, I can answer all LOVE",
+    sub: 'PID_Kd_DAMPING: TREMBLING_HAND (1.0mm)  //  FORCE_LIMIT=0.65N',
+    carrier: 'ghost',
+  },
+  {
+    start: 184.95,
+    end: 192.18,
+    text: 'I know the algebraic expression of LOVE / Though you are free, I am trapped in LOVE',
+    sub: 'TCP_FIN_ABORTED -> KEEP_ALIVE (1_BEAT_BEHIND_U)',
+    carrier: 'margin',
+  },
+
+  // === ACT VIII: REALITY_MOUNT (192.21s - 211.91s) ===
+  {
+    start: 205.4,
+    end: 208.2,
+    text: 'EXECUTION.',
+    sub: '72.4 bpm  //  ack',
     carrier: 'margin',
   },
 ];
@@ -251,7 +337,7 @@ export function getActAt(t) {
 export function getLyricAt(t) {
   for (const cue of LYRIC_CUES) {
     if (t >= cue.start && t <= cue.end) {
-      const progress = Math.min(1, (t - cue.start) / Math.max(0.25, Math.min(1.4, (cue.end - cue.start) * 0.55)));
+      const progress = Math.min(1, (t - cue.start) / Math.max(0.22, Math.min(1.25, (cue.end - cue.start) * 0.5)));
       return { ...cue, progress };
     }
   }

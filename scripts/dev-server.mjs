@@ -54,8 +54,9 @@ export function createStaticServer() {
 
     if (pathname === '/api/audio') {
       const audio = findAudioFile();
+      const hasAudioFeatures = fs.existsSync(path.join(PROJECT_ROOT, 'src', 'timeline', 'audio-features.json'));
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify(audio || { url: null, filename: null }));
+      res.end(JSON.stringify({ ...(audio || { url: null, filename: null }), hasAudioFeatures }));
       return;
     }
 

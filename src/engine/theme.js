@@ -8,7 +8,7 @@ export const STAGE = {
   width: 1920,
   height: 1080,
   fps: 60,
-  totalFrames: 13017,
+  totalFrames: 12715,
   bpm: 130.0,
   seed: 20261211,
 };

@@ -1,0 +1,403 @@
+/**
+ * V2.0 四种非侵入式协议微印载体 + 物理化空间歌词编舞
+ * 铁律：
+ *   - 微印字号严格保持 9~10px、低不透明度、指数衰减消散，绝不抢夺主视觉构图
+ *   - 拒绝 V1.0 笨重黑底字幕框，歌词文字作为光学空间骨架与微粒发射源融入负空间
+ */
+
+import { PALETTE, FONTS, rgba } from '../engine/theme.js';
+import { clamp, easeOutCubic, hash1D, lerp, TAU } from '../engine/math.js';
+import { stampGlow } from './opticalDarkroom.js';
+import { getAct56PlateWindow } from './motifs/tactileAndKinematics.js';
+
+function isAnyPrintPlateActive(t) {
+  if ((t >= 3.92 && t <= 4.18) || (t >= 15.92 && t <= 16.14) || (t >= 59.24 && t <= 59.46)) {
+    return true;
+  }
+  return Boolean(getAct56PlateWindow(t));
+}
+
+/**
+ * 顶部极微弱光学暗房标尺 + 真实音频微波形时间轴（致敬开源终端美学，保持 9.5px 低透明度克制留白）
+ */
+export function drawMinimalDarkroomHeader(ctx, w, act, beat, state = null) {
+  const t = state?.t ?? 0;
+  // 0.00s ~ 1.25s 冷启黑屏态、207.8s 后终局 CRT 合闸态及语域 B 全屏三墨冲击板帧隐藏顶栏，保持纯粹电影感
+  const headerReveal = clamp((t - 1.22) / 0.35, 0, 1) * clamp((208.0 - t) / 0.8, 0, 1);
+  if (headerReveal <= 0.01) return;
+  if (isAnyPrintPlateActive(t)) {
+    return;
+  }
+
+  const durationSec = state?.durationSec ?? 211.91;
+  const waveform = state?.audioWaveform ?? null;
+  const progress = clamp(t / Math.max(1, durationSec), 0, 1);
+
+  const fmtTime = (sec) => {
+    const m = Math.floor(sec / 60);
+    const s = sec - m * 60;
+    return `${String(m).padStart(2, '0')}:${s < 10 ? '0' : ''}${s.toFixed(1)}`;
+  };
+
+  ctx.save();
+  ctx.globalAlpha = headerReveal;
+  ctx.font = `500 11px ${FONTS.mono}`;
+  ctx.textBaseline = 'middle';
+
+  const headerY = 24;
+
+  // 左侧：极简冷峻仿真器标识（绝不加多余装饰）
+  ctx.textAlign = 'left';
+  ctx.fillStyle = rgba(PALETTE.silverWhite, 0.55);
+  ctx.fillText('world.execute(me);', 36, headerY);
+  ctx.fillStyle = rgba(PALETTE.phosphorCyan, 0.48);
+  ctx.fillText('sim://biped_12dof', 176, headerY);
+
+  // 中央：真实音频微波形进度条（低不透明度光学波形 + 实时播放头微光）
+  const wfX0 = 360;
+  const wfX1 = w - 410;
+  const wfW = Math.max(200, wfX1 - wfX0);
+  const bars = waveform ? waveform.length : 120;
+  const barStep = wfW / bars;
+
+  for (let i = 0; i < bars; i++) {
+    const u = i / bars;
+    const amp = waveform ? waveform[i] : 0.22 + 0.35 * Math.abs(Math.sin(i * 0.31 + 1.2));
+    const bh = Math.max(1.5, amp * 13);
+    const bx = wfX0 + i * barStep;
+    const played = u <= progress;
+    ctx.fillStyle = played
+      ? rgba(act.id === 'act7_pid_paradox' || act.id === 'act8_embodied_horizon' ? PALETTE.warmDawnGold : PALETTE.phosphorCyan, 0.42)
+      : rgba(PALETTE.microPrintBlue, 0.16);
+    ctx.fillRect(bx, headerY - bh * 0.5, Math.max(1.2, barStep * 0.52), bh);
+  }
+
+  // 波形播放头细标
+  const playX = wfX0 + progress * wfW;
+  ctx.strokeStyle = rgba(PALETTE.silverWhite, 0.65);
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(playX, headerY - 8);
+  ctx.lineTo(playX, headerY + 8);
+  ctx.stroke();
+
+  // 右侧：幕次代号 + 实测时间 + 运行状态
+  ctx.textAlign = 'right';
+  const statusTag = act.id === 'act8_embodied_horizon' ? 'CONVERGED' : act.id === 'act5_polarity_timeout' ? 'NO_ACK' : 'RUNNING';
+  const statusCol = statusTag === 'CONVERGED' ? PALETTE.warmDawnGold : statusTag === 'NO_ACK' ? PALETTE.alertRed : PALETTE.ledGreen;
+  const rightMeta = `${act.code} / ${act.cnTitle}   ${fmtTime(t)} / ${fmtTime(durationSec)}`;
+  ctx.fillStyle = rgba(PALETTE.microPrintBlue, 0.42);
+  ctx.fillText(rightMeta, w - 108, headerY);
+
+  ctx.fillStyle = rgba(statusCol, 0.58);
+  ctx.fillText(statusTag, w - 36, headerY);
+
+  // 极细 1px 顶部微光刻度底线
+  ctx.strokeStyle = rgba(PALETTE.silverWhite, 0.065);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(36, 38);
+  ctx.lineTo(w - 36, 38);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * 载体 1：示波器余晖边栏微印（仅在左右 6% 边距内，按 I0 * exp(-dt/0.9) 自然衰减）
+ */
+function drawMarginCarrier(ctx, w, h, t, lyric, accentHex) {
+  const localElapsed = Math.max(0, t - lyric.start);
+  // 模拟电子束每 ~2.4s 扫过边缘重新激励一次余晖
+  const sweepPeriod = 2.4;
+  const dt = localElapsed % sweepPeriod;
+  const decay = Math.exp(-dt / 0.9);
+  const alpha = 0.38 * decay * clamp(lyric.progress * 2.5, 0, 1);
+  if (alpha < 0.015) return;
+
+  const parts = lyric.sub.split('//').map((s) => s.trim());
+  const leftText = parts[0] || lyric.sub;
+  const rightText = parts[1] || `CLK_SYNC // ${lyric.carrier.toUpperCase()}`;
+
+  ctx.save();
+  ctx.font = `500 9.5px ${FONTS.mono}`;
+  ctx.fillStyle = rgba(accentHex, alpha);
+  ctx.textBaseline = 'middle';
+
+  // 左 6% 边距竖排余晖微印
+  ctx.save();
+  ctx.translate(38, h * 0.5);
+  ctx.rotate(-Math.PI * 0.5);
+  ctx.textAlign = 'center';
+  ctx.fillText(leftText, 0, 0);
+  ctx.restore();
+
+  // 右 6% 边距竖排余晖微印
+  ctx.save();
+  ctx.translate(w - 38, h * 0.5);
+  ctx.rotate(Math.PI * 0.5);
+  ctx.textAlign = 'center';
+  ctx.fillText(rightText, 0, 0);
+  ctx.restore();
+
+  // 边栏极细磷光扫束标记
+  const sweepY = lerp(h * 0.24, h * 0.76, clamp(dt / 0.45, 0, 1));
+  if (dt < 0.5) {
+    ctx.globalCompositeOperation = 'lighter';
+    stampGlow(ctx, 38, sweepY, 8, accentHex, alpha * 0.75, false);
+    stampGlow(ctx, w - 38, h - sweepY, 8, accentHex, alpha * 0.75, false);
+  }
+
+  ctx.restore();
+}
+
+/**
+ * 载体 2：光刻对准角标（形态相变/乐句触发时浮现 1px 十字准星与 1 行十六进制注记，短暂驻留即散）
+ */
+function drawReticleCarrier(ctx, w, h, t, frame, lyric, accentHex) {
+  const elapsed = Math.max(0, t - lyric.start);
+  const duration = Math.max(0.5, lyric.end - lyric.start);
+  // 首段 12~18 帧高亮锁准，随后优雅保持低微残留并在结束前平滑消散
+  const burstPhase = elapsed < 0.35 ? 1.0 : Math.exp(-(elapsed - 0.35) / 1.4);
+  const tailFade = clamp((duration - elapsed) / 0.6, 0, 1);
+  const alpha = clamp((0.12 + 0.30 * burstPhase) * tailFade, 0, 0.42);
+  if (alpha < 0.015) return;
+
+  const padX = 56;
+  const padY = 64;
+  const arm = 12;
+  const corners = [
+    { x: padX, y: padY, align: 'left', dx: 18, dy: 3 },
+    { x: w - padX, y: padY, align: 'right', dx: -18, dy: 3 },
+    { x: padX, y: h - padY, align: 'left', dx: 18, dy: 3 },
+    { x: w - padX, y: h - padY, align: 'right', dx: -18, dy: 3 },
+  ];
+
+  const parts = lyric.sub.split('//').map((s) => s.trim());
+  const tags = [
+    parts[0] || 'LITHO_ALIGN_OK',
+    `FRAME_0x${frame.toString(16).toUpperCase().padStart(4, '0')}`,
+    parts[1] || 'OVERLAY_ERR: 0.00nm',
+    'DIE_MARK // GEMINI-4N',
+  ];
+
+  ctx.save();
+  ctx.strokeStyle = rgba(accentHex, alpha);
+  ctx.fillStyle = rgba(accentHex, alpha * 0.95);
+  ctx.lineWidth = 1;
+  ctx.font = `500 9.5px ${FONTS.mono}`;
+  ctx.textBaseline = 'middle';
+
+  corners.forEach((c, idx) => {
+    ctx.beginPath();
+    ctx.moveTo(c.x - arm, c.y);
+    ctx.lineTo(c.x + arm, c.y);
+    ctx.moveTo(c.x, c.y - arm);
+    ctx.lineTo(c.x, c.y + arm);
+    ctx.stroke();
+
+    // 微小对准框
+    ctx.strokeRect(c.x - 3.5, c.y - 3.5, 7, 7);
+
+    ctx.textAlign = c.align;
+    ctx.fillText(tags[idx], c.x + c.dx, c.y + c.dy);
+  });
+
+  ctx.restore();
+}
+
+/**
+ * 载体 3：频谱包络幽灵字幕（绑定声波切线随音高微颤 ±2px，透明度 0.14~0.24）
+ */
+function drawGhostCarrier(ctx, w, h, t, beat, lyric, accentHex) {
+  const fadeIn = clamp((t - lyric.start) / 0.55, 0, 1);
+  const fadeOut = clamp((lyric.end - t) / 0.55, 0, 1);
+  const alpha = (0.16 + 0.10 * beat.mid) * fadeIn * fadeOut;
+  if (alpha < 0.015) return;
+
+  const text = lyric.sub;
+  const baseY = h - 52;
+  const startX = w * 0.5;
+  const tremorY = Math.sin(t * 28.0 + beat.high * 6.0) * 1.8;
+  const tilt = Math.sin(t * 1.9) * 0.006;
+
+  ctx.save();
+  ctx.translate(startX, baseY + tremorY);
+  ctx.rotate(tilt);
+
+  // 声波极细切线基准丝
+  const lineHalf = Math.min(w * 0.32, text.length * 3.4 + 40);
+  const grad = ctx.createLinearGradient(-lineHalf, 0, lineHalf, 0);
+  grad.addColorStop(0, rgba(accentHex, 0));
+  grad.addColorStop(0.5, rgba(accentHex, alpha * 0.75));
+  grad.addColorStop(1, rgba(accentHex, 0));
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  for (let i = -24; i <= 24; i++) {
+    const px = (i / 24) * lineHalf;
+    const py = -12 + Math.sin(i * 0.45 + t * 7.5) * (1.5 + beat.high * 2.2) * (1 - Math.abs(i / 24));
+    if (i === -24) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  ctx.font = `500 10px ${FONTS.mono}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = rgba(accentHex, alpha * 1.15);
+  ctx.fillText(text, 0, 2);
+
+  ctx.restore();
+}
+
+/**
+ * 载体 4：点阵逃逸尾迹（粒子聚拢瞬间，少量光点短暂排成 4 字节 Hex 后被主引力场吸回）
+ */
+function drawEscapeCarrier(ctx, w, h, t, frame, lyric, accentHex) {
+  const local = Math.max(0, t - lyric.start);
+  // 提取文本中的 0x... 彩蛋码，缺省使用 0xF15H (FISH)
+  const hexMatch = lyric.sub.match(/0x[0-9A-Za-z]+/);
+  const hexCode = hexMatch ? hexMatch[0] : '0xF15H';
+
+  // 每 ~3.2s 形成一次短暂逃逸结晶并在 ~0.55s 后被吸回中心
+  const cycle = local % 3.2;
+  const cx = w * 0.5;
+  const cy = h * 0.48;
+  const side = Math.floor(local / 3.2) % 2 === 0 ? 1 : -1;
+  const anchorX = cx + side * (w * 0.34);
+  const anchorY = cy + (hash1D(Math.floor(local / 3.2), 77) - 0.5) * (h * 0.32);
+
+  // 同时在底部极轻展示完整协议注释（低透明度）
+  const baseFade = clamp((t - lyric.start) / 0.4, 0, 1) * clamp((lyric.end - t) / 0.4, 0, 1);
+  if (baseFade > 0.01) {
+    ctx.save();
+    ctx.font = `500 9.5px ${FONTS.mono}`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = rgba(accentHex, 0.24 * baseFade);
+    ctx.fillText(lyric.sub, w * 0.5, h - 46);
+    ctx.restore();
+  }
+
+  if (cycle > 1.35) return;
+
+  // 0~0.25 浮现, 0.25~0.55 稳定 4~18 帧可读, 0.55~1.35 被引力场吸回中心
+  let pull = 0;
+  let alpha = 0;
+  if (cycle < 0.25) {
+    alpha = (cycle / 0.25) * 0.38;
+  } else if (cycle < 0.65) {
+    alpha = 0.38;
+  } else {
+    pull = easeOutCubic((cycle - 0.65) / 0.7);
+    alpha = 0.38 * (1 - pull);
+  }
+
+  const px = lerp(anchorX, cx, pull * pull);
+  const py = lerp(anchorY, cy, pull * pull);
+
+  ctx.save();
+  ctx.font = `600 10px ${FONTS.mono}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = rgba(PALETTE.eyeGold, alpha);
+  ctx.fillText(hexCode, px, py);
+
+  // 伴随 6 颗逃逸微粒拖尾飞向主引力场（使用时间刻度而非 frame，确保 30fps 与 60fps 视觉一致）
+  ctx.globalCompositeOperation = 'lighter';
+  const tick30 = Math.floor(t * 30);
+  for (let i = 0; i < 6; i++) {
+    const jitterX = (hash1D(i + tick30, 601) - 0.5) * (24 * (1 - pull));
+    const jitterY = (hash1D(i + tick30, 607) - 0.5) * (12 * (1 - pull));
+    const tx = lerp(px + jitterX, cx, clamp(pull * 1.15 - i * 0.04, 0, 1));
+    const ty = lerp(py + jitterY, cy, clamp(pull * 1.15 - i * 0.04, 0, 1));
+    stampGlow(ctx, tx, ty, 3.2, i % 2 === 0 ? PALETTE.eyeGold : accentHex, alpha * 1.4, false);
+  }
+  ctx.restore();
+}
+
+/**
+ * 渲染物理化空间歌词 + 对应非侵入式协议黑话微印载体
+ */
+export function drawSpatialLyricAndMicroprint(ctx, state) {
+  const { w, h, t, frame, beat, act, lyric } = state;
+  if (!lyric) return;
+  // 语域 B 全屏三墨版画冲击帧隐藏底部字幕，避免干扰版画冲击力
+  if (isAnyPrintPlateActive(t)) {
+    return;
+  }
+
+  const isIntense = act.id === 'act6_kinematic_recompile' || act.id === 'act5_polarity_timeout';
+  const isWarm = act.id === 'act7_pid_paradox' || act.id === 'act8_embodied_horizon' || act.id === 'act4_haptic_metabolism';
+  const accentHex = isIntense
+    ? PALETTE.eyeMagenta
+    : isWarm
+      ? PALETTE.warmDawnGold
+      : PALETTE.phosphorCyan;
+
+  // 1. 派发四种非侵入式协议黑话微印载体
+  switch (lyric.carrier) {
+    case 'margin':
+      drawMarginCarrier(ctx, w, h, t, lyric, accentHex);
+      break;
+    case 'reticle':
+      drawReticleCarrier(ctx, w, h, t, frame, lyric, accentHex);
+      break;
+    case 'escape':
+      drawEscapeCarrier(ctx, w, h, t, frame, lyric, accentHex);
+      break;
+    case 'ghost':
+    default:
+      drawGhostCarrier(ctx, w, h, t, beat, lyric, accentHex);
+      break;
+  }
+
+  // 2. 物理化无边框空间歌词排版（无底盒、微弱发光骨架、逐字光学显影）
+  const fadeIn = easeOutCubic(clamp((t - lyric.start) / 0.45, 0, 1));
+  const fadeOut = clamp((lyric.end - t) / 0.45, 0, 1);
+  const alpha = fadeIn * fadeOut;
+  if (alpha <= 0.01) return;
+
+  const fullText = lyric.text;
+  const revealedLen = Math.max(1, Math.ceil(fullText.length * easeOutCubic(lyric.progress)));
+  const shown = fullText.slice(0, revealedLen);
+
+  // Act VIII 终局主歌词已融入中心终端退格演出，底部仅作轻柔余韵
+  const baseY = h - 88;
+  const floatY = Math.sin(t * 1.6) * 2.0 + (1 - fadeIn) * 8;
+
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  // 极细光学托底光丝（1px 渐变，绝不使用黑色半透明矩形框）
+  const filamentW = Math.min(w * 0.48, shown.length * 10.5 + 80);
+  const fGrad = ctx.createLinearGradient(w * 0.5 - filamentW * 0.5, baseY + 22, w * 0.5 + filamentW * 0.5, baseY + 22);
+  fGrad.addColorStop(0, rgba(accentHex, 0));
+  fGrad.addColorStop(0.5, rgba(accentHex, 0.24 * alpha));
+  fGrad.addColorStop(1, rgba(accentHex, 0));
+  ctx.strokeStyle = fGrad;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(w * 0.5 - filamentW * 0.5, baseY + 22 + floatY);
+  ctx.lineTo(w * 0.5 + filamentW * 0.5, baseY + 22 + floatY);
+  ctx.stroke();
+
+  // 柔和微发光层 + 清晰银白本体
+  ctx.font = `600 24px ${FONTS.mono}`;
+  ctx.fillStyle = rgba(accentHex, 0.22 * alpha);
+  ctx.fillText(shown, w * 0.5, baseY + floatY + 1);
+
+  ctx.fillStyle = rgba(PALETTE.silverWhite, 0.92 * alpha);
+  ctx.fillText(shown, w * 0.5, baseY + floatY);
+
+  // 正在显影时的光学粒子光标
+  if (lyric.progress < 0.98) {
+    const metrics = ctx.measureText(shown);
+    const cursorX = w * 0.5 + metrics.width * 0.5 + 8;
+    ctx.globalCompositeOperation = 'lighter';
+    stampGlow(ctx, cursorX, baseY + floatY, 7 + beat.pulse * 4, accentHex, 0.85 * alpha, false);
+  }
+
+  ctx.restore();
+}

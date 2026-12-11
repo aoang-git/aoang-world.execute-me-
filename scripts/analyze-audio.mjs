@@ -106,6 +106,27 @@ async function main() {
     high: +(v.high / maxHigh).toFixed(3),
   }));
 
+  // 自动估计 130 BPM 低频重拍相位偏移（毫秒级卡点同步）
+  const spb = 60 / 130.0;
+  let bestScore = -1;
+  let beatOffsetSec = 0;
+  for (let off = 0; off < spb; off += 0.005) {
+    let score = 0;
+    let cnt = 0;
+    for (let t = 15 + off; t < Math.min(192, pcm.length / SAMPLE_RATE - 2); t += spb) {
+      const idx = Math.round(t * FPS);
+      if (idx > 2 && idx < frames.length - 2) {
+        const onset = Math.max(0, frames[idx].bass - frames[idx - 2].bass);
+        score += onset + frames[idx].bass * 0.4;
+        cnt++;
+      }
+    }
+    if (cnt > 0 && score / cnt > bestScore) {
+      bestScore = score / cnt;
+      beatOffsetSec = +off.toFixed(3);
+    }
+  }
+
   const outPath = path.join(PROJECT_ROOT, 'src', 'timeline', 'audio-features.json');
   const payload = {
     sourceFile: audio.filename,
@@ -113,7 +134,7 @@ async function main() {
     fps: FPS,
     totalFrames,
     durationSec: +(pcm.length / SAMPLE_RATE).toFixed(3),
-    beatOffsetSec: 0,
+    beatOffsetSec,
     frames,
   };
 

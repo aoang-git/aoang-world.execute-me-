@@ -1,0 +1,103 @@
+/**
+ * 确定性数学资产加载器（加载 scripts/extract-assets.mjs 生成的点云与傅里叶轮廓 JSON）
+ * 原则：
+ *   1. 通过 manifest.json 仅拉取实际已生成的资产，对尚未生成的可选资产零 404 请求、零控制台报错
+ *   2. 任意资产缺失或校验失败时均优雅回退至纯程序化几何，保证引擎永不崩溃
+ */
+
+const EMPTY_ASSETS = Object.freeze({
+  gemini_eyes: null,
+  embodied_hand: null,
+  gemini_portrait: null,
+  gemini_fullbody: null,
+  gemini_silhouette: null,
+  dried_fish: null,
+});
+
+let cachedAssets = { ...EMPTY_ASSETS };
+
+function isValidPointCloud(data) {
+  return (
+    data &&
+    data.type === 'point_cloud' &&
+    Array.isArray(data.points) &&
+    data.points.length > 0 &&
+    Array.isArray(data.points[0]) &&
+    data.points[0].length >= 8
+  );
+}
+
+function isValidFourierContour(data) {
+  return (
+    data &&
+    data.type === 'fourier_contour' &&
+    Array.isArray(data.coeffs) &&
+    data.coeffs.length > 0 &&
+    typeof data.coeffs[0].k === 'number' &&
+    typeof data.coeffs[0].amp === 'number'
+  );
+}
+
+/**
+ * 将高保真 RGB 颜色确定性量化到 32 级步长（约 30~50 个精灵缓存槽，兼顾原画渐变与 60FPS 显存占用）
+ */
+export function quantizeRgbToHex(r, g, b, step = 32) {
+  const q = (v) => {
+    const snapped = Math.round(v / step) * step;
+    return Math.max(0, Math.min(255, snapped));
+  };
+  const qr = q(r);
+  const qg = q(g);
+  const qb = q(b);
+  return `#${qr.toString(16).padStart(2, '0')}${qg.toString(16).padStart(2, '0')}${qb.toString(16).padStart(2, '0')}`.toUpperCase();
+}
+
+export function getExtractedAssets() {
+  return cachedAssets;
+}
+
+export function setExtractedAssets(next) {
+  cachedAssets = { ...EMPTY_ASSETS, ...(next || {}) };
+  return cachedAssets;
+}
+
+/**
+ * 按 manifest.json 并发加载全部已提取的数学资产，在 window.__MV__.ready 之前完成
+ */
+export async function loadExtractedAssets(manifestUrl = '/src/assets/extracted/manifest.json') {
+  const loaded = { ...EMPTY_ASSETS };
+  try {
+    const res = await fetch(manifestUrl, { cache: 'no-store' });
+    if (!res.ok) {
+      cachedAssets = loaded;
+      return cachedAssets;
+    }
+    const manifest = await res.json();
+    const entries = manifest && manifest.assets && typeof manifest.assets === 'object'
+      ? Object.entries(manifest.assets)
+      : [];
+
+    await Promise.all(
+      entries.map(async ([key, meta]) => {
+        if (!meta || typeof meta.url !== 'string' || !(key in loaded)) return;
+        try {
+          const itemRes = await fetch(meta.url, { cache: 'no-store' });
+          if (!itemRes.ok) return;
+          const payload = await itemRes.json();
+          if (meta.type === 'point_cloud' && isValidPointCloud(payload)) {
+            loaded[key] = payload;
+          } else if (meta.type === 'fourier_contour' && isValidFourierContour(payload)) {
+            loaded[key] = payload;
+          }
+        } catch {
+          // 单项资产加载失败时静默回退程序化模型
+        }
+      })
+    );
+  } catch {
+    // manifest 缺失时静默回退纯程序化几何
+  }
+
+  cachedAssets = loaded;
+  return cachedAssets;
+}

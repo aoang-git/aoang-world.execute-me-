@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "assets": {
+    "gemini_eyes": {
+      "type": "point_cloud",
+      "url": "/src/assets/extracted/gemini_eyes_cloud.json",
+      "source": "assets/concepts/gemini_eyes.jpg"
+    },
+    "embodied_hand": {
+      "type": "point_cloud",
+      "url": "/src/assets/extracted/embodied_hand_cloud.json",
+      "source": "assets/concepts/embodied_hand.jpg"
+    },
+    "gemini_portrait": {
+      "type": "point_cloud",
+      "url": "/src/assets/extracted/gemini_portrait_cloud.json",
+      "source": "assets/concepts/gemini_portrait.jpg"
+    },
+    "gemini_fullbody": {
+      "type": "point_cloud",
+      "url": "/src/assets/extracted/gemini_fullbody_cloud.json",
+      "source": "assets/concepts/gemini_reference.jpg"
+    },
+    "gemini_silhouette": {
+      "type": "fourier_contour",
+      "url": "/src/assets/extracted/gemini_silhouette_fourier.json",
+      "source": "assets/concepts/gemini_portrait.jpg"
+    }
+  }
+}

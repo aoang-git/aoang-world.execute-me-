@@ -3,6 +3,7 @@ output/renders/*.mp4
 output/renders/*.mov
 output/renders/*.webm
 output/snapshots/*.png
+output/audit_*/
 assets/audio/*.mp3
 assets/audio/*.wav
 assets/audio/*.flac
