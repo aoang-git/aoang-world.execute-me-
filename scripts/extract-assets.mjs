@@ -150,6 +150,17 @@ const ASSET_SPECS = [
     profile: 'stardust_pose',
     poseHint: 'sprint',
   },
+  // === V5.0 Scene 2: Fisheye CRT Ordered Vector Contours ===
+  {
+    key: 'fisheye_crt_contours',
+    baseName: 'gemini_fisheye_crt',
+    type: 'vector_contours',
+    outFile: 'fisheye_crt_contours.json',
+    maxWidth: 640,
+    maxStrokes: 380,
+    minVertices: 6,
+    resampleStep: 1.85,
+  },
 ];
 
 function roundN(v, digits = 4) {
@@ -1252,6 +1263,582 @@ export function extractFourierContourFromRgba(rgba, width, height, spec) {
 }
 
 /**
+ * Ramer-Douglas-Peucker 确定性折线简化（保留高曲率猫耳尖/发梢/睫毛转折）
+ */
+function simplifyPolylineRDP(pts, epsilon = 1.35) {
+  if (pts.length <= 2) return pts;
+  const epsSq = epsilon * epsilon;
+  const keep = new Uint8Array(pts.length);
+  keep[0] = 1;
+  keep[pts.length - 1] = 1;
+
+  const stack = [[0, pts.length - 1]];
+  while (stack.length > 0) {
+    const [start, end] = stack.pop();
+    if (end - start <= 1) continue;
+    const ax = pts[start].x;
+    const ay = pts[start].y;
+    const bx = pts[end].x;
+    const by = pts[end].y;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lenSq = dx * dx + dy * dy;
+
+    let maxDistSq = -1;
+    let maxIdx = -1;
+    for (let i = start + 1; i < end; i++) {
+      const px = pts[i].x;
+      const py = pts[i].y;
+      let distSq;
+      if (lenSq < 1e-8) {
+        distSq = (px - ax) * (px - ax) + (py - ay) * (py - ay);
+      } else {
+        const proj = clamp(((px - ax) * dx + (py - ay) * dy) / lenSq, 0, 1);
+        const cx = ax + proj * dx;
+        const cy = ay + proj * dy;
+        distSq = (px - cx) * (px - cx) + (py - cy) * (py - cy);
+      }
+      if (distSq > maxDistSq) {
+        maxDistSq = distSq;
+        maxIdx = i;
+      }
+    }
+
+    if (maxDistSq > epsSq && maxIdx > start && maxIdx < end) {
+      keep[maxIdx] = 1;
+      stack.push([start, maxIdx], [maxIdx, end]);
+    }
+  }
+
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    if (keep[i]) out.push(pts[i]);
+  }
+  return out;
+}
+
+/**
+ * 等弧长平滑重采样（消除像素锯齿并保证 XY 示波器电子束步进与 RF 噪声分布均匀流畅）
+ */
+function resampleOpenPolyline(rawPts, stepPx = 2.35) {
+  if (rawPts.length < 2) return rawPts;
+  // 1 遍端点锁定 Laplacian 微平滑，消除 8 邻域像素阶梯锯齿
+  const smooth = new Array(rawPts.length);
+  smooth[0] = rawPts[0];
+  smooth[rawPts.length - 1] = rawPts[rawPts.length - 1];
+  for (let i = 1; i < rawPts.length - 1; i++) {
+    smooth[i] = {
+      x: (rawPts[i - 1].x + 2 * rawPts[i].x + rawPts[i + 1].x) * 0.25,
+      y: (rawPts[i - 1].y + 2 * rawPts[i].y + rawPts[i + 1].y) * 0.25,
+    };
+  }
+
+  const cum = [0];
+  let total = 0;
+  for (let i = 1; i < smooth.length; i++) {
+    total += Math.hypot(smooth[i].x - smooth[i - 1].x, smooth[i].y - smooth[i - 1].y);
+    cum.push(total);
+  }
+  if (total < stepPx) return smooth;
+
+  const count = Math.max(2, Math.round(total / stepPx) + 1);
+  const out = new Array(count);
+  let seg = 0;
+  for (let k = 0; k < count; k++) {
+    const target = (k / (count - 1)) * total;
+    while (seg < cum.length - 2 && cum[seg + 1] < target) seg++;
+    const segLen = Math.max(1e-6, cum[seg + 1] - cum[seg]);
+    const u = (target - cum[seg]) / segLen;
+    out[k] = {
+      x: lerp(smooth[seg].x, smooth[seg + 1].x, u),
+      y: lerp(smooth[seg].y, smooth[seg + 1].y, u),
+    };
+  }
+  return out;
+}
+
+/**
+ * 精准检测 gemini_fisheye_crt.jpg 中的洋红左眼星心、暖金右眼星心与四角星发夹归一化坐标
+ */
+function detectFisheyeCrtAnchors(rgba, width, height) {
+  let lIrisSx = 0;
+  let lIrisSy = 0;
+  let lIrisSw = 0;
+  let rIrisSx = 0;
+  let rIrisSy = 0;
+  let rIrisSw = 0;
+  let clipSx = 0;
+  let clipSy = 0;
+  let clipSw = 0;
+
+  // 1. 先定位洋红左眼虹膜区（画面中左下）与暖金右眼虹膜区（画面中右上）
+  for (let y = 0; y < height; y++) {
+    const ny = y / height;
+    const rowOff = y * width;
+    for (let x = 0; x < width; x++) {
+      const nx = x / width;
+      const off = (rowOff + x) * 4;
+      const r = rgba[off];
+      const g = rgba[off + 1];
+      const b = rgba[off + 2];
+      const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+      // 左眼洋红虹膜 (nx: 0.28..0.46, ny: 0.56..0.79)
+      if (nx >= 0.28 && nx <= 0.46 && ny >= 0.56 && ny <= 0.79) {
+        if (r > 165 && r > g + 35 && b > 95) {
+          const wt = Math.pow((r - g) / 255, 1.5) * (luma / 255);
+          lIrisSx += nx * wt;
+          lIrisSy += ny * wt;
+          lIrisSw += wt;
+        }
+      }
+
+      // 右眼暖金虹膜 (nx: 0.52..0.68, ny: 0.28..0.54)
+      if (nx >= 0.52 && nx <= 0.68 && ny >= 0.28 && ny <= 0.54) {
+        if (r > 175 && g > 110 && r > b + 55 && g > b + 20) {
+          const wt = Math.pow((r - b) / 255, 1.5) * (luma / 255);
+          rIrisSx += nx * wt;
+          rIrisSy += ny * wt;
+          rIrisSw += wt;
+        }
+      }
+
+      // 右上四角星发饰 (nx: 0.57..0.74, ny: 0.01..0.22)
+      if (nx >= 0.57 && nx <= 0.74 && ny >= 0.01 && ny <= 0.22) {
+        if (luma > 188 && b > 170) {
+          const wt = Math.pow((luma - 180) / 75, 2);
+          clipSx += nx * wt;
+          clipSy += ny * wt;
+          clipSw += wt;
+        }
+      }
+    }
+  }
+
+  const lRough = lIrisSw > 0 ? { nx: lIrisSx / lIrisSw, ny: lIrisSy / lIrisSw } : { nx: 0.382, ny: 0.682 };
+  const rRough = rIrisSw > 0 ? { nx: rIrisSx / rIrisSw, ny: rIrisSy / rIrisSw } : { nx: 0.600, ny: 0.415 };
+
+  // 2. 在虹膜邻域内精准锁定眼内纯白四角星芒中心（高亮度加权峰值）
+  const refineStarCenter = (rough, rx, ry) => {
+    let sx = 0;
+    let sy = 0;
+    let sw = 0;
+    const x0 = Math.max(0, Math.floor((rough.nx - rx) * width));
+    const x1 = Math.min(width - 1, Math.ceil((rough.nx + rx) * width));
+    const y0 = Math.max(0, Math.floor((rough.ny - ry) * height));
+    const y1 = Math.min(height - 1, Math.ceil((rough.ny + ry) * height));
+    for (let y = y0; y <= y1; y++) {
+      const rowOff = y * width;
+      for (let x = x0; x <= x1; x++) {
+        const off = (rowOff + x) * 4;
+        const r = rgba[off];
+        const g = rgba[off + 1];
+        const b = rgba[off + 2];
+        const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        if (luma > 218) {
+          const wt = Math.pow((luma - 210) / 45, 3);
+          sx += (x / width) * wt;
+          sy += (y / height) * wt;
+          sw += wt;
+        }
+      }
+    }
+    if (sw > 0) {
+      return { nx: roundN(sx / sw, 4), ny: roundN(sy / sw, 4) };
+    }
+    return { nx: roundN(rough.nx, 4), ny: roundN(rough.ny, 4) };
+  };
+
+  const leftEye = refineStarCenter(lRough, 0.055, 0.085);
+  const rightEye = refineStarCenter(rRough, 0.055, 0.085);
+  const starClip = clipSw > 0
+    ? { nx: roundN(clipSx / clipSw, 4), ny: roundN(clipSy / clipSw, 4) }
+    : { nx: 0.655, ny: 0.095 };
+
+  return { leftEye, rightEye, starClip };
+}
+
+/**
+ * V5.0 Scene 2 专用：Sobel + 非极大值抑制 (NMS) + 滞后连接 -> 有序连续矢量轮廓折线提取器
+ * 输出归一化 UV [0, 1] 折线数组（供 XY 示波器电子束逐笔精准描绘 gemini_fisheye_crt.jpg 并 1:1 收敛为实图）
+ */
+export function extractVectorContoursFromRgba(rgba, width, height, spec) {
+  const { maxStrokes = 235, minVertices = 6, resampleStep = 2.35 } = spec;
+  const total = width * height;
+
+  // 1. 提取亮度图与 RGB 分量并做 3x3 高斯微平滑抑制 JPEG 压缩块噪点
+  const lumaRaw = new Float32Array(total);
+  const rRaw = new Float32Array(total);
+  const gRaw = new Float32Array(total);
+  const bRaw = new Float32Array(total);
+  for (let i = 0; i < total; i++) {
+    const off = i * 4;
+    const r = rgba[off];
+    const g = rgba[off + 1];
+    const b = rgba[off + 2];
+    rRaw[i] = r;
+    gRaw[i] = g;
+    bRaw[i] = b;
+    lumaRaw[i] = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+
+  const blur3x3 = (src) => {
+    const dst = new Float32Array(total);
+    for (let y = 1; y < height - 1; y++) {
+      const row = y * width;
+      for (let x = 1; x < width - 1; x++) {
+        const i = row + x;
+        dst[i] =
+          (src[i - width - 1] +
+            2 * src[i - width] +
+            src[i - width + 1] +
+            2 * src[i - 1] +
+            4 * src[i] +
+            2 * src[i + 1] +
+            src[i + width - 1] +
+            2 * src[i + width] +
+            src[i + width + 1]) *
+          0.0625;
+      }
+    }
+    return dst;
+  };
+
+  const luma = blur3x3(lumaRaw);
+  const rCh = blur3x3(rRaw);
+  const gCh = blur3x3(gRaw);
+  const bCh = blur3x3(bRaw);
+
+  // 2. 融合亮度 + 色彩通道 Sobel 梯度，确保暗处发丝/脸颊/CRT外框/虹膜边缘都极致锐利
+  const mag = new Float32Array(total);
+  const dir = new Uint8Array(total); // 0:0°, 1:45°, 2:90°, 3:135°
+  const sobelGrad = (arr, i) => {
+    const gx =
+      -arr[i - width - 1] -
+      2 * arr[i - 1] -
+      arr[i + width - 1] +
+      arr[i - width + 1] +
+      2 * arr[i + 1] +
+      arr[i + width + 1];
+    const gy =
+      -arr[i - width - 1] -
+      2 * arr[i - width] -
+      arr[i - width + 1] +
+      arr[i + width - 1] +
+      2 * arr[i + width] +
+      arr[i + width + 1];
+    return { gx, gy, m: Math.hypot(gx, gy) };
+  };
+
+  for (let y = 2; y < height - 2; y++) {
+    const row = y * width;
+    for (let x = 2; x < width - 2; x++) {
+      const i = row + x;
+      const gl = sobelGrad(luma, i);
+      const gr = sobelGrad(rCh, i);
+      const gg = sobelGrad(gCh, i);
+      const gb = sobelGrad(bCh, i);
+
+      // 取亮度与三通道梯度融合最大值
+      const colorMax = Math.max(gr.m, gg.m, gb.m);
+      const m = Math.max(gl.m, colorMax * 0.88);
+      mag[i] = m;
+
+      let angle = Math.atan2(gl.gy, gl.gx) * (180 / Math.PI);
+      if (angle < 0) angle += 180;
+      if (angle < 22.5 || angle >= 157.5) dir[i] = 0;
+      else if (angle < 67.5) dir[i] = 1;
+      else if (angle < 112.5) dir[i] = 2;
+      else dir[i] = 3;
+    }
+  }
+
+  // 3. 非极大值抑制 (NMS) 得到 1px 洁净边缘骨架
+  const nms = new Float32Array(total);
+  const nonZeroMags = [];
+  for (let y = 2; y < height - 2; y++) {
+    const row = y * width;
+    for (let x = 2; x < width - 2; x++) {
+      const i = row + x;
+      const m = mag[i];
+      if (m <= 16) continue;
+      let m1 = 0;
+      let m2 = 0;
+      const d = dir[i];
+      if (d === 0) {
+        m1 = mag[i - 1];
+        m2 = mag[i + 1];
+      } else if (d === 1) {
+        m1 = mag[i - width + 1];
+        m2 = mag[i + width - 1];
+      } else if (d === 2) {
+        m1 = mag[i - width];
+        m2 = mag[i + width];
+      } else {
+        m1 = mag[i - width - 1];
+        m2 = mag[i + width + 1];
+      }
+      if (m >= m1 && m >= m2) {
+        nms[i] = m;
+        nonZeroMags.push(m);
+      }
+    }
+  }
+
+  // 4. 自适应滞后双阈值连接 (Hysteresis BFS — 更连贯保留睫毛/瞳环/微笑/下颌/猫耳长曲线)
+  nonZeroMags.sort((a, b) => a - b);
+  const pHigh = nonZeroMags.length > 0 ? nonZeroMags[Math.floor(nonZeroMags.length * 0.50)] : 54;
+  const highThresh = clamp(pHigh, 22, 66);
+  const lowThresh = highThresh * 0.36;
+
+  const edgeMask = new Uint8Array(total);
+  const queue = new Int32Array(total);
+  let head = 0;
+  let tail = 0;
+
+  for (let i = 0; i < total; i++) {
+    if (nms[i] >= highThresh) {
+      edgeMask[i] = 1;
+      queue[tail++] = i;
+    }
+  }
+
+  const dx8 = [1, 1, 0, -1, -1, -1, 0, 1];
+  const dy8 = [0, 1, 1, 1, 0, -1, -1, -1];
+
+  while (head < tail) {
+    const idx = queue[head++];
+    const x = idx % width;
+    const y = (idx - x) / width;
+    for (let k = 0; k < 8; k++) {
+      const nx = x + dx8[k];
+      const ny = y + dy8[k];
+      if (nx <= 1 || nx >= width - 2 || ny <= 1 || ny >= height - 2) continue;
+      const ni = ny * width + nx;
+      if (!edgeMask[ni] && nms[ni] >= lowThresh) {
+        edgeMask[ni] = 1;
+        queue[tail++] = ni;
+      }
+    }
+  }
+
+  // 5. 确定性连续折线追踪（优先沿切线方向连续延伸，形成修长流畅的猫耳/刘海/双眸/CRT外框线条）
+  const visited = new Uint8Array(total);
+  const edgePixels = [];
+  for (let y = 2; y < height - 2; y++) {
+    const row = y * width;
+    for (let x = 2; x < width - 2; x++) {
+      const i = row + x;
+      if (!edgeMask[i]) continue;
+      let deg = 0;
+      for (let k = 0; k < 8; k++) {
+        if (edgeMask[(y + dy8[k]) * width + (x + dx8[k])]) deg++;
+      }
+      edgePixels.push({ idx: i, x, y, deg, m: nms[i] });
+    }
+  }
+
+  // 端点 (deg === 1) 优先，其次按梯度降序，保证每次运行 100% 确定性
+  edgePixels.sort((a, b) => {
+    const ea = a.deg === 1 ? 0 : 1;
+    const eb = b.deg === 1 ? 0 : 1;
+    if (ea !== eb) return ea - eb;
+    return b.m - a.m || a.idx - b.idx;
+  });
+
+  // 2px 缝隙桥接偏移表（当 1px NMS 细化在曲线转折处产生微隙时，沿切线方向跨 2px 缝合成长流畅线条）
+  const ring2Offsets = [];
+  for (let oy = -2; oy <= 2; oy++) {
+    for (let ox = -2; ox <= 2; ox++) {
+      if (Math.max(Math.abs(ox), Math.abs(oy)) === 2) {
+        ring2Offsets.push([ox, oy, Math.hypot(ox, oy)]);
+      }
+    }
+  }
+
+  const traceDirection = (startX, startY, initDx, initDy) => {
+    const chain = [];
+    let cx = startX;
+    let cy = startY;
+    let pdx = initDx;
+    let pdy = initDy;
+
+    while (chain.length < 2200) {
+      let bestNx = -1;
+      let bestNy = -1;
+      let bestStepDx = 0;
+      let bestStepDy = 0;
+      let bestScore = -1e9;
+
+      // 优先扫描紧邻 1px 8 邻域（允许平滑转向至 ~65°，完整追踪圆润眼眶与发束）
+      for (let k = 0; k < 8; k++) {
+        const nx = cx + dx8[k];
+        const ny = cy + dy8[k];
+        if (nx <= 1 || nx >= width - 2 || ny <= 1 || ny >= height - 2) continue;
+        const ni = ny * width + nx;
+        if (!edgeMask[ni] || visited[ni]) continue;
+
+        const stepLen = Math.hypot(dx8[k], dy8[k]);
+        let align = 0.5;
+        if (pdx !== 0 || pdy !== 0) {
+          const pLen = Math.hypot(pdx, pdy);
+          align = (dx8[k] * pdx + dy8[k] * pdy) / (stepLen * pLen);
+        }
+        if (align < 0.25) continue; // 允许 ~75° 平滑圆弧拐角，杜绝回折乱跳
+        const score = align * 155 + nms[ni] * 0.42 - (stepLen > 1.2 ? 4 : 0);
+        if (score > bestScore) {
+          bestScore = score;
+          bestNx = nx;
+          bestNy = ny;
+          bestStepDx = dx8[k];
+          bestStepDy = dy8[k];
+        }
+      }
+
+      // 若 1px 邻域中断，尝试沿当前切线方向做 2px 缝隙桥接，大幅减少短碎虚线！
+      if (bestNx < 0 && (pdx !== 0 || pdy !== 0)) {
+        const pLen = Math.hypot(pdx, pdy);
+        for (let r = 0; r < ring2Offsets.length; r++) {
+          const [ox, oy, dist] = ring2Offsets[r];
+          const nx = cx + ox;
+          const ny = cy + oy;
+          if (nx <= 1 || nx >= width - 2 || ny <= 1 || ny >= height - 2) continue;
+          const ni = ny * width + nx;
+          if (!edgeMask[ni] || visited[ni]) continue;
+          const align = (ox * pdx + oy * pdy) / (dist * pLen);
+          if (align < 0.58) continue; // 严格顺切线方向桥接，绝不跨线乱连
+          const score = align * 130 + nms[ni] * 0.35 - dist * 12;
+          if (score > bestScore) {
+            bestScore = score;
+            bestNx = nx;
+            bestNy = ny;
+            bestStepDx = ox;
+            bestStepDy = oy;
+          }
+        }
+      }
+
+      if (bestNx < 0) break;
+      const ni = bestNy * width + bestNx;
+      visited[ni] = 1;
+      chain.push({ x: bestNx, y: bestNy, m: nms[ni] });
+      const nLen = Math.hypot(bestStepDx, bestStepDy) || 1;
+      pdx = pdx * 0.45 + (bestStepDx / nLen) * 0.55;
+      pdy = pdy * 0.45 + (bestStepDy / nLen) * 0.55;
+      cx = bestNx;
+      cy = bestNy;
+    }
+    return chain;
+  };
+
+  const features = detectFisheyeCrtAnchors(rgba, width, height);
+  const rawStrokes = [];
+
+  for (const ep of edgePixels) {
+    if (visited[ep.idx]) continue;
+    visited[ep.idx] = 1;
+
+    const forward = traceDirection(ep.x, ep.y, 0, 0);
+    let initBackDx = 0;
+    let initBackDy = 0;
+    if (forward.length > 0) {
+      initBackDx = ep.x - forward[0].x;
+      initBackDy = ep.y - forward[0].y;
+    }
+    const backward = traceDirection(ep.x, ep.y, initBackDx, initBackDy);
+    backward.reverse();
+
+    const fullRaw = [...backward, { x: ep.x, y: ep.y, m: ep.m }, ...forward];
+    if (fullRaw.length < 10) continue;
+
+    // 计算原始弧长与平均边缘梯度
+    let arcLen = 0;
+    let magSum = 0;
+    for (let i = 0; i < fullRaw.length; i++) {
+      magSum += fullRaw[i].m;
+      if (i > 0) {
+        arcLen += Math.hypot(fullRaw[i].x - fullRaw[i - 1].x, fullRaw[i].y - fullRaw[i - 1].y);
+      }
+    }
+    if (arcLen < 12) continue;
+
+    const sampled = resampleOpenPolyline(fullRaw, resampleStep);
+    if (sampled.length < minVertices) continue;
+
+    const avgMag = magSum / fullRaw.length;
+    // 计算折线中点归一化位置以赋予语义重要度权重（双瞳/星饰/猫耳/面颊/外框优先显影！）
+    let cxSum = 0;
+    let cySum = 0;
+    for (const p of sampled) {
+      cxSum += p.x / width;
+      cySum += p.y / height;
+    }
+    const mx = cxSum / sampled.length;
+    const my = cySum / sampled.length;
+
+    const dLeftEye = Math.hypot(mx - features.leftEye.nx, my - features.leftEye.ny);
+    const dRightEye = Math.hypot(mx - features.rightEye.nx, my - features.rightEye.ny);
+    const dStarClip = Math.hypot(mx - features.starClip.nx, my - features.starClip.ny);
+
+    let group = 'hair';
+    let boost = 1.0;
+    if (dLeftEye < 0.13) {
+      group = 'eye_l';
+      boost = 2.4;
+    } else if (dRightEye < 0.13) {
+      group = 'eye_r';
+      boost = 2.4;
+    } else if (dStarClip < 0.15) {
+      group = 'star';
+      boost = 1.85;
+    } else if (mx > 0.24 && mx < 0.72 && my > 0.32 && my < 0.90) {
+      group = 'face';
+      boost = 1.48;
+    } else if (mx < 0.22 && my > 0.12 && my < 0.56) {
+      group = 'ear';
+      boost = 1.62;
+    } else if (mx > 0.76 || my > 0.84 || (mx < 0.18 && my < 0.22)) {
+      group = 'bezel';
+      boost = 1.28;
+    }
+
+    // 综合边缘锐度 × 长连续弧线奖励（优先保留标志性长弧线：眼眶/猫耳/星饰/下颌/微笑/CRT框）
+    const visualImportance = avgMag * boost * Math.pow(arcLen, 0.62);
+    const score = visualImportance / Math.pow(Math.max(12, arcLen), 0.08);
+    rawStrokes.push({
+      group,
+      score,
+      arcLen: roundN(arcLen, 1),
+      pts: sampled.map((p) => [roundN(p.x / width, 4), roundN(p.y / height, 4)]),
+    });
+  }
+
+  rawStrokes.sort((a, b) => b.score - a.score || b.pts.length - a.pts.length);
+  const selected = rawStrokes.slice(0, maxStrokes);
+  const maxScore = selected.length > 0 ? selected[0].score : 1;
+
+  let totalVertices = 0;
+  const strokes = selected.map((s) => {
+    totalVertices += s.pts.length;
+    return {
+      g: s.group,
+      imp: roundN(clamp(s.score / maxScore, 0.05, 1), 3),
+      pts: s.pts,
+    };
+  });
+
+  return {
+    version: 1,
+    type: 'vector_contours',
+    strokeCount: strokes.length,
+    vertexCount: totalVertices,
+    aspect: roundN(width / height, 4),
+    features,
+    strokes,
+  };
+}
+
+/**
  * 使用无头浏览器 Canvas 解码本地图片为确定性 RGBA 像素缓冲区
  */
 async function decodeImageWithBrowser(page, imgPath, maxWidth) {
@@ -1353,6 +1940,8 @@ async function main() {
         let payload;
         if (spec.type === 'point_cloud') {
           payload = extractPointCloudFromRgba(decoded.rgba, decoded.width, decoded.height, spec);
+        } else if (spec.type === 'vector_contours') {
+          payload = extractVectorContoursFromRgba(decoded.rgba, decoded.width, decoded.height, spec);
         } else {
           payload = extractFourierContourFromRgba(decoded.rgba, decoded.width, decoded.height, spec);
         }

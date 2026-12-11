@@ -16,6 +16,8 @@ const EMPTY_ASSETS = Object.freeze({
   stardust_portrait: null,
   stardust_chair: null,
   stardust_sprint: null,
+  fisheye_crt_contours: null,
+  gemini_fisheye_crt_img: null,
 });
 
 let cachedAssets = { ...EMPTY_ASSETS };
@@ -40,6 +42,36 @@ function isValidFourierContour(data) {
     typeof data.coeffs[0].k === 'number' &&
     typeof data.coeffs[0].amp === 'number'
   );
+}
+
+function isValidVectorContours(data) {
+  return (
+    data &&
+    data.type === 'vector_contours' &&
+    Array.isArray(data.strokes) &&
+    data.strokes.length > 0 &&
+    Array.isArray(data.strokes[0].pts) &&
+    data.strokes[0].pts.length >= 2
+  );
+}
+
+async function preloadDeterministicImage(url) {
+  if (typeof Image === 'undefined') return null;
+  try {
+    const img = new Image();
+    img.decoding = 'async';
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = url;
+    });
+    if (typeof img.decode === 'function') {
+      await img.decode();
+    }
+    return img.naturalWidth > 0 ? img : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -92,6 +124,8 @@ export async function loadExtractedAssets(manifestUrl = '/src/assets/extracted/m
             loaded[key] = payload;
           } else if (meta.type === 'fourier_contour' && isValidFourierContour(payload)) {
             loaded[key] = payload;
+          } else if (meta.type === 'vector_contours' && isValidVectorContours(payload)) {
+            loaded[key] = payload;
           }
         } catch {
           // 单项资产加载失败时静默回退程序化模型
@@ -101,6 +135,9 @@ export async function loadExtractedAssets(manifestUrl = '/src/assets/extracted/m
   } catch {
     // manifest 缺失时静默回退纯程序化几何
   }
+
+  // V5.0 Scene 2：在 window.__MV__.ready 之前完成原画确定性预加载与完全解码
+  loaded.gemini_fisheye_crt_img = await preloadDeterministicImage('/assets/concepts/gemini_fisheye_crt.jpg');
 
   cachedAssets = loaded;
   return cachedAssets;

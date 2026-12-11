@@ -22,8 +22,9 @@ function isAnyPrintPlateActive(t) {
  */
 export function drawMinimalDarkroomHeader(ctx, w, act, beat, state = null) {
   const t = state?.t ?? 0;
-  // 0.00s ~ 1.25s 冷启黑屏态、207.8s 后终局 CRT 合闸态及语域 B 全屏三墨冲击板帧隐藏顶栏，保持纯粹电影感
-  const headerReveal = clamp((t - 1.22) / 0.35, 0, 1) * clamp((208.0 - t) / 0.8, 0, 1);
+  // 0.00s ~ 1.25s 冷启黑屏态、207.8s 后终局 CRT 合闸态、Act II 鱼眼贴屏高潮态及语域 B 全屏三墨冲击板帧隐藏顶栏，保持纯粹电影感
+  const fisheyeDim = act.id === 'act2_crt_mirror' ? clamp((42.85 - t) / 0.55, 0, 1) : 1;
+  const headerReveal = clamp((t - 1.22) / 0.35, 0, 1) * clamp((208.0 - t) / 0.8, 0, 1) * fisheyeDim;
   if (headerReveal <= 0.01) return;
   if (isAnyPrintPlateActive(t)) {
     return;
@@ -335,8 +336,8 @@ export function drawSpatialLyricAndMicroprint(ctx, state) {
       ? PALETTE.warmDawnGold
       : PALETTE.phosphorCyan;
 
-  // 1. 派发四种非侵入式协议黑话微印载体（V5.0 Act I 由专属 focTelemetry.js 左右控制轨接管，屏蔽旧边栏/角标微印防止碰撞）
-  if (act.id !== 'act1_silicon_genesis') {
+  // 1. 派发四种非侵入式协议黑话微印载体（V5.0 Act I 与 Act II 拥有专属遥测/示波屏读数，屏蔽旧边栏/角标微印防止画面污染）
+  if (act.id !== 'act1_silicon_genesis' && act.id !== 'act2_crt_mirror') {
     switch (lyric.carrier) {
       case 'margin':
         drawMarginCarrier(ctx, w, h, t, lyric, accentHex);
@@ -354,21 +355,21 @@ export function drawSpatialLyricAndMicroprint(ctx, state) {
     }
   }
 
-  // 2. 物理化无边框空间歌词排版（无底盒、微弱发光骨架；Act I 采用干净利落的整句光学显影，杜绝截断残字）
-  const isAct1 = act.id === 'act1_silicon_genesis';
-  const fadeIn = easeOutCubic(clamp((t - lyric.start) / (isAct1 ? 0.22 : 0.45), 0, 1));
-  const fadeOut = clamp((lyric.end - t) / (isAct1 ? 0.26 : 0.45), 0, 1);
+  // 2. 物理化无边框空间歌词排版（无底盒、微弱发光骨架；V5.0 Act I/II 采用干净利落的整句光学显影，杜绝截断残字）
+  const isCleanPhraseAct = act.id === 'act1_silicon_genesis' || act.id === 'act2_crt_mirror';
+  const fadeIn = easeOutCubic(clamp((t - lyric.start) / (isCleanPhraseAct ? 0.20 : 0.45), 0, 1));
+  const fadeOut = clamp((lyric.end - t) / (isCleanPhraseAct ? 0.22 : 0.45), 0, 1);
   const alpha = fadeIn * fadeOut;
   if (alpha <= 0.01) return;
 
   const fullText = lyric.text;
-  const shown = isAct1
+  const shown = isCleanPhraseAct
     ? fullText
     : fullText.slice(0, Math.max(1, Math.ceil(fullText.length * easeOutCubic(lyric.progress))));
 
   // Act VIII 终局主歌词已融入中心终端退格演出，底部仅作轻柔余韵
   const baseY = h - 88;
-  const floatY = isAct1 ? (1 - fadeIn) * 5 : Math.sin(t * 1.6) * 2.0 + (1 - fadeIn) * 8;
+  const floatY = isCleanPhraseAct ? (1 - fadeIn) * 5 : Math.sin(t * 1.6) * 2.0 + (1 - fadeIn) * 8;
 
   ctx.save();
   ctx.textAlign = 'center';
@@ -387,16 +388,37 @@ export function drawSpatialLyricAndMicroprint(ctx, state) {
   ctx.lineTo(w * 0.5 + filamentW * 0.5, baseY + 22 + floatY);
   ctx.stroke();
 
-  // 柔和微发光层 + 清晰银白本体
+  // 柔和微发光层 + 清晰银白本体（Act II 42.5s+ 暖亮鱼眼下颌背景处叠加柔羽暗晕与微投影，确保零黑框且字幕清晰锐利）
+  const isWarmFisheyeBackdrop = act.id === 'act2_crt_mirror' && t >= 42.50;
   ctx.font = `600 24px ${FONTS.mono}`;
-  ctx.fillStyle = rgba(accentHex, 0.22 * alpha);
-  ctx.fillText(shown, w * 0.5, baseY + floatY + 1);
 
-  ctx.fillStyle = rgba(PALETTE.silverWhite, 0.92 * alpha);
-  ctx.fillText(shown, w * 0.5, baseY + floatY);
+  if (isWarmFisheyeBackdrop) {
+    const featherW = Math.min(w * 0.44, shown.length * 11.5 + 110);
+    const featherGrad = ctx.createRadialGradient(w * 0.5, baseY + floatY, 8, w * 0.5, baseY + floatY, featherW * 0.62);
+    featherGrad.addColorStop(0.0, `rgba(5, 7, 15, ${(0.62 * alpha).toFixed(3)})`);
+    featherGrad.addColorStop(0.55, `rgba(5, 7, 15, ${(0.28 * alpha).toFixed(3)})`);
+    featherGrad.addColorStop(1.0, 'rgba(5, 7, 15, 0)');
+    ctx.fillStyle = featherGrad;
+    ctx.fillRect(w * 0.5 - featherW * 0.65, baseY + floatY - 36, featherW * 1.3, 72);
 
-  // 正在显影时的光学粒子光标（仅非 Act I 逐字模式）
-  if (!isAct1 && lyric.progress < 0.98) {
+    ctx.save();
+    ctx.shadowColor = `rgba(4, 6, 14, ${(0.94 * alpha).toFixed(3)})`;
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 2;
+    ctx.fillStyle = rgba(PALETTE.silverWhite, 0.98 * alpha);
+    ctx.fillText(shown, w * 0.5, baseY + floatY);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = rgba(accentHex, 0.22 * alpha);
+    ctx.fillText(shown, w * 0.5, baseY + floatY + 1);
+
+    ctx.fillStyle = rgba(PALETTE.silverWhite, 0.92 * alpha);
+    ctx.fillText(shown, w * 0.5, baseY + floatY);
+  }
+
+  // 正在显影时的光学粒子光标（仅非 V5.0 整句显影幕次）
+  if (!isCleanPhraseAct && lyric.progress < 0.98) {
     const metrics = ctx.measureText(shown);
     const cursorX = w * 0.5 + metrics.width * 0.5 + 8;
     ctx.globalCompositeOperation = 'lighter';

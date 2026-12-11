@@ -45,6 +45,11 @@
       "type": "point_cloud",
       "url": "/src/assets/extracted/stardust_sprint_cloud.json",
       "source": "assets/concepts/stardust_sprint.webp"
+    },
+    "fisheye_crt_contours": {
+      "type": "vector_contours",
+      "url": "/src/assets/extracted/fisheye_crt_contours.json",
+      "source": "assets/concepts/gemini_fisheye_crt.jpg"
     }
   }
 }

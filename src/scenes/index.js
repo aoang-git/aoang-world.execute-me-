@@ -33,9 +33,9 @@ export function renderMasterFrame(ctx, state) {
   ctx.save();
   ctx.clearRect(0, 0, w, h);
 
-  // 1. 80% 深空光学暗场（Act I 使用专属 MoCap 棚灯光控制，避免 0~1.25s 提前透亮）
+  // 1. 80% 深空光学暗场（Act I 与 Act II 拥有专属光影氛围控制，跳过通用暗室基底）
   const dawnAmount = act.id === 'act8_embodied_horizon' ? smoothstep(193.5, 204.5, t) : 0;
-  if (act.id !== 'act1_silicon_genesis') {
+  if (act.id !== 'act1_silicon_genesis' && act.id !== 'act2_crt_mirror') {
     drawOpticalDarkroom(ctx, w, h, t, act.colorTemp, beat, { dawnAmount });
   }
 
