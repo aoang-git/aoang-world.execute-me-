@@ -49,6 +49,10 @@
   3. **Fine-Grained Visual Inspection**: Capture dense stills (`0.5s–1.0s` spacing) of ONLY that segment, inspect every frame via `read_file`, ruthlessly critique and refine every detail.
   4. **User Review Gate**: Present the audited frames (and short segment preview if requested) to the user. Iterate until that segment genuinely reaches showcase-level quality before touching the next segment.
 
+### 2.3 Mandatory Milestone Git Commit Rule (阶段性成果必提交铁律)
+- **ALWAYS Commit Verified Milestones**: Every time a segment, visual overhaul, or meaningful engineering milestone passes syntax (`node --check`), zero-error Playwright runtime checks, and visual frame audit, immediately record a clean, descriptive `git commit` locally.
+- **Commit Hygiene**: Stage only source code, docs, canonical concept assets (`assets/concepts/`), and deterministic extracted caches (`src/assets/extracted/`). Never commit raw copyrighted audio, rendered `.mp4` videos, or temporary `output/` audit snapshots. Only `git push` when explicitly requested by the user.
+
 ---
 
 ## 3. Technical Invariants (不可破坏的工程铁律)

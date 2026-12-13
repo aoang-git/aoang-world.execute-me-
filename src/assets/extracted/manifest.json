@@ -65,6 +65,16 @@
       "type": "point_cloud",
       "url": "/src/assets/extracted/lidar_room_3_cloud.json",
       "source": "assets/concepts/lidar_room_3_gemini.jpg"
+    },
+    "neon_female_contour": {
+      "type": "neon_contour",
+      "url": "/src/assets/extracted/neon_female_contour.json",
+      "source": "assets/concepts/neon_gemini_female.png"
+    },
+    "neon_male_contour": {
+      "type": "neon_contour",
+      "url": "/src/assets/extracted/neon_male_contour.json",
+      "source": "assets/concepts/neon_gemini_male.png"
     }
   }
 }

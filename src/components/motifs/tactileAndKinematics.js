@@ -35,11 +35,16 @@ import {
 } from '../kit/mocapStage.js';
 import { drawInvertedImpactPlate } from '../kit/printPlate.js';
 import { renderLidarExecutionScene } from '../kit/lidarScanner.js';
+import { renderNeonGenderSwitchScene } from '../kit/neonGenderSwitch.js';
 
 /**
  * 共享：检查当前时刻是否处于 Act V / VI 的语域 B 瞬闪版画窗口
  */
 export function getAct56PlateWindow(t) {
+  // V5.0 Act V Scene 5A (88.82s–96.25s) 由双人暗室玻璃霓虹管序列独占，严禁旧 V4.0 极性版画闪帧覆盖
+  if (t >= 88.82 && t < 96.25) {
+    return null;
+  }
   // V5.0 Act VI 高潮 (147.50s–162.77s) 由第一人称 360° LiDAR SLAM 序列独占，严禁旧版画闪帧覆盖
   if (t >= 147.50) {
     return null;
@@ -331,6 +336,12 @@ export function renderAct5PolarityTimeout(ctx, state) {
   const cx = w * 0.5;
   const cy = h * 0.49;
 
+  // V5.0 Scene 5A (88.82s–96.25s): "Switch my gender to F to M / And then do whatever from AM to PM"
+  if (t >= 88.82 && t < 96.25) {
+    renderNeonGenderSwitchScene(ctx, state);
+    return;
+  }
+
   // 语域 B 极性反转 / NO_ACK 失联冲击板（瞬闪时接管整帧）
   const plate = getAct56PlateWindow(t);
   if (plate && t < 118.36) {
@@ -338,11 +349,8 @@ export function renderAct5PolarityTimeout(ctx, state) {
     return;
   }
 
-  const polarityFade = smoothstep(88.82, 89.6, t) * (1 - smoothstep(95.6, 97.2, t));
-  const membraneReveal = smoothstep(95.6, 97.6, t) * (1 - smoothstep(117.7, 118.0, t));
+  const membraneReveal = smoothstep(96.25, 97.4, t) * (1 - smoothstep(117.7, 118.0, t));
   const isolationStage = smoothstep(111.0, 117.9, t);
-
-  drawDomainRandPolarityStage(ctx, w, h, t, beat, polarityFade);
 
   if (membraneReveal > 0.01) {
     drawImuGyroRings(

@@ -88,8 +88,21 @@ export function drawMinimalDarkroomHeader(ctx, w, act, beat, state = null) {
 
   // 右侧：幕次代号 + 实测时间 + 运行状态
   ctx.textAlign = 'right';
-  const statusTag = act.id === 'act8_embodied_horizon' ? 'CONVERGED' : act.id === 'act5_polarity_timeout' ? 'NO_ACK' : 'RUNNING';
-  const statusCol = statusTag === 'CONVERGED' ? PALETTE.warmDawnGold : statusTag === 'NO_ACK' ? PALETTE.alertRed : PALETTE.ledGreen;
+  const isNeonGenderScene = t >= 88.82 && t < 96.25;
+  const statusTag = isNeonGenderScene
+    ? 'HV_NEON'
+    : act.id === 'act8_embodied_horizon'
+      ? 'CONVERGED'
+      : act.id === 'act5_polarity_timeout'
+        ? 'NO_ACK'
+        : 'RUNNING';
+  const statusCol = isNeonGenderScene
+    ? (t < 91.95 ? PALETTE.eyeMagenta : PALETTE.phosphorCyan)
+    : statusTag === 'CONVERGED'
+      ? PALETTE.warmDawnGold
+      : statusTag === 'NO_ACK'
+        ? PALETTE.alertRed
+        : PALETTE.ledGreen;
   const rightMeta = `${act.code} / ${act.cnTitle}   ${fmtTime(t)} / ${fmtTime(durationSec)}`;
   ctx.fillStyle = rgba(PALETTE.microPrintBlue, 0.42);
   ctx.fillText(rightMeta, w - 108, headerY);
@@ -221,7 +234,7 @@ function drawGhostCarrier(ctx, w, h, t, beat, lyric, accentHex) {
   if (alpha < 0.015) return;
 
   const text = lyric.sub;
-  const baseY = h - 52;
+  const baseY = h - 36;
   const startX = w * 0.5;
   const tremorY = Math.sin(t * 28.0 + beat.high * 6.0) * 1.8;
   const tilt = Math.sin(t * 1.9) * 0.006;
@@ -280,7 +293,7 @@ function drawEscapeCarrier(ctx, w, h, t, frame, lyric, accentHex) {
     ctx.font = `500 9.5px ${FONTS.mono}`;
     ctx.textAlign = 'center';
     ctx.fillStyle = rgba(accentHex, 0.24 * baseFade);
-    ctx.fillText(lyric.sub, w * 0.5, h - 46);
+    ctx.fillText(lyric.sub, w * 0.5, h - 32);
     ctx.restore();
   }
 
@@ -336,16 +349,19 @@ export function drawSpatialLyricAndMicroprint(ctx, state) {
     return;
   }
 
+  const isNeonGenderScene = t >= 88.82 && t < 96.25;
   const isIntense = act.id === 'act6_kinematic_recompile' || act.id === 'act5_polarity_timeout';
   const isWarm = act.id === 'act7_pid_paradox' || act.id === 'act8_embodied_horizon' || act.id === 'act4_haptic_metabolism';
-  const accentHex = isIntense
-    ? PALETTE.eyeMagenta
-    : isWarm
-      ? PALETTE.warmDawnGold
-      : PALETTE.phosphorCyan;
+  const accentHex = isNeonGenderScene
+    ? (t < 91.95 || (t >= 94.88 && t < 95.58) ? PALETTE.eyeMagenta : PALETTE.phosphorCyan)
+    : isIntense
+      ? PALETTE.eyeMagenta
+      : isWarm
+        ? PALETTE.warmDawnGold
+        : PALETTE.phosphorCyan;
 
-  // 1. 派发四种非侵入式协议黑话微印载体（V5.0 Act I 与 Act II 拥有专属遥测/示波屏读数，屏蔽旧边栏/角标微印防止画面污染）
-  if (act.id !== 'act1_silicon_genesis' && act.id !== 'act2_crt_mirror') {
+  // 1. 派发四种非侵入式协议黑话微印载体（V5.0 Act I、Act II 及 Act V Scene 5A 拥有专属遥测读数，屏蔽旧边栏/角标微印防止画面污染）
+  if (act.id !== 'act1_silicon_genesis' && act.id !== 'act2_crt_mirror' && !isNeonGenderScene) {
     switch (lyric.carrier) {
       case 'margin':
         drawMarginCarrier(ctx, w, h, t, lyric, accentHex);
@@ -363,51 +379,83 @@ export function drawSpatialLyricAndMicroprint(ctx, state) {
     }
   }
 
-  // 2. 物理化无边框空间歌词排版（无底盒、微弱发光骨架；V5.0 Act I/II 采用干净利落的整句光学显影，杜绝截断残字）
-  const isCleanPhraseAct = act.id === 'act1_silicon_genesis' || act.id === 'act2_crt_mirror';
+  // 2. 物理化无边框空间歌词排版（无底盒、微弱发光骨架；V5.0 Act I/II/IV/Scene 5A 采用干净利落的整句光学显影，杜绝截断残字）
+  const isCleanPhraseAct =
+    act.id === 'act1_silicon_genesis' ||
+    act.id === 'act2_crt_mirror' ||
+    act.id === 'act4_haptic_metabolism' ||
+    isNeonGenderScene;
   const fadeIn = easeOutCubic(clamp((t - lyric.start) / (isCleanPhraseAct ? 0.20 : 0.45), 0, 1));
   const fadeOut = clamp((lyric.end - t) / (isCleanPhraseAct ? 0.22 : 0.45), 0, 1);
   const alpha = fadeIn * fadeOut;
   if (alpha <= 0.01) return;
 
   const fullText = lyric.text;
+  const fullCn = lyric.cn || '';
+  const revealRatio = easeOutCubic(lyric.progress);
   const shown = isCleanPhraseAct
     ? fullText
-    : fullText.slice(0, Math.max(1, Math.ceil(fullText.length * easeOutCubic(lyric.progress))));
+    : fullText.slice(0, Math.max(1, Math.ceil(fullText.length * revealRatio)));
+  const shownCn = fullCn
+    ? (isCleanPhraseAct
+      ? fullCn
+      : fullCn.slice(0, Math.max(1, Math.ceil(fullCn.length * revealRatio))))
+    : '';
 
   // Act VIII 终局主歌词已融入中心终端退格演出，底部仅作轻柔余韵
-  const baseY = h - 88;
+  const hasCn = shownCn.length > 0;
+  const baseY = hasCn ? h - 102 : h - 88;
+  const cnY = baseY + 26;
+  const filamentOffsetY = hasCn ? 41 : 22;
   const floatY = isCleanPhraseAct ? (1 - fadeIn) * 5 : Math.sin(t * 1.6) * 2.0 + (1 - fadeIn) * 8;
 
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
+  // 先测量中英文宽度，用于光学托底光丝与柔羽暗晕的精准包裹
+  ctx.font = `600 24px ${FONTS.mono}`;
+  const engMetrics = ctx.measureText(shown);
+  let cnWidth = 0;
+  if (hasCn) {
+    ctx.font = `500 15px ${FONTS.ui}`;
+    cnWidth = ctx.measureText(shownCn).width;
+  }
+  const contentW = Math.max(engMetrics.width, cnWidth);
+
   // 极细光学托底光丝（1px 渐变，绝不使用黑色半透明矩形框）
-  const filamentW = Math.min(w * 0.48, shown.length * 10.5 + 80);
-  const fGrad = ctx.createLinearGradient(w * 0.5 - filamentW * 0.5, baseY + 22, w * 0.5 + filamentW * 0.5, baseY + 22);
+  const filamentW = Math.min(w * 0.54, contentW + 84);
+  const fGrad = ctx.createLinearGradient(w * 0.5 - filamentW * 0.5, baseY + filamentOffsetY, w * 0.5 + filamentW * 0.5, baseY + filamentOffsetY);
   fGrad.addColorStop(0, rgba(accentHex, 0));
   fGrad.addColorStop(0.5, rgba(accentHex, 0.24 * alpha));
   fGrad.addColorStop(1, rgba(accentHex, 0));
   ctx.strokeStyle = fGrad;
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(w * 0.5 - filamentW * 0.5, baseY + 22 + floatY);
-  ctx.lineTo(w * 0.5 + filamentW * 0.5, baseY + 22 + floatY);
+  ctx.moveTo(w * 0.5 - filamentW * 0.5, baseY + filamentOffsetY + floatY);
+  ctx.lineTo(w * 0.5 + filamentW * 0.5, baseY + filamentOffsetY + floatY);
   ctx.stroke();
 
-  // 柔和微发光层 + 清晰银白本体（Act II 57.20–66.60s 贴屏轮廓收敛与暖亮鱼眼下颌背景处叠加无框柔羽暗晕与微投影，确保歌词锐利可读）
-  const isWarmFisheyeBackdrop = act.id === 'act2_crt_mirror' && t >= 57.20 && t <= 66.60;
+  // 柔和微发光层 + 清晰银白本体（Act II 鱼眼暖背景 & Scene 5A 暗室霓虹地板倒影上方叠加无框柔羽暗晕与微投影，确保中英双语歌词均锐利可读）
+  const isWarmFisheyeBackdrop = (act.id === 'act2_crt_mirror' && t >= 57.20 && t <= 66.60) || isNeonGenderScene;
   ctx.font = `600 24px ${FONTS.mono}`;
 
   if (isWarmFisheyeBackdrop) {
-    const featherW = Math.min(w * 0.44, shown.length * 11.5 + 110);
-    const featherGrad = ctx.createRadialGradient(w * 0.5, baseY + floatY, 8, w * 0.5, baseY + floatY, featherW * 0.62);
-    featherGrad.addColorStop(0.0, `rgba(5, 7, 15, ${(0.62 * alpha).toFixed(3)})`);
-    featherGrad.addColorStop(0.55, `rgba(5, 7, 15, ${(0.28 * alpha).toFixed(3)})`);
+    const featherCenterY = (hasCn ? baseY + 12 : baseY) + floatY;
+    const featherRx = Math.min(w * 0.36, contentW * 0.62 + 95);
+    const featherRy = 58;
+    ctx.save();
+    ctx.translate(w * 0.5, featherCenterY);
+    ctx.scale(featherRx / featherRy, 1);
+    const featherGrad = ctx.createRadialGradient(0, 0, 6, 0, 0, featherRy);
+    featherGrad.addColorStop(0.0, `rgba(5, 7, 15, ${(0.56 * alpha).toFixed(3)})`);
+    featherGrad.addColorStop(0.55, `rgba(5, 7, 15, ${(0.24 * alpha).toFixed(3)})`);
     featherGrad.addColorStop(1.0, 'rgba(5, 7, 15, 0)');
     ctx.fillStyle = featherGrad;
-    ctx.fillRect(w * 0.5 - featherW * 0.65, baseY + floatY - 36, featherW * 1.3, 72);
+    ctx.beginPath();
+    ctx.arc(0, 0, featherRy, 0, TAU);
+    ctx.fill();
+    ctx.restore();
 
     ctx.save();
     ctx.shadowColor = `rgba(4, 6, 14, ${(0.94 * alpha).toFixed(3)})`;
@@ -416,6 +464,13 @@ export function drawSpatialLyricAndMicroprint(ctx, state) {
     ctx.shadowOffsetY = 2;
     ctx.fillStyle = rgba(PALETTE.silverWhite, 0.98 * alpha);
     ctx.fillText(shown, w * 0.5, baseY + floatY);
+
+    if (hasCn) {
+      ctx.font = `500 15px ${FONTS.ui}`;
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = rgba(PALETTE.silverWhite, 0.88 * alpha);
+      ctx.fillText(shownCn, w * 0.5, cnY + floatY);
+    }
     ctx.restore();
   } else {
     ctx.fillStyle = rgba(accentHex, 0.22 * alpha);
@@ -423,12 +478,20 @@ export function drawSpatialLyricAndMicroprint(ctx, state) {
 
     ctx.fillStyle = rgba(PALETTE.silverWhite, 0.92 * alpha);
     ctx.fillText(shown, w * 0.5, baseY + floatY);
+
+    if (hasCn) {
+      ctx.font = `500 15px ${FONTS.ui}`;
+      ctx.fillStyle = rgba(accentHex, 0.16 * alpha);
+      ctx.fillText(shownCn, w * 0.5, cnY + floatY + 1);
+
+      ctx.fillStyle = rgba(PALETTE.silverWhite, 0.74 * alpha);
+      ctx.fillText(shownCn, w * 0.5, cnY + floatY);
+    }
   }
 
   // 正在显影时的光学粒子光标（仅非 V5.0 整句显影幕次）
   if (!isCleanPhraseAct && lyric.progress < 0.98) {
-    const metrics = ctx.measureText(shown);
-    const cursorX = w * 0.5 + metrics.width * 0.5 + 8;
+    const cursorX = w * 0.5 + engMetrics.width * 0.5 + 8;
     ctx.globalCompositeOperation = 'lighter';
     stampGlow(ctx, cursorX, baseY + floatY, 7 + beat.pulse * 4, accentHex, 0.85 * alpha, false);
   }

@@ -198,6 +198,37 @@ const ASSET_SPECS = [
     profile: 'lidar_room',
     roomVariant: 'gemini',
   },
+  // === V5.0 Act V Scene 5A: Dual-Figure Bent Glass Neon Tube Contours ===
+  {
+    key: 'neon_female_contour',
+    baseName: 'neon_gemini_female',
+    type: 'neon_contour',
+    outFile: 'neon_female_contour.json',
+    maxWidth: 576,
+    padPx: 56,
+    offsetPx: 17.0,
+    smoothSigma: 5.5,
+    resampleStep: 5.2,
+    smoothPasses: 7,
+    gapArcPx: 16.0,
+    segmentCount: 4,
+    gapPhaseOffset: 0.11,
+  },
+  {
+    key: 'neon_male_contour',
+    baseName: 'neon_gemini_male',
+    type: 'neon_contour',
+    outFile: 'neon_male_contour.json',
+    maxWidth: 576,
+    padPx: 56,
+    offsetPx: 15.5,
+    smoothSigma: 5.0,
+    resampleStep: 5.2,
+    smoothPasses: 7,
+    gapArcPx: 15.0,
+    segmentCount: 5,
+    gapPhaseOffset: 0.08,
+  },
 ];
 
 function roundN(v, digits = 4) {
@@ -2145,6 +2176,476 @@ export function extractVectorContoursFromRgba(rgba, width, height, spec) {
 }
 
 /**
+ * Felzenszwalb & Huttenlocher 1D 精确欧几里得平方距离变换（O(N) 线性时间，零近似误差）
+ */
+function edt1dSquared(f, n, d, v, z) {
+  let k = 0;
+  v[0] = 0;
+  z[0] = -Infinity;
+  z[1] = Infinity;
+  for (let q = 1; q < n; q++) {
+    let s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+    while (s <= z[k]) {
+      k--;
+      s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+    }
+    k++;
+    v[k] = q;
+    z[k] = s;
+    z[k + 1] = Infinity;
+  }
+  k = 0;
+  for (let q = 0; q < n; q++) {
+    while (z[k + 1] < q) k++;
+    const dx = q - v[k];
+    d[q] = dx * dx + f[v[k]];
+  }
+}
+
+function computeOuterEuclideanDistance(mask, w, h) {
+  const INF = 1e12;
+  const grid = new Float64Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    grid[i] = mask[i] ? 0 : INF;
+  }
+
+  const maxDim = Math.max(w, h);
+  const f = new Float64Array(maxDim);
+  const d = new Float64Array(maxDim);
+  const v = new Int32Array(maxDim);
+  const z = new Float64Array(maxDim + 1);
+
+  // Pass 1: columns
+  for (let x = 0; x < w; x++) {
+    for (let y = 0; y < h; y++) f[y] = grid[y * w + x];
+    edt1dSquared(f, h, d, v, z);
+    for (let y = 0; y < h; y++) grid[y * w + x] = d[y];
+  }
+  // Pass 2: rows
+  const dist = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    for (let x = 0; x < w; x++) f[x] = grid[row + x];
+    edt1dSquared(f, w, d, v, z);
+    for (let x = 0; x < w; x++) dist[row + x] = Math.sqrt(d[x]);
+  }
+  return dist;
+}
+
+function gaussianBlurFloatField(src, w, h, sigma) {
+  const radius = Math.max(1, Math.ceil(sigma * 2.5));
+  const kernel = new Float32Array(radius * 2 + 1);
+  let kSum = 0;
+  for (let i = -radius; i <= radius; i++) {
+    const val = Math.exp(-(i * i) / (2 * sigma * sigma));
+    kernel[i + radius] = val;
+    kSum += val;
+  }
+  for (let i = 0; i < kernel.length; i++) kernel[i] /= kSum;
+
+  const tmp = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    for (let x = 0; x < w; x++) {
+      let acc = 0;
+      for (let k = -radius; k <= radius; k++) {
+        const sx = clamp(x + k, 0, w - 1);
+        acc += src[row + sx] * kernel[k + radius];
+      }
+      tmp[row + x] = acc;
+    }
+  }
+  const dst = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let acc = 0;
+      for (let k = -radius; k <= radius; k++) {
+        const sy = clamp(y + k, 0, h - 1);
+        acc += tmp[sy * w + x] * kernel[k + radius];
+      }
+      dst[y * w + x] = acc;
+    }
+  }
+  return dst;
+}
+
+/**
+ * Marching Squares 亚像素闭合等值线追踪（返回最长闭合外环）
+ */
+function traceLongestIsoLoop(field, w, h, level) {
+  const edgeKey = (x, y) => `${Math.round(x * 100)},${Math.round(y * 100)}`;
+  const adj = new Map();
+  const addSeg = (ax, ay, bx, by) => {
+    if (Math.hypot(bx - ax, by - ay) < 1e-4) return;
+    const ka = edgeKey(ax, ay);
+    const kb = edgeKey(bx, by);
+    if (!adj.has(ka)) adj.set(ka, []);
+    if (!adj.has(kb)) adj.set(kb, []);
+    adj.get(ka).push({ x: bx, y: by, key: kb, fromX: ax, fromY: ay });
+    adj.get(kb).push({ x: ax, y: ay, key: ka, fromX: bx, fromY: by });
+  };
+
+  const interp = (a, b, va, vb) => {
+    const denom = vb - va;
+    if (Math.abs(denom) < 1e-8) return 0.5;
+    return clamp((level - va) / denom, 0.001, 0.999);
+  };
+
+  // Standard Marching Squares edge pair lookup (edges: 0=top, 1=right, 2=bottom, 3=left)
+  const CASES = [
+    [],
+    [[3, 2]],
+    [[2, 1]],
+    [[3, 1]],
+    [[0, 1]],
+    [[0, 3], [2, 1]],
+    [[0, 2]],
+    [[0, 3]],
+    [[0, 3]],
+    [[0, 2]],
+    [[0, 1], [3, 2]],
+    [[0, 1]],
+    [[3, 1]],
+    [[2, 1]],
+    [[3, 2]],
+    [],
+  ];
+
+  for (let y = 0; y < h - 1; y++) {
+    const r0 = y * w;
+    const r1 = (y + 1) * w;
+    for (let x = 0; x < w - 1; x++) {
+      const v0 = field[r0 + x];         // TL
+      const v1 = field[r0 + x + 1];     // TR
+      const v2 = field[r1 + x + 1];     // BR
+      const v3 = field[r1 + x];         // BL
+      const mask =
+        (v0 <= level ? 8 : 0) |
+        (v1 <= level ? 4 : 0) |
+        (v2 <= level ? 2 : 0) |
+        (v3 <= level ? 1 : 0);
+      if (mask === 0 || mask === 15) continue;
+
+      const edgePt = (e) => {
+        if (e === 0) return [x + interp(x, x + 1, v0, v1), y];
+        if (e === 1) return [x + 1, y + interp(y, y + 1, v1, v2)];
+        if (e === 2) return [x + interp(x, x + 1, v3, v2), y + 1];
+        return [x, y + interp(y, y + 1, v0, v3)];
+      };
+
+      const pairs = CASES[mask];
+      for (let p = 0; p < pairs.length; p++) {
+        const [eA, eB] = pairs[p];
+        const [ax, ay] = edgePt(eA);
+        const [bx, by] = edgePt(eB);
+        addSeg(ax, ay, bx, by);
+      }
+    }
+  }
+
+  const visited = new Set();
+  let bestLoop = [];
+  let bestArc = 0;
+
+  for (const [startKey, neighbors] of adj.entries()) {
+    if (visited.has(startKey) || neighbors.length === 0) continue;
+    const loop = [];
+    let currKey = startKey;
+    let prevKey = null;
+    let currX = neighbors[0].fromX;
+    let currY = neighbors[0].fromY;
+    let arc = 0;
+
+    for (let guard = 0; guard < 100000; guard++) {
+      visited.add(currKey);
+      loop.push({ x: currX, y: currY });
+      const list = adj.get(currKey) || [];
+      let next = null;
+      for (const n of list) {
+        if (n.key !== prevKey && !visited.has(n.key)) {
+          next = n;
+          break;
+        }
+      }
+      if (!next) {
+        // Check loop closure
+        for (const n of list) {
+          if (n.key === startKey && loop.length > 8) {
+            arc += Math.hypot(n.x - currX, n.y - currY);
+            break;
+          }
+        }
+        break;
+      }
+      arc += Math.hypot(next.x - currX, next.y - currY);
+      prevKey = currKey;
+      currKey = next.key;
+      currX = next.x;
+      currY = next.y;
+    }
+
+    if (loop.length > 16 && arc > bestArc) {
+      bestArc = arc;
+      bestLoop = loop;
+    }
+  }
+  return bestLoop;
+}
+
+function resampleClosedLoop(loop, stepPx) {
+  const n = loop.length;
+  if (n < 4) return loop;
+  const cum = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) {
+    const a = loop[i];
+    const b = loop[(i + 1) % n];
+    cum[i + 1] = cum[i] + Math.hypot(b.x - a.x, b.y - a.y);
+  }
+  const totalLen = cum[n];
+  const count = Math.max(32, Math.round(totalLen / stepPx));
+  const out = [];
+  let seg = 0;
+  for (let i = 0; i < count; i++) {
+    const target = (i / count) * totalLen;
+    while (seg < n - 1 && cum[seg + 1] < target) seg++;
+    const segLen = Math.max(1e-6, cum[seg + 1] - cum[seg]);
+    const frac = clamp((target - cum[seg]) / segLen, 0, 1);
+    const a = loop[seg];
+    const b = loop[(seg + 1) % n];
+    out.push({ x: lerp(a.x, b.x, frac), y: lerp(a.y, b.y, frac) });
+  }
+  return out;
+}
+
+function smoothClosedLoop(loop, passes = 6) {
+  let pts = loop.map((p) => ({ x: p.x, y: p.y }));
+  const n = pts.length;
+  for (let pass = 0; pass < passes; pass++) {
+    const next = new Array(n);
+    for (let i = 0; i < n; i++) {
+      const prev = pts[(i - 1 + n) % n];
+      const curr = pts[i];
+      const fwd = pts[(i + 1) % n];
+      next[i] = {
+        x: 0.25 * prev.x + 0.5 * curr.x + 0.25 * fwd.x,
+        y: 0.25 * prev.y + 0.5 * curr.y + 0.25 * fwd.y,
+      };
+    }
+    pts = next;
+  }
+  return pts;
+}
+
+/**
+ * V5.0 Act V 专用：从透明人物 PNG 提取平滑外扩玻璃霓虹灯管闭合轮廓 + 电极分段几何
+ */
+function extractNeonContourFromRgba(rgba, width, height, spec) {
+  const {
+    padPx = 56,
+    offsetPx = 16.5,
+    smoothSigma = 5.2,
+    resampleStep = 5.2,
+    smoothPasses = 7,
+    gapArcPx = 15.5,
+    segmentCount = 4,
+    gapPhaseOffset = 0.1,
+  } = spec;
+
+  const pw = width + padPx * 2;
+  const ph = height + padPx * 2;
+  const mask = new Uint8Array(pw * ph);
+
+  let minX = width;
+  let maxX = 0;
+  let minY = height;
+  let maxY = 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const a = rgba[(y * width + x) * 4 + 3];
+      if (a >= 48) {
+        mask[(y + padPx) * pw + (x + padPx)] = 1;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+
+  // 1. 精确 2D 欧几里得距离变换 + 高斯平滑消除锯齿与微缝
+  const rawDist = computeOuterEuclideanDistance(mask, pw, ph);
+  const smoothDist = gaussianBlurFloatField(rawDist, pw, ph, smoothSigma);
+
+  // 2. Marching Squares 亚像素提取外扩闭合轮廓
+  let loop = traceLongestIsoLoop(smoothDist, pw, ph, offsetPx);
+  if (loop.length < 32) {
+    throw new Error(`Failed to trace neon contour for ${spec.key} (points=${loop.length})`);
+  }
+
+  // 3. 统一顺时针绕序（屏幕 Y 向下时 signedArea > 0 为顺时针）
+  let area2 = 0;
+  for (let i = 0; i < loop.length; i++) {
+    const a = loop[i];
+    const b = loop[(i + 1) % loop.length];
+    area2 += a.x * b.y - b.x * a.y;
+  }
+  if (area2 < 0) loop.reverse();
+
+  // 4. 均匀重采样 + 周期平滑 + 再均匀重采样
+  loop = resampleClosedLoop(loop, resampleStep * 0.7);
+  loop = smoothClosedLoop(loop, smoothPasses);
+  loop = resampleClosedLoop(loop, resampleStep);
+
+  // 5. 旋转起点至最顶部（minY，贴近中心 X），保证电极段与点亮扫光确定性对齐
+  const centerX = padPx + (minX + maxX) * 0.5;
+  let topIdx = 0;
+  let bestTopScore = Infinity;
+  for (let i = 0; i < loop.length; i++) {
+    const score = loop[i].y + Math.abs(loop[i].x - centerX) * 0.08;
+    if (score < bestTopScore) {
+      bestTopScore = score;
+      topIdx = i;
+    }
+  }
+  loop = loop.slice(topIdx).concat(loop.slice(0, topIdx));
+
+  // 计算总弧长与逐点局部曲率（优先在较平直段放置黑胶电极绝缘头，避免切在猫耳尖上）
+  const n = loop.length;
+  const cum = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) {
+    const a = loop[i];
+    const b = loop[(i + 1) % n];
+    cum[i + 1] = cum[i] + Math.hypot(b.x - a.x, b.y - a.y);
+  }
+  const totalLen = cum[n];
+
+  const curv = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const p0 = loop[(i - 2 + n) % n];
+    const p1 = loop[i];
+    const p2 = loop[(i + 2) % n];
+    const vx1 = p1.x - p0.x;
+    const vy1 = p1.y - p0.y;
+    const vx2 = p2.x - p1.x;
+    const vy2 = p2.y - p1.y;
+    const l1 = Math.max(1e-5, Math.hypot(vx1, vy1));
+    const l2 = Math.max(1e-5, Math.hypot(vx2, vy2));
+    const cosA = clamp((vx1 * vx2 + vy1 * vy2) / (l1 * l2), -1, 1);
+    curv[i] = Math.acos(cosA);
+  }
+
+  // 选择 segmentCount 个电极切口中心弧长位置
+  const gapCenters = [];
+  for (let k = 0; k < segmentCount; k++) {
+    const targetFrac = (k + gapPhaseOffset) / segmentCount;
+    const targetIdx = Math.floor(targetFrac * n) % n;
+    const searchSpan = Math.max(3, Math.floor(n * 0.038));
+    let bestIdx = targetIdx;
+    let bestC = Infinity;
+    for (let d = -searchSpan; d <= searchSpan; d++) {
+      const idx = (targetIdx + d + n) % n;
+      // 偏向曲率最低（最平直）且尽量接近目标相位的位置
+      const penalty = curv[idx] + Math.abs(d) / searchSpan * 0.06;
+      if (penalty < bestC) {
+        bestC = penalty;
+        bestIdx = idx;
+      }
+    }
+    gapCenters.push(cum[bestIdx]);
+  }
+  gapCenters.sort((a, b) => a - b);
+
+  // 按弧长对闭合环切分出 segmentCount 段独立弯折玻璃霓虹管
+  const sampleAtArc = (sRaw) => {
+    const s = ((sRaw % totalLen) + totalLen) % totalLen;
+    let lo = 0;
+    let hi = n - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (cum[mid] <= s) lo = mid;
+      else hi = mid - 1;
+    }
+    const segLen = Math.max(1e-6, cum[lo + 1] - cum[lo]);
+    const frac = clamp((s - cum[lo]) / segLen, 0, 1);
+    const a = loop[lo];
+    const b = loop[(lo + 1) % n];
+    return { x: lerp(a.x, b.x, frac), y: lerp(a.y, b.y, frac) };
+  };
+
+  const halfGap = gapArcPx * 0.5;
+  const segments = [];
+  for (let k = 0; k < segmentCount; k++) {
+    const startS = gapCenters[k] + halfGap;
+    const endS = (k + 1 < segmentCount ? gapCenters[k + 1] : gapCenters[0] + totalLen) - halfGap;
+    const segArc = endS - startS;
+    if (segArc < 16) continue;
+
+    const steps = Math.max(10, Math.round(segArc / resampleStep));
+    const segPts = [];
+    for (let i = 0; i <= steps; i++) {
+      const s = startS + (i / steps) * segArc;
+      const pt = sampleAtArc(s);
+      segPts.push([
+        roundN((pt.x - padPx) / width, 4),
+        roundN((pt.y - padPx) / height, 4),
+      ]);
+    }
+    const pStart = sampleAtArc(startS);
+    const pStartIn = sampleAtArc(startS + 6);
+    const stDx = pStartIn.x - pStart.x;
+    const stDy = pStartIn.y - pStart.y;
+    const stL = Math.max(1e-5, Math.hypot(stDx, stDy));
+
+    const pEnd = sampleAtArc(endS);
+    const pEndIn = sampleAtArc(endS - 6);
+    const enDx = pEndIn.x - pEnd.x;
+    const enDy = pEndIn.y - pEnd.y;
+    const enL = Math.max(1e-5, Math.hypot(enDx, enDy));
+
+    segments.push({
+      id: k,
+      s0: roundN(((startS % totalLen) + totalLen) % totalLen / totalLen, 4),
+      s1: roundN(((endS % totalLen) + totalLen) % totalLen / totalLen, 4),
+      arcFrac: roundN(segArc / totalLen, 4),
+      startCap: {
+        x: roundN((pStart.x - padPx) / width, 4),
+        y: roundN((pStart.y - padPx) / height, 4),
+        tx: roundN(stDx / stL, 4),
+        ty: roundN(stDy / stL, 4),
+      },
+      endCap: {
+        x: roundN((pEnd.x - padPx) / width, 4),
+        y: roundN((pEnd.y - padPx) / height, 4),
+        tx: roundN(enDx / enL, 4),
+        ty: roundN(enDy / enL, 4),
+      },
+      pts: segPts,
+    });
+  }
+
+  return {
+    version: 1,
+    type: 'neon_contour',
+    aspect: roundN(width / height, 4),
+    offsetPx,
+    totalArcPx: roundN(totalLen, 1),
+    vertexCount: loop.length,
+    segmentCount: segments.length,
+    bounds: {
+      minX: roundN(minX / width, 4),
+      maxX: roundN(maxX / width, 4),
+      minY: roundN(minY / height, 4),
+      maxY: roundN(maxY / height, 4),
+    },
+    closedLoop: loop.map((p) => [
+      roundN((p.x - padPx) / width, 4),
+      roundN((p.y - padPx) / height, 4),
+    ]),
+    segments,
+  };
+}
+
+/**
  * 使用无头浏览器 Canvas 解码本地图片为确定性 RGBA 像素缓冲区
  */
 async function decodeImageWithBrowser(page, imgPath, maxWidth) {
@@ -2248,6 +2749,8 @@ async function main() {
           payload = extractPointCloudFromRgba(decoded.rgba, decoded.width, decoded.height, spec);
         } else if (spec.type === 'vector_contours') {
           payload = extractVectorContoursFromRgba(decoded.rgba, decoded.width, decoded.height, spec);
+        } else if (spec.type === 'neon_contour') {
+          payload = extractNeonContourFromRgba(decoded.rgba, decoded.width, decoded.height, spec);
         } else {
           payload = extractFourierContourFromRgba(decoded.rgba, decoded.width, decoded.height, spec);
         }

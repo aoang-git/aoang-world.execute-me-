@@ -33,10 +33,11 @@ export function renderMasterFrame(ctx, state) {
   ctx.save();
   ctx.clearRect(0, 0, w, h);
 
-  // 1. 80% 深空光学暗场（Act I、Act II 及 Act VI LiDAR 高潮拥有专属纯黑传感器暗场，跳过通用暗室基底）
+  // 1. 80% 深空光学暗场（Act I、Act II、Act V Scene 5A 暗室霓虹及 Act VI LiDAR 高潮拥有专属纯黑暗场，跳过通用暗室基底）
   const isLidarClimax = t >= 147.66 && t < 163.48;
+  const isNeonGenderScene = t >= 88.82 && t < 96.25;
   const dawnAmount = act.id === 'act8_embodied_horizon' ? smoothstep(193.5, 204.5, t) : 0;
-  if (act.id !== 'act1_silicon_genesis' && act.id !== 'act2_crt_mirror' && !isLidarClimax) {
+  if (act.id !== 'act1_silicon_genesis' && act.id !== 'act2_crt_mirror' && !isLidarClimax && !isNeonGenderScene) {
     drawOpticalDarkroom(ctx, w, h, t, act.colorTemp, beat, { dawnAmount });
   }
 
@@ -52,7 +53,7 @@ export function renderMasterFrame(ctx, state) {
 
   // 5. 统一深空暗室光学后处理（科研相机暗电流微噪点 + 暗角 + 高潮失锁裂隙 + 终幕 CRT 缩点）
   let glitchIntensity = 0;
-  if (isLidarClimax) {
+  if (isLidarClimax || isNeonGenderScene) {
     glitchIntensity = 0;
   } else if (act.id === 'act5_polarity_timeout') {
     glitchIntensity = smoothstep(111.0, 118.2, t) * (0.28 + beat.pulse * 0.48);
@@ -63,8 +64,8 @@ export function renderMasterFrame(ctx, state) {
   const crtCollapse = t >= 208.8 ? smoothstep(208.8, 211.2, t) : 0;
 
   drawOpticalPostFx(ctx, w, h, frame, t, {
-    grainAlpha: isLidarClimax ? 0.018 : 0.03,
-    vignetteStrength: isLidarClimax ? 0.22 : act.id === 'act8_embodied_horizon' ? 0.36 : 0.48,
+    grainAlpha: isLidarClimax ? 0.018 : isNeonGenderScene ? 0.020 : 0.03,
+    vignetteStrength: isLidarClimax ? 0.22 : isNeonGenderScene ? 0.24 : act.id === 'act8_embodied_horizon' ? 0.36 : 0.48,
     glitchIntensity,
     crtCollapse,
   });

@@ -21,6 +21,10 @@ const EMPTY_ASSETS = Object.freeze({
   lidar_room_2: null,
   lidar_room_3: null,
   gemini_fisheye_crt_img: null,
+  neon_female_contour: null,
+  neon_male_contour: null,
+  neon_gemini_female_img: null,
+  neon_gemini_male_img: null,
 });
 
 let cachedAssets = { ...EMPTY_ASSETS };
@@ -55,6 +59,17 @@ function isValidVectorContours(data) {
     data.strokes.length > 0 &&
     Array.isArray(data.strokes[0].pts) &&
     data.strokes[0].pts.length >= 2
+  );
+}
+
+function isValidNeonContour(data) {
+  return (
+    data &&
+    data.type === 'neon_contour' &&
+    Array.isArray(data.segments) &&
+    data.segments.length > 0 &&
+    Array.isArray(data.segments[0].pts) &&
+    data.segments[0].pts.length >= 2
   );
 }
 
@@ -129,6 +144,8 @@ export async function loadExtractedAssets(manifestUrl = '/src/assets/extracted/m
             loaded[key] = payload;
           } else if (meta.type === 'vector_contours' && isValidVectorContours(payload)) {
             loaded[key] = payload;
+          } else if (meta.type === 'neon_contour' && isValidNeonContour(payload)) {
+            loaded[key] = payload;
           }
         } catch {
           // 单项资产加载失败时静默回退程序化模型
@@ -139,8 +156,15 @@ export async function loadExtractedAssets(manifestUrl = '/src/assets/extracted/m
     // manifest 缺失时静默回退纯程序化几何
   }
 
-  // V5.0 Scene 2：在 window.__MV__.ready 之前完成原画确定性预加载与完全解码
-  loaded.gemini_fisheye_crt_img = await preloadDeterministicImage('/assets/concepts/gemini_fisheye_crt.jpg');
+  // V5.0 Scene 2 & Scene 5A：在 window.__MV__.ready 之前完成原画确定性预加载与完全解码
+  const [fisheyeImg, neonFemaleImg, neonMaleImg] = await Promise.all([
+    preloadDeterministicImage('/assets/concepts/gemini_fisheye_crt.jpg'),
+    preloadDeterministicImage('/assets/concepts/neon_gemini_female.png'),
+    preloadDeterministicImage('/assets/concepts/neon_gemini_male.png'),
+  ]);
+  loaded.gemini_fisheye_crt_img = fisheyeImg;
+  loaded.neon_gemini_female_img = neonFemaleImg;
+  loaded.neon_gemini_male_img = neonMaleImg;
 
   cachedAssets = loaded;
   return cachedAssets;
