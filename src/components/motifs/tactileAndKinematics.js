@@ -337,28 +337,20 @@ export function renderAct5PolarityTimeout(ctx, state) {
   const cx = w * 0.5;
   const cy = h * 0.49;
 
-  // V5.0 Act V Unified Darkroom Studio (88.82s–111.05s):
-  //   - Scene 5A (`88.82s–95.60s`): Dual-Figure Neon Gender Switch (`F ↔ M / AM ↔ PM`)
-  //   - Seamless One-Take Camera Glide (`95.60s–96.75s`): ZERO HARD CUT! Figures power down & glide off lower-left
-  //     while the pre-mounted dark-glass 3D Neon Matrix slides into center and HV-strikes ON at `96.28s`!
-  //   - Scene 5B (`96.75s–111.05s`): 3D Anamorphic Neon Circuit Sculpture (`S ↔ M / trance / VIBRATIONS / COMPLETION`)
+  // V5.0/V5.2 Act V Unified Darkroom Studio (88.82s–111.05s):
+  //   - Scene 5A (`88.82s–95.90s`): Dual-Figure Neon Gender Switch (`F ↔ M / AM ↔ PM`)
+  //   - Seamless Forward Dolly Plunge (`95.90s–96.70s`): ZERO HARD CUT / ZERO SIDEWAYS PAN!
+  //     Figures power down and rush symmetrically past the lens (`zoom 1.02× → 2.65×`) while the camera
+  //     plunges straight forward into the giant 3D Neon Lightning Matrix directly behind them (`96.28s` first strike!).
+  //   - Scene 5B (`96.70s–111.05s`): Ultra-Close Inside-The-Mountain 3D Neon Lightning Matrix -> Pullback -> 4-Stage Ordered Lock!
   if (t >= 88.82 && t < 111.05) {
-    if (t < 95.60) {
+    if (t < 96.18) {
       renderNeonGenderSwitchScene(ctx, state);
-    } else if (t < 96.75) {
-      const handoffInfo = renderNeonGenderSwitchScene(ctx, state);
-      const panP = easeInOutCubic(clamp((t - 95.95) / 0.80, 0, 1));
-      // Keep pre-mounted dark-glass matrix whisper-subtle during 5A's PM poster moment (95.60–96.02s),
-      // then smoothly emerge both glass tubes and overhead suspension rig as 5A powers down & camera glides right!
-      const unlitVis = 0.28 * smoothstep(95.60, 95.96, t) + 0.72 * smoothstep(96.05, 96.55, t);
-      const rigVis = smoothstep(96.08, 96.58, t);
+    } else if (t < 96.70) {
+      renderNeonGenderSwitchScene(ctx, state);
       renderNeonAnamorphicCatScene(ctx, state, {
         isOverlay: true,
-        panP,
-        unlitVis,
-        rigVis,
-        ambientSpill: handoffInfo?.ambientSpill ?? 0,
-        horizonY: handoffInfo?.screenHorizonY ?? 736,
+        horizonY: 736,
       });
     } else {
       renderNeonAnamorphicCatScene(ctx, state);

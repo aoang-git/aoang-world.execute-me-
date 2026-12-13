@@ -394,16 +394,16 @@ function computeNeonStates(t, beat) {
       fGlow = amEnv * humF;
       fSweep = 1;
     }
-  } else if (t >= 95.58 && t < 96.75) {
-    // 95.600s ("PM"): Disciplined warm-magenta harmonic counter-glow -> realistic 0.24s afterglow decay at 95.92s
+  } else if (t >= 95.58 && t < 96.72) {
+    // 95.600s ("PM"): Disciplined warm-magenta harmonic counter-glow -> realistic 0.24s afterglow decay at 95.90s
     const pmKick = t >= 95.60 ? Math.exp(-(t - 95.60) / 0.22) * 0.12 : 0;
-    if (t < 95.92) {
+    if (t < 95.90) {
       fRelay = 'PM';
       fGlow = (0.58 + pmKick + beat.pulse * 0.04) * humF;
     } else {
-      const dt = t - 95.92;
+      const dt = t - 95.90;
       fRelay = 'OFF';
-      const decay = Math.exp(-dt / 0.095);
+      const decay = Math.exp(-dt / 0.088);
       fGlow = decay > 0.022 ? decay * 0.58 : 0;
       fAfterglow = decay > 0.015 ? decay : 0;
     }
@@ -448,18 +448,18 @@ function computeNeonStates(t, beat) {
     mRelay = 'STBY';
     const dimP = smoothstep(94.84, 94.93, t);
     mGlow = lerp(0.96, 0.115, dimP) * humM;
-  } else if (t >= 95.58 && t < 96.75) {
-    // 95.600s ("PM"): Male blasts back as dominant midnight lead -> realistic 0.24s plasma afterglow decay at 95.92s
+  } else if (t >= 95.58 && t < 96.72) {
+    // 95.600s ("PM"): Male blasts back as dominant midnight lead -> realistic 0.24s plasma afterglow decay at 95.90s
     const pmKick = t >= 95.60 ? Math.exp(-(t - 95.60) / 0.24) * 0.20 : 0;
     const strike = t >= 95.59 && t < 95.64 ? 0.65 : 0;
     mSpark = strike;
-    if (t < 95.92) {
+    if (t < 95.90) {
       mRelay = 'PM';
       mGlow = (1.10 + pmKick + beat.pulse * 0.06) * humM;
     } else {
-      const dt = t - 95.92;
+      const dt = t - 95.90;
       mRelay = 'OFF';
-      const decay = Math.exp(-dt / 0.095);
+      const decay = Math.exp(-dt / 0.088);
       mGlow = decay > 0.022 ? decay * 1.04 : 0;
       mAfterglow = decay > 0.015 ? decay : 0;
     }
@@ -511,12 +511,14 @@ function computeCameraState(t, beat) {
     const baseTargetY = lerp(504, 498, p) + amDip * 12;
     orbitX = Math.sin((t - 92.55) * 0.86) * 14;
 
-    if (t > 95.95) {
-      // Seamless continuous right-glide into the suspended 3D Neon Matrix (exact horizon match y=736 at t=96.75!)
-      const panP = easeInOutCubic(clamp((t - 95.95) / 0.80, 0, 1));
-      zoom = lerp(baseZoom, 1.0, panP);
-      targetX = lerp(960, 960 + 860, panP);
-      targetY = lerp(baseTargetY, 540, panP);
+    if (t > 95.90) {
+      // V5.2 Forward Dolly Plunge straight past the darkened figures into the giant 3D Neon Matrix behind them!
+      const plungeP = easeInOutCubic(clamp((t - 95.90) / 0.80, 0, 1));
+      const accel = plungeP * 0.45 + plungeP * plungeP * 0.55;
+      zoom = lerp(baseZoom, 2.65, accel);
+      targetX = 960;
+      targetY = lerp(baseTargetY, 468, plungeP);
+      orbitX *= 1 - plungeP;
     } else {
       zoom = baseZoom;
       targetY = baseTargetY;
@@ -1182,8 +1184,8 @@ export function renderNeonGenderSwitchScene(ctx, state) {
   // showing only a whisper-subtle 4% dark glass glint right at 91.02s before emerging cleanly during the pullback!
   const maleVis = smoothstep(90.85, 91.58, t);
   const sceneFadeIn = smoothstep(88.82, 88.90, t);
-  // Seamless one-take handoff: darkened figures glide smoothly off lower-left & dissolve cleanly into obsidian shadow
-  const sceneFadeOut = 1 - smoothstep(96.18, 96.56, t);
+  // V5.2 Forward Dolly Plunge: darkened figures grow symmetrically past the lens & dissolve cleanly by 96.62s
+  const sceneFadeOut = 1 - smoothstep(96.16, 96.60, t);
   const masterVis = sceneFadeIn * sceneFadeOut;
 
   // 3. Apply Camera Transform (Zoom & Tilt around target)
