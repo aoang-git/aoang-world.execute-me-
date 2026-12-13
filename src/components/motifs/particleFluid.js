@@ -1,8 +1,8 @@
 /**
  * 母题 4：5,000 粒子 Hilbert 空间曲线排序流体引擎（Curl Noise 旋涡 + 预烘焙精灵加法混合）
  * 对应：
- *   - Act III (`0x02 // SENSORY_OVERDRIVE`, 51.0s – 78.0s)：AC->DC 菱形桥式整流 + 散景眩晕 + 3D 洛伦兹吸引子星海
- *   - Act IV  (`0x03 // HAPTIC_METABOLISM`, 78.0s – 103.0s)：反应扩散有机分子环 + 26.5Hz 呼噜克拉尼驻波 + 5000 粒子异色双瞳特写
+ *   - Act III (`0x02 // RL_LOCOMOTION_PPO`, 66.65s – 74.05s)：3D RK4 洛伦兹混沌吸引子星海（双子无限∞）+ IMU 陀螺环
+ *   - Act IV  (`0x03 // REWARD_SHAPING_PURR`, 74.05s – 88.82s)：3D 发光茄子 -> 3D 发光番茄 -> 社区版猫耳半身像 -> 异色双瞳特写
  */
 
 import { PALETTE, FONTS, rgba } from '../../engine/theme.js';
@@ -28,7 +28,7 @@ import { drawInvertedImpactPlate } from '../kit/printPlate.js';
 const PARTICLE_COUNT = 5000;
 let FLUID_TARGETS = null;
 let CACHED_EYES_ASSET = null;
-let CACHED_FISH_ASSET = null;
+let CACHED_PORTRAIT_ASSET = null;
 
 // 颜色类型编码：0=silverWhite, 1=phosphorCyan, 2=starBlue, 3=auroraViolet, 4=eyeMagenta, 5=eyeGold
 const COLOR_LUT = [
@@ -63,6 +63,384 @@ function packHilbertTarget(pts) {
     c[i] = item.c;
   }
   return { x, y, z, c, isExtracted: false };
+}
+
+/**
+ * 将带自定义 RGB hex 与权重/语义标签的点集按 2D Hilbert 曲线排序打包（支持真彩星尘变形）
+ */
+function packColoredHilbertTarget(pts, anchors = null) {
+  const indexed = pts.map((p, idx) => {
+    const nx = clamp((p.x + 620) / 1240, 0, 1);
+    const ny = clamp((p.y + 420) / 840, 0, 1);
+    return { p, h: hilbertIndex(nx, ny, 10), idx };
+  });
+  indexed.sort((a, b) => a.h - b.h || a.idx - b.idx);
+
+  const x = new Float32Array(PARTICLE_COUNT);
+  const y = new Float32Array(PARTICLE_COUNT);
+  const z = new Float32Array(PARTICLE_COUNT);
+  const w = new Float32Array(PARTICLE_COUNT);
+  const c = new Uint8Array(PARTICLE_COUNT);
+  const tag = new Uint8Array(PARTICLE_COUNT);
+  const hex = new Array(PARTICLE_COUNT);
+  for (let i = 0; i < PARTICLE_COUNT; i++) {
+    const item = indexed[i].p;
+    x[i] = item.x;
+    y[i] = item.y;
+    z[i] = item.z;
+    w[i] = item.w ?? 0.72;
+    c[i] = item.c ?? 3;
+    tag[i] = item.tag ?? 0;
+    hex[i] = item.hex;
+  }
+  return { x, y, z, w, c, tag, hex, isExtracted: true, anchors };
+}
+
+/**
+ * 将提取的 gemini_portrait_cloud.json（与 2:54 半身像同源）封装为 5,000 粒子 Hilbert 排序目标
+ */
+function buildExtractedPortraitTarget(asset) {
+  const srcPts = asset.points;
+  const srcLen = srcPts.length;
+  const x = new Float32Array(PARTICLE_COUNT);
+  const y = new Float32Array(PARTICLE_COUNT);
+  const z = new Float32Array(PARTICLE_COUNT);
+  const w = new Float32Array(PARTICLE_COUNT);
+  const c = new Uint8Array(PARTICLE_COUNT);
+  const tag = new Uint8Array(PARTICLE_COUNT);
+  const hex = new Array(PARTICLE_COUNT);
+
+  const scaleXY = 305;
+  const offsetY = -12;
+
+  let eyeLMx = 0;
+  let eyeLMy = 0;
+  let eyeLCnt = 0;
+  let eyeRMx = 0;
+  let eyeRMy = 0;
+  let eyeRCnt = 0;
+  let starX = 0;
+  let starY = 0;
+  let starCnt = 0;
+
+  for (let i = 0; i < PARTICLE_COUNT; i++) {
+    const srcIdx = srcLen === PARTICLE_COUNT ? i : Math.min(srcLen - 1, Math.floor((i / PARTICLE_COUNT) * srcLen));
+    const p = srcPts[srcIdx];
+    const nx = p[0];
+    const ny = p[1];
+    const pw = p[2];
+    const pr = p[3];
+    const pg = p[4];
+    const pb = p[5];
+    const pc = p[6];
+    const ptag = p[7];
+
+    const sx = nx * scaleXY;
+    const sy = ny * scaleXY + offsetY;
+    const radial = Math.min(1.2, Math.hypot(nx, ny));
+    const domeZ = (radial * radial - 0.35) * 28 + (ptag === 1 || ptag === 2 ? -18 : ptag === 3 ? -22 : 0);
+    const microZ = (hash1D(i, 617) - 0.5) * 10;
+
+    x[i] = sx;
+    y[i] = sy;
+    z[i] = domeZ + microZ;
+    w[i] = pw;
+    c[i] = pc;
+    tag[i] = ptag;
+    hex[i] = ptag === 1 ? PALETTE.eyeMagenta : ptag === 2 ? PALETTE.eyeGold : quantizeRgbToHex(pr, pg, pb, 32);
+
+    if (ptag === 1 && Math.abs(nx) < 0.32 && ny > -0.82 && ny < 0.25) {
+      eyeLMx += sx;
+      eyeLMy += sy;
+      eyeLCnt++;
+    } else if (ptag === 2 && Math.abs(nx) < 0.32 && ny > -0.82 && ny < 0.25) {
+      eyeRMx += sx;
+      eyeRMy += sy;
+      eyeRCnt++;
+    } else if (ptag === 3 && nx > 0.1 && ny < 0.0) {
+      starX += sx;
+      starY += sy;
+      starCnt++;
+    }
+  }
+
+  return {
+    x,
+    y,
+    z,
+    w,
+    c,
+    tag,
+    hex,
+    isExtracted: true,
+    anchors: {
+      leftEye: eyeLCnt > 0 ? { x: eyeLMx / eyeLCnt, y: eyeLMy / eyeLCnt, z: -20 } : null,
+      rightEye: eyeRCnt > 0 ? { x: eyeRMx / eyeRCnt, y: eyeRMy / eyeRCnt, z: -20 } : null,
+      starPin: starCnt > 0 ? { x: starX / starCnt, y: starY / starCnt, z: -24 } : null,
+    },
+  };
+}
+
+/**
+ * 构建 5,000 粒子 3D 发光茄子星云（紫罗兰光泽泪滴弧身 + 翠绿五瓣萼片 + 弯梗，一眼可辨）
+ */
+function buildEggplantTarget(rng) {
+  const pts = [];
+  const tilt = 0.36; // 经典 20.6° 优雅斜姿
+  const cosT = Math.cos(tilt);
+  const sinT = Math.sin(tilt);
+  const placeTilted = (lx, ly, lz, hex, w, tag = 0) => {
+    pts.push({
+      x: lx * cosT - ly * sinT,
+      y: lx * sinT + ly * cosT + 14,
+      z: lz,
+      hex,
+      w,
+      tag,
+      c: 3,
+    });
+  };
+
+  const spinePos = (u) => ({
+    x: -34 * Math.sin(u * Math.PI) + 18 * (u - 0.5),
+    y: lerp(-168, 198, u),
+  });
+  const radiusAt = (u) => {
+    if (u <= 0) return 26;
+    if (u >= 1) return 0;
+    if (u < 0.76) {
+      const s = u / 0.76;
+      return 26 + 90 * Math.pow(Math.sin(s * Math.PI * 0.5), 1.25);
+    }
+    const tail = (u - 0.76) / 0.24;
+    return 116 * Math.sqrt(Math.max(0, 1 - tail * tail));
+  };
+
+  const bodyPurples = ['#7436EB', '#8E4BFF', '#6128D4', '#A66EFF', '#5120BA'];
+  const rimPurples = ['#B98CFF', '#9D6BFF', '#D2B3FF'];
+  const glossCols = ['#F4ECFF', '#E2D0FF', '#FFFFFF'];
+  const leafGreens = ['#38F59A', '#26D480', '#5EFFAD', '#1FB86D', '#8CFFC8'];
+
+  // 1. 紫罗兰茄子本体（3,450 点：外轮廓强化 + 曲面高光带 + 均匀 3D 表面）
+  const bodyCount = 3450;
+  for (let i = 0; i < bodyCount; i++) {
+    const mode = i / bodyCount;
+    let u;
+    let theta;
+    let isRim = false;
+    let isGloss = false;
+
+    if (mode < 0.36) {
+      // 轮廓边缘加密：让侧影形状极其清晰
+      u = 0.04 + Math.pow(rng(), 0.92) * 0.96;
+      const side = rng() < 0.5 ? 0 : Math.PI;
+      theta = side + (rng() - 0.5) * 0.55;
+      isRim = true;
+    } else if (mode < 0.50) {
+      // 左侧曲面反光光泽带（经典茄子油亮质感）
+      u = lerp(0.32, 0.76, rng());
+      theta = Math.PI - 0.52 + (rng() - 0.5) * 0.34;
+      isGloss = true;
+    } else {
+      // 3D 表面均匀点阵（按半径加权防止底部过密）
+      u = 0.05 + Math.pow(rng(), 0.76) * 0.95;
+      theta = rng() * TAU;
+    }
+
+    const sp = spinePos(u);
+    const R = radiusAt(u) * (0.96 + rng() * 0.07);
+    const lx = sp.x + Math.cos(theta) * R;
+    const ly = sp.y + (rng() - 0.5) * 3.5;
+    const lz = Math.sin(theta) * R * 0.92;
+
+    let hex;
+    let weight;
+    let tag = 0;
+    if (isGloss) {
+      hex = glossCols[Math.floor(rng() * glossCols.length)];
+      weight = 0.96;
+      tag = 3;
+    } else if (isRim) {
+      hex = rimPurples[Math.floor(rng() * rimPurples.length)];
+      weight = 0.88;
+    } else {
+      hex = bodyPurples[Math.floor(rng() * bodyPurples.length)];
+      weight = 0.58 + 0.28 * (0.5 + 0.5 * Math.sin(theta));
+    }
+    placeTilted(lx, ly, lz, hex, weight, tag);
+  }
+
+  // 2. 翠绿五瓣星形萼片帽（1,050 点：紧贴果蒂并微向外翘）
+  const calyxCount = 1050;
+  const lobes = 5;
+  for (let i = 0; i < calyxCount; i++) {
+    const lobeIdx = i % lobes;
+    const centerAng = (lobeIdx / lobes) * TAU + 0.32;
+    const tLeaf = Math.pow(rng(), 0.82); // 0=果蒂根部, 1=叶尖
+    const isEdge = rng() < 0.48;
+    const maxSpread = 0.54 * (1 - tLeaf * 0.92);
+    const angOffset = isEdge ? (rng() < 0.5 ? -maxSpread : maxSpread) * (0.88 + rng() * 0.14) : (rng() * 2 - 1) * maxSpread;
+    const theta = centerAng + angOffset;
+    const u = lerp(-0.02, 0.27, tLeaf);
+    const sp = spinePos(Math.max(0, u));
+    const curlOut = 7 + 20 * Math.pow(tLeaf, 2.2);
+    const R = radiusAt(Math.max(0, u)) + curlOut;
+
+    const lx = sp.x + Math.cos(theta) * R;
+    const ly = lerp(-174, -68, tLeaf) + (rng() - 0.5) * 3;
+    const lz = Math.sin(theta) * R * 0.92;
+    const hex = isEdge ? '#6BFFB8' : leafGreens[Math.floor(rng() * leafGreens.length)];
+    placeTilted(lx, ly, lz, hex, isEdge ? 0.95 : 0.78, 0);
+  }
+
+  // 3. 顶部弯折翠绿果梗（500 点）
+  const spTop = spinePos(0);
+  const stemCount = PARTICLE_COUNT - pts.length;
+  for (let i = 0; i < stemCount; i++) {
+    const s = rng();
+    const ang = rng() * TAU;
+    const flared = s > 0.88 ? 1 + (s - 0.88) * 3.2 : 1;
+    const r = lerp(19, 9.5, s) * flared * (0.78 + rng() * 0.25);
+    const cxStem = spTop.x + 10 * s + 46 * s * s;
+    const cyStem = -170 - 82 * s + 18 * s * s;
+    const czStem = -8 * s;
+
+    const lx = cxStem + Math.cos(ang) * r;
+    const ly = cyStem + Math.sin(ang) * r * 0.35;
+    const lz = czStem + Math.sin(ang) * r;
+    const hex = s > 0.85 ? '#96FFD0' : leafGreens[Math.floor(rng() * leafGreens.length)];
+    placeTilted(lx, ly, lz, hex, s > 0.85 ? 0.94 : 0.84, 0);
+  }
+
+  return packColoredHilbertTarget(pts, {
+    spark: {
+      x: (-75) * cosT - (40) * sinT,
+      y: (-75) * sinT + (40) * cosT + 14,
+      z: -85,
+    },
+  });
+}
+
+/**
+ * 构建 5,000 粒子 3D 发光番茄星云（饱满微扁五瓣绯红果身 + 顶凹五角星绿萼 + 弯梗）
+ */
+function buildTomatoTarget(rng) {
+  const pts = [];
+  const Rx = 202;
+  const Ry = 160;
+  const Rz = 188;
+  const offsetY = 20;
+
+  const reds = ['#FF2A45', '#FF4054', '#E61E3C', '#FF564B', '#FF3358'];
+  const rimReds = ['#FF6B78', '#FF8578', '#FF4D66'];
+  const glossCols = ['#FFF0F3', '#FFE1A8', '#FFFFFF'];
+  const leafGreens = ['#38F59A', '#4CE882', '#22C970', '#84FFB8', '#52FF9A'];
+
+  // 1. 绯红饱满微扁五瓣番茄本体（3,450 点）
+  const bodyCount = 3450;
+  for (let i = 0; i < bodyCount; i++) {
+    const mode = i / bodyCount;
+    let phi;
+    let theta;
+    let isRim = false;
+    let isGloss = false;
+
+    if (mode < 0.36) {
+      // 外轮廓清晰强化
+      phi = 0.22 + rng() * (Math.PI - 0.34);
+      const side = rng() < 0.5 ? 0 : Math.PI;
+      theta = side + (rng() - 0.5) * 0.56;
+      isRim = true;
+    } else if (mode < 0.48) {
+      // 左上颊柔美月牙高光区（椭圆弧面采样，彻底消除矩形硬边）
+      const a = rng() * TAU;
+      const r = Math.sqrt(rng());
+      const v = Math.sin(a) * r; // [-1, 1] 沿果身纵弧
+      const u = Math.cos(a) * r; // [-1, 1] 窄月牙宽度
+      phi = 1.02 + v * 0.34;
+      theta = Math.PI - 0.56 + u * 0.14 + v * v * 0.12;
+      isGloss = true;
+    } else {
+      // 球面均匀采样（cos(phi) 均匀）
+      const cosP = lerp(0.95, -0.98, rng());
+      phi = Math.acos(cosP);
+      theta = rng() * TAU;
+    }
+
+    // 顶部果蒂心形凹陷 + 底部微凹 + 轻柔五瓣自然起伏
+    const topDimple = 36 * Math.exp(-Math.pow(phi / 0.38, 2));
+    const botDimple = -10 * Math.exp(-Math.pow((Math.PI - phi) / 0.28, 2));
+    const lobe = 1 + 0.048 * Math.cos(5 * theta) * Math.sin(phi);
+    const jitter = 0.975 + rng() * 0.05;
+
+    const sinP = Math.sin(phi);
+    const x = sinP * Math.cos(theta) * Rx * lobe * jitter;
+    const y = -Math.cos(phi) * Ry * jitter + topDimple + botDimple + offsetY;
+    const z = sinP * Math.sin(theta) * Rz * lobe * jitter;
+
+    let hex;
+    let weight;
+    let tag = 0;
+    if (isGloss) {
+      hex = glossCols[Math.floor(rng() * glossCols.length)];
+      weight = 0.96;
+      tag = 3;
+    } else if (isRim) {
+      hex = rimReds[Math.floor(rng() * rimReds.length)];
+      weight = 0.90;
+    } else {
+      hex = reds[Math.floor(rng() * reds.length)];
+      weight = 0.60 + 0.26 * (0.5 - 0.5 * Math.cos(phi));
+    }
+    pts.push({ x, y, z, hex, w: weight, tag, c: 4 });
+  }
+
+  // 2. 顶部标志性五角星翠绿花萼（1,100 点：星芒叶片优雅贴伏果肩并微翘叶尖）
+  const calyxCount = 1100;
+  const leaves = 5;
+  const calyxBaseY = -Ry + 34 + offsetY;
+  for (let i = 0; i < calyxCount; i++) {
+    const k = i % leaves;
+    const baseAng = (k / leaves) * TAU - Math.PI * 0.1;
+    const tLeaf = Math.pow(rng(), 0.78);
+    const isEdge = rng() < 0.5;
+    const halfSpread = 0.27 * Math.sin(Math.pow(tLeaf, 0.55) * Math.PI * 0.92);
+    const angOff = isEdge ? (rng() < 0.5 ? -halfSpread : halfSpread) : (rng() * 2 - 1) * halfSpread;
+    const theta = baseAng + angOff;
+    const rad = lerp(10, 134, tLeaf);
+
+    const x = Math.cos(theta) * rad;
+    const z = Math.sin(theta) * rad * 0.92;
+    const y = calyxBaseY - 16 * Math.sin(tLeaf * Math.PI * 0.75) + 46 * tLeaf * tLeaf - 12 * Math.pow(tLeaf, 4) + (rng() - 0.5) * 3;
+
+    const hex = isEdge ? '#78FFC0' : leafGreens[Math.floor(rng() * leafGreens.length)];
+    pts.push({ x, y, z, hex, w: isEdge ? 0.96 : 0.80, tag: 0, c: 1 });
+  }
+
+  // 3. 中心小弯绿蒂梗（450 点）
+  const stemCount = PARTICLE_COUNT - pts.length;
+  for (let i = 0; i < stemCount; i++) {
+    const s = rng();
+    const ang = rng() * TAU;
+    const r = lerp(12.5, 8.5, s) * (s > 0.86 ? 1.25 : 1) * (0.8 + rng() * 0.24);
+    const sx = 6 * s + 22 * s * s;
+    const sy = calyxBaseY - 4 - 72 * s + 10 * s * s;
+    const sz = -6 * s;
+
+    pts.push({
+      x: sx + Math.cos(ang) * r,
+      y: sy + Math.sin(ang) * r * 0.35,
+      z: sz + Math.sin(ang) * r,
+      hex: s > 0.84 ? '#9CFFD4' : leafGreens[Math.floor(rng() * leafGreens.length)],
+      w: 0.88,
+      tag: 0,
+      c: 1,
+    });
+  }
+
+  return packColoredHilbertTarget(pts, {
+    spark: { x: -102, y: -42, z: -135 },
+  });
 }
 
 /**
@@ -144,9 +522,9 @@ function buildExtractedEyesTarget(asset) {
 function getFluidTargets(assets = null) {
   const resolved = assets || getExtractedAssets();
   const eyesAsset = resolved?.gemini_eyes || null;
-  const fishAsset = resolved?.dried_fish || null;
+  const portraitAsset = resolved?.gemini_portrait || null;
 
-  if (FLUID_TARGETS && CACHED_EYES_ASSET === eyesAsset && CACHED_FISH_ASSET === fishAsset) {
+  if (FLUID_TARGETS && CACHED_EYES_ASSET === eyesAsset && CACHED_PORTRAIT_ASSET === portraitAsset) {
     return FLUID_TARGETS;
   }
 
@@ -226,56 +604,16 @@ function getFluidTargets(assets = null) {
     });
   }
 
-  // 3. 26.5Hz 呼噜声学共鸣腔克拉尼驻波图形 + 中心极简小鱼干交点阵（Act IV "tabby cat / purr"）
-  const chladniPts = [];
-  const nMode = 3;
-  const mMode = 5;
-  let attempts = 0;
-  while (chladniPts.length < 4400 && attempts < 140000) {
-    attempts++;
-    const rx = rng() * 2 - 1;
-    const ry = rng() * 2 - 1;
-    if (rx * rx + ry * ry > 1.02) continue;
-    // 经典克拉尼圆盘驻波节点方程
-    const val = Math.cos(nMode * Math.PI * rx) * Math.cos(mMode * Math.PI * ry) -
-      Math.cos(mMode * Math.PI * rx) * Math.cos(nMode * Math.PI * ry);
-    if (Math.abs(val) < 0.085) {
-      const dist = Math.hypot(rx, ry);
-      chladniPts.push({
-        x: rx * 420,
-        y: ry * 320,
-        z: Math.sin(dist * 9) * 32,
-        c: Math.abs(val) < 0.025 ? 5 : dist < 0.45 ? 4 : (chladniPts.length % 2 === 0 ? 2 : 3),
-      });
-    }
-  }
-  // 补齐剩余粒子排布在中心极简小鱼干交点星图（0x46495348 = FISH 浪漫彩蛋；若提取了 dried_fish_fourier.json 则自动采样）
-  const chladniBaseCount = chladniPts.length;
-  const fishSamples = fishAsset?.samples?.length ? fishAsset.samples : null;
-  while (chladniPts.length < PARTICLE_COUNT) {
-    const idx = chladniPts.length;
-    const u = (idx - chladniBaseCount) / Math.max(1, PARTICLE_COUNT - chladniBaseCount);
-    let fx;
-    let fy;
-    if (fishSamples) {
-      const sPt = fishSamples[Math.floor(u * fishSamples.length) % fishSamples.length];
-      fx = sPt[0] * 0.85;
-      fy = sPt[1] * 0.85;
-    } else {
-      const tFish = u * TAU;
-      // 参数小鱼干曲线（鱼身 + 分叉鱼尾）
-      fx = Math.cos(tFish) * 95 - Math.sin(tFish * 2) * 28;
-      fy = Math.sin(tFish) * 44 * (0.4 + 0.6 * Math.cos(tFish * 0.5));
-    }
-    chladniPts.push({
-      x: fx + (rng() - 0.5) * 5,
-      y: fy + (rng() - 0.5) * 5,
-      z: (rng() - 0.5) * 18,
-      c: 5,
-    });
-  }
+  // 3. Act IV 3D 发光茄子 & 3D 发光番茄星云（紧扣歌词 "eggplant / NUTRIENTS" -> "tomato / ANTIOXIDANTS"）
+  const eggplantTarget = buildEggplantTarget(rng);
+  const tomatoTarget = buildTomatoTarget(rng);
 
-  // 4. 5,000 粒子异色双瞳特写（优先使用提取自 assets/concepts/gemini_eyes.jpg 的真彩点云，缺省优雅回退程序化模型）
+  // 4. Act IV 社区版 Gemini 娘猫耳半身像（与 2:54 半身像同源，"tabby cat / purr for your ENJOYMENT"）
+  const portraitTarget = portraitAsset && portraitAsset.points && portraitAsset.points.length > 0
+    ? buildExtractedPortraitTarget(portraitAsset)
+    : null;
+
+  // 5. 5,000 粒子异色双瞳特写（优先使用提取自 assets/concepts/gemini_eyes.jpg 的真彩点云，缺省优雅回退程序化模型）
   let eyesTarget;
   if (eyesAsset && eyesAsset.points && eyesAsset.points.length > 0) {
     eyesTarget = buildExtractedEyesTarget(eyesAsset);
@@ -337,11 +675,13 @@ function getFluidTargets(assets = null) {
   }
 
   CACHED_EYES_ASSET = eyesAsset;
-  CACHED_FISH_ASSET = fishAsset;
+  CACHED_PORTRAIT_ASSET = portraitAsset;
   FLUID_TARGETS = {
     sphere: packHilbertTarget(spherePts),
     lorenz: packHilbertTarget(lorenzPts),
-    chladni: packHilbertTarget(chladniPts),
+    eggplant: eggplantTarget,
+    tomato: tomatoTarget,
+    portrait: portraitTarget || eyesTarget,
     eyes: eyesTarget,
   };
   return FLUID_TARGETS;
@@ -446,22 +786,25 @@ function renderParticleMorph(ctx, w, h, t, beat, targetA, targetB, morphT, optio
     }
 
     const depthAlpha = clamp((1.35 - proj.depth / 1280) * 0.82, 0.14, 0.92);
-    let rad;
-    let ptAlpha;
-    if (targetB.isExtracted && eased > 0.25) {
-      const wt = targetB.w[i];
-      const ptag = targetB.tag[i];
-      const shimmer = 0.88 + 0.12 * Math.sin(t * 4.4 + i * 0.31);
-      // 紧致微粒半径与精准亮度加权，兼顾高光通透度与精细虹膜纤维/猫科竖瞳锐度
-      const baseRad = ptag === 3 ? 2.3 : ptag === 0 ? 1.7 + wt * 1.15 : 1.65 + wt * 1.25;
-      const procRad = 1.95 + (i % 5 === 0 ? 1.3 : 0);
-      rad = clamp(lerp(procRad, baseRad, eased) * proj.scale, 1.0, 4.6);
-      const artAlpha = ptag === 3 ? 0.98 : ptag === 0 ? 0.54 + wt * 0.44 : 0.48 + wt * 0.46;
-      ptAlpha = lerp(depthAlpha, artAlpha * shimmer, eased);
-    } else {
-      rad = clamp((1.95 + (i % 5 === 0 ? 1.3 : 0)) * proj.scale, 1.1, 5.2);
-      ptAlpha = depthAlpha;
-    }
+    const shimmer = 0.88 + 0.12 * Math.sin(t * 4.4 + i * 0.31);
+    const procRad = 1.95 + (i % 5 === 0 ? 1.3 : 0);
+
+    const radA = targetA.isExtracted
+      ? (targetA.tag[i] === 3 ? 2.35 : targetA.tag[i] === 0 ? 1.7 + targetA.w[i] * 1.18 : 1.68 + targetA.w[i] * 1.25)
+      : procRad;
+    const radB = targetB.isExtracted
+      ? (targetB.tag[i] === 3 ? 2.35 : targetB.tag[i] === 0 ? 1.7 + targetB.w[i] * 1.18 : 1.68 + targetB.w[i] * 1.25)
+      : procRad;
+
+    const alphaA = targetA.isExtracted
+      ? (targetA.tag[i] === 3 ? 0.98 : targetA.tag[i] === 0 ? 0.54 + targetA.w[i] * 0.44 : 0.48 + targetA.w[i] * 0.46) * shimmer
+      : depthAlpha;
+    const alphaB = targetB.isExtracted
+      ? (targetB.tag[i] === 3 ? 0.98 : targetB.tag[i] === 0 ? 0.54 + targetB.w[i] * 0.44 : 0.48 + targetB.w[i] * 0.46) * shimmer
+      : depthAlpha;
+
+    const rad = clamp(lerp(radA, radB, eased) * proj.scale, 1.0, 4.8);
+    const ptAlpha = lerp(alphaA, alphaB, eased);
 
     stampGlow(ctx, proj.x, proj.y, rad, hex, ptAlpha * globalAlpha, false);
   }
@@ -604,104 +947,161 @@ export function renderAct3SensoryOverdrive(ctx, state) {
 }
 
 /**
- * Act IV 前段（78.0s ~ 84.5s）：有机反应-扩散分子波纹环（"eggplant / nutrients / tomato / antioxidants"）
- */
-function drawReactionDiffusionRings(ctx, w, h, t, beat, intensity) {
-  if (intensity <= 0.01) return;
-  const cx = w * 0.5;
-  const cy = h * 0.49;
-
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const rings = 9;
-  for (let rIdx = 0; rIdx < rings; rIdx++) {
-    const baseR = 65 + rIdx * 48 + Math.sin(t * 1.6 + rIdx) * 14;
-    const col = rIdx % 3 === 0 ? PALETTE.eyeGold : rIdx % 2 === 0 ? PALETTE.auroraViolet : PALETTE.eyeMagenta;
-    ctx.strokeStyle = rgba(col, (0.34 - rIdx * 0.028) * intensity);
-    ctx.lineWidth = 1.25;
-    ctx.beginPath();
-    const steps = 96;
-    for (let i = 0; i <= steps; i++) {
-      const a = (i / steps) * TAU;
-      const organic =
-        Math.sin(a * 6 + t * 2.2 + rIdx) * 12 +
-        Math.cos(a * 11 - t * 1.7 - rIdx * 0.7) * 6;
-      const rr = baseR + organic * (0.6 + 0.4 * beat.pulse);
-      const px = cx + Math.cos(a) * rr * 1.18;
-      const py = cy + Math.sin(a) * rr * 0.88;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-/**
  * 渲染 Act IV：`0x03 // REWARD_SHAPING_PURR` (74.05s – 88.82s)
+ * 4 段紧贴歌词的 5,000 粒子 Hilbert + Curl-Noise 流体接力：
+ *   - 74.05s ~ 77.74s: 承接 Act III 3D 洛伦兹双子无限∞ -> 3D 发光茄子星云（"eggplant / NUTRIENTS"）
+ *   - 77.74s ~ 81.44s: 3D 发光茄子 -> 3D 发光番茄星云（"tomato / ANTIOXIDANTS"）
+ *   - 81.44s ~ 85.13s: 3D 发光番茄 -> 2:54 同款社区版 Gemini 娘猫耳半身像（"tabby cat / purr for your ENJOYMENT"）
+ *   - 85.13s ~ 88.82s: 猫耳半身像 -> 异色双瞳特写（"only God / proof of my EXISTENCE"）
  */
 export function renderAct4HapticMetabolism(ctx, state) {
   const { w, h, t, beat, assets } = state;
   const cx = w * 0.5;
   const cy = h * 0.49;
   const targets = getFluidTargets(assets);
-
-  // 74.05~81.4s: 洛伦兹 -> 克拉尼呼噜驻波 + 小鱼干交点星图（叠加有机反应扩散环，"eggplant / tomato"）
-  // 81.40~84.4s: 26.5Hz 呼噜克拉尼驻波高潮（"tabby cat / purr"，含 83.2s 短暂 0.25s >3.5N 哈气彩蛋）
-  // 84.40~88.82s: 5,000 粒子聚拢为惊艳的异色双瞳特写（"only God / proof of my EXISTENCE"）
-  const organicFade = smoothstep(74.05, 75.2, t) * (1 - smoothstep(79.6, 81.4, t));
-  const hissSpike = t > 83.15 && t < 83.42 ? Math.sin(((t - 83.15) / 0.27) * Math.PI) : 0;
   const act4ExitFade = 1 - smoothstep(88.2, 88.82, t);
 
-  drawReactionDiffusionRings(ctx, w, h, t, beat, organicFade);
+  const projectAnchor = (anchor, scale, rx, ry, rz = 0) => {
+    if (!anchor) return null;
+    const rot = rotate3D(anchor.x * scale, anchor.y * scale, anchor.z * scale, rx, ry, rz);
+    return project3D(rot.x, rot.y, rot.z, cx, cy, 940, 740);
+  };
 
-  if (t < 83.8) {
-    const morphToChladni = smoothstep(74.05, 79.2, t);
+  if (t < 77.74) {
+    // Stage 1: 洛伦兹吸引子 -> 3D 发光茄子 ("If I'm an eggplant / NUTRIENTS")
+    const morph = smoothstep(74.05, 75.35, t);
     const contRx = 0.22 + Math.sin(t * 0.45) * 0.18;
     const contRy = t * 0.34;
     const contRz = Math.sin(t * 0.28) * 0.08;
-    const targetChladniRy = Math.round((74.05 * 0.34) / TAU) * TAU + Math.sin(t * 0.3) * 0.16;
+    const baseTurn = Math.round((74.05 * 0.34) / TAU) * TAU;
+    const eggRx = Math.sin(t * 0.7) * 0.08 + 0.05;
+    const eggRy = baseTurn + Math.sin((t - 75.35) * 0.85) * 0.38;
+    const eggScale = 1.0 + beat.pulse * 0.035;
 
-    renderParticleMorph(ctx, w, h, t, beat, targets.lorenz, targets.chladni, morphToChladni, {
-      rx: lerp(contRx, 0.34, morphToChladni),
-      ry: lerp(contRy, targetChladniRy, morphToChladni),
-      rz: lerp(contRz, 0, morphToChladni),
-      swirl: 120,
-      purrHz: morphToChladni * 5.2,
-      hissSpike,
-      scale: 1.0 + beat.pulse * 0.03,
+    const rx = lerp(contRx, eggRx, morph);
+    const ry = lerp(contRy, eggRy, morph);
+    const rz = lerp(contRz, 0, morph);
+
+    renderParticleMorph(ctx, w, h, t, beat, targets.lorenz, targets.eggplant, morph, {
+      rx,
+      ry,
+      rz,
+      swirl: 135,
+      scale: eggScale,
     });
+
+    // 茄子光泽颊面柔和星芒闪点（紧贴 76.0s 鼓点）
+    const glint = smoothstep(75.1, 75.8, t) * (1 - smoothstep(77.35, 77.74, t));
+    if (glint > 0.01 && targets.eggplant.anchors?.spark) {
+      const sp = projectAnchor(targets.eggplant.anchors.spark, eggScale, rx, ry, rz);
+      if (sp) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        drawStarSpark(ctx, sp.x, sp.y, 16 + beat.pulse * 12, PALETTE.silverWhite, 0.72 * glint, t * 0.3);
+        ctx.restore();
+      }
+    }
+  } else if (t < 81.44) {
+    // Stage 2: 3D 发光茄子 -> 3D 发光番茄 ("If I'm a tomato / ANTIOXIDANTS")
+    const morph = smoothstep(77.74, 78.95, t);
+    const baseTurn = Math.round((74.05 * 0.34) / TAU) * TAU;
+    const prevRx = Math.sin(t * 0.7) * 0.08 + 0.05;
+    const prevRy = baseTurn + Math.sin((t - 75.35) * 0.85) * 0.38;
+    const tomRx = 0.26 + Math.sin(t * 0.75) * 0.06;
+    const tomRy = baseTurn + Math.sin((t - 78.95) * 0.9) * 0.34;
+    const tomScale = 1.0 + beat.pulse * 0.036;
+
+    const rx = lerp(prevRx, tomRx, morph);
+    const ry = lerp(prevRy, tomRy, morph);
+
+    renderParticleMorph(ctx, w, h, t, beat, targets.eggplant, targets.tomato, morph, {
+      rx,
+      ry,
+      rz: 0,
+      swirl: 128,
+      scale: tomScale,
+    });
+
+    // 番茄颊面高光微星芒
+    const glint = smoothstep(78.75, 79.4, t) * (1 - smoothstep(81.05, 81.44, t));
+    if (glint > 0.01 && targets.tomato.anchors?.spark) {
+      const sp = projectAnchor(targets.tomato.anchors.spark, tomScale, rx, ry, 0);
+      if (sp) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        drawStarSpark(ctx, sp.x, sp.y, 16 + beat.pulse * 11, PALETTE.warmDawnGold, 0.74 * glint, -t * 0.28);
+        ctx.restore();
+      }
+    }
+  } else if (t < 85.13) {
+    // Stage 3: 3D 发光番茄 -> 社区版 Gemini 娘猫耳半身像 ("If I'm a tabby cat / purr for your ENJOYMENT")
+    const morph = smoothstep(81.44, 82.65, t);
+    const baseTurn = Math.round((74.05 * 0.34) / TAU) * TAU;
+    const prevRx = 0.26 + Math.sin(t * 0.75) * 0.06;
+    const prevRy = baseTurn + Math.sin((t - 78.95) * 0.9) * 0.34;
+    const bustRx = Math.sin(t * 0.48) * 0.04;
+    const bustRy = baseTurn + Math.sin(t * 0.42) * 0.09;
+    const bustScale = 1.0 + Math.sin(t * 2.2) * 0.012 * morph + beat.pulse * 0.02;
+
+    const rx = lerp(prevRx, bustRx, morph);
+    const ry = lerp(prevRy, bustRy, morph);
+
+    renderParticleMorph(ctx, w, h, t, beat, targets.tomato, targets.portrait, morph, {
+      rx,
+      ry,
+      rz: 0,
+      swirl: 132,
+      purrHz: morph * 1.4,
+      scale: bustScale,
+    });
+
+    // 异色双瞳柔辉 + 四角星发饰闪耀（与 2:54 半身像一致的高光点睛）
+    const glint = smoothstep(82.25, 83.0, t) * (1 - smoothstep(84.75, 85.13, t));
+    if (glint > 0.01 && targets.portrait.anchors) {
+      const { leftEye, rightEye, starPin } = targets.portrait.anchors;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const lP = projectAnchor(leftEye, bustScale, rx, ry);
+      const rP = projectAnchor(rightEye, bustScale, rx, ry);
+      const sP = projectAnchor(starPin, bustScale, rx, ry);
+      if (lP) stampGlow(ctx, lP.x, lP.y, 44, PALETTE.eyeMagenta, 0.24 * glint, true);
+      if (rP) stampGlow(ctx, rP.x, rP.y, 44, PALETTE.eyeGold, 0.24 * glint, true);
+      if (sP) drawStarSpark(ctx, sP.x, sP.y, 24 + beat.pulse * 12, PALETTE.silverWhite, 0.88 * glint, Math.sin(t * 1.4) * 0.12);
+      ctx.restore();
+    }
   } else {
-    const morphToEyes = smoothstep(83.8, 86.2, t);
-    const eyeRx = lerp(0.34, 0.02, morphToEyes);
-    const eyeRy = lerp(Math.sin(t * 0.3) * 0.16, Math.sin(t * 0.55) * 0.045, morphToEyes);
+    // Stage 4: 猫耳半身像 -> 异色双瞳特写 ("If I'm the only God / proof of my EXISTENCE")
+    const morphToEyes = smoothstep(85.13, 86.35, t);
+    const baseTurn = Math.round((74.05 * 0.34) / TAU) * TAU;
+    const prevRx = Math.sin(t * 0.48) * 0.04;
+    const prevRy = baseTurn + Math.sin(t * 0.42) * 0.09;
+    const eyeRx = lerp(prevRx, 0.02, morphToEyes);
+    const eyeRy = lerp(prevRy, baseTurn + Math.sin(t * 0.55) * 0.045, morphToEyes);
     const eyeScale = 1.0 + Math.sin(t * 2.1) * 0.012 * morphToEyes + beat.pulse * 0.016;
 
-    renderParticleMorph(ctx, w, h, t, beat, targets.chladni, targets.eyes, morphToEyes, {
+    renderParticleMorph(ctx, w, h, t, beat, targets.portrait, targets.eyes, morphToEyes, {
       rx: eyeRx,
       ry: eyeRy,
-      swirl: 135,
-      purrHz: (1 - morphToEyes) * 4.5,
+      swirl: 125,
       alpha: act4ExitFade,
       scale: eyeScale,
     });
 
     // 异色双瞳深处映出“屏幕外的温暖微光”
-    const glint = smoothstep(85.6, 86.9, t) * act4ExitFade;
+    const glint = smoothstep(85.95, 86.95, t) * act4ExitFade;
     if (glint > 0.01) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      const projAnchor = (a, fallbackX, fallbackY) => {
+      const projEyeAnchor = (a, fallbackX, fallbackY) => {
         if (!a) return { x: fallbackX, y: fallbackY };
         const rot = rotate3D(a.x * eyeScale, a.y * eyeScale, a.z * eyeScale, eyeRx, eyeRy, 0);
         return project3D(rot.x, rot.y, rot.z, cx, cy, 940, 740);
       };
       const anchors = targets.eyes.anchors || {};
-      const lCatch = projAnchor(anchors.leftCatchlight, cx - 224, cy - 30);
-      const rCatch = projAnchor(anchors.rightCatchlight, cx + 266, cy - 30);
-      const lIris = projAnchor(anchors.leftIris, cx - 245, cy);
-      const rIris = projAnchor(anchors.rightIris, cx + 245, cy);
+      const lCatch = projEyeAnchor(anchors.leftCatchlight, cx - 224, cy - 30);
+      const rCatch = projEyeAnchor(anchors.rightCatchlight, cx + 266, cy - 30);
+      const lIris = projEyeAnchor(anchors.leftIris, cx - 245, cy);
+      const rIris = projEyeAnchor(anchors.rightIris, cx + 245, cy);
 
       const sparkR = (targets.eyes.isExtracted ? 20 : 26) + beat.pulse * 6;
       drawStarSpark(ctx, lCatch.x, lCatch.y, sparkR, PALETTE.silverWhite, 0.82 * glint, 0.05 * Math.sin(t * 2.0));
@@ -710,15 +1110,5 @@ export function renderAct4HapticMetabolism(ctx, state) {
       stampGlow(ctx, rIris.x, rIris.y, 138, PALETTE.eyeGold, (targets.eyes.isExtracted ? 0.14 : 0.18) * glint, true);
       ctx.restore();
     }
-  }
-
-  // 0.25s 压电过载微印（>3.5N 瞬闪即回呼噜，保持冷峻工程遥测口吻）
-  if (hissSpike > 0.1) {
-    ctx.save();
-    ctx.font = `600 11px ${FONTS.mono}`;
-    ctx.textAlign = 'center';
-    ctx.fillStyle = rgba(PALETTE.alertRed, 0.78 * hissSpike);
-    ctx.fillText('irq_piezo // f = 3.84 N  (> 3.50 N clamp)', cx, h * 0.16);
-    ctx.restore();
   }
 }
