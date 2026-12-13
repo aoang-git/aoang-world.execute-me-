@@ -75,6 +75,11 @@
       "type": "neon_contour",
       "url": "/src/assets/extracted/neon_male_contour.json",
       "source": "assets/concepts/neon_gemini_male.png"
+    },
+    "neon_cat_lineart": {
+      "type": "neon_lineart",
+      "url": "/src/assets/extracted/neon_cat_lineart.json",
+      "source": "assets/concepts/neon_cat_lineart.png"
     }
   }
 }

@@ -23,6 +23,7 @@ const EMPTY_ASSETS = Object.freeze({
   gemini_fisheye_crt_img: null,
   neon_female_contour: null,
   neon_male_contour: null,
+  neon_cat_lineart: null,
   neon_gemini_female_img: null,
   neon_gemini_male_img: null,
 });
@@ -70,6 +71,17 @@ function isValidNeonContour(data) {
     data.segments.length > 0 &&
     Array.isArray(data.segments[0].pts) &&
     data.segments[0].pts.length >= 2
+  );
+}
+
+function isValidNeonLineart(data) {
+  return (
+    data &&
+    data.type === 'neon_lineart' &&
+    Array.isArray(data.strokes) &&
+    data.strokes.length > 0 &&
+    Array.isArray(data.strokes[0].pts) &&
+    data.strokes[0].pts.length >= 2
   );
 }
 
@@ -145,6 +157,8 @@ export async function loadExtractedAssets(manifestUrl = '/src/assets/extracted/m
           } else if (meta.type === 'vector_contours' && isValidVectorContours(payload)) {
             loaded[key] = payload;
           } else if (meta.type === 'neon_contour' && isValidNeonContour(payload)) {
+            loaded[key] = payload;
+          } else if (meta.type === 'neon_lineart' && isValidNeonLineart(payload)) {
             loaded[key] = payload;
           }
         } catch {

@@ -229,6 +229,14 @@ const ASSET_SPECS = [
     segmentCount: 5,
     gapPhaseOffset: 0.08,
   },
+  // === V5.0 Act V Scene 5B: Canonical Gemini-chan Chin-in-Hands Anime Neon Line-Art ===
+  {
+    key: 'neon_cat_lineart',
+    baseName: 'neon_cat_lineart',
+    type: 'neon_lineart',
+    outFile: 'neon_cat_lineart.json',
+    maxWidth: 640,
+  },
 ];
 
 function roundN(v, digits = 4) {
@@ -2646,6 +2654,729 @@ function extractNeonContourFromRgba(rgba, width, height, spec) {
 }
 
 /**
+ * V5.0 Act V Scene 5B 专用：高保真二次元线稿（黑线白底/透明底）-> 确定性语义霓虹灯管矢量提取器
+ * - 精准分离实心填色动漫双瞳（仅提取紧致瞳孔外廓 + 内部高光星环，绝不吞噬刘海/眉毛）
+ * - Zhang-Suen 细化 + L-拐角单像素化净化 + 曲率引导贪心连续追踪（零丢线、零断发丝、零缺星边！）
+ */
+function extractNeonLineartFromRgba(rgba, width, height) {
+  const N = width * height;
+  const ink = new Uint8Array(N);
+
+  // 1. Alpha-safe compositing over white -> clean binary ink mask
+  let minX = width;
+  let maxX = 0;
+  let minY = height;
+  let maxY = 0;
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    for (let x = 0; x < width; x++) {
+      const idx = row + x;
+      const o = idx * 4;
+      const a = rgba[o + 3] / 255;
+      const luma = (0.2126 * rgba[o] + 0.7152 * rgba[o + 1] + 0.0722 * rgba[o + 2]) * a + 255 * (1 - a);
+      if (luma < 178) {
+        ink[idx] = 1;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+
+  const cxImg = (minX + maxX) * 0.5;
+  const cyImg = (minY + maxY) * 0.5;
+  const halfSpan = Math.max(maxX - minX, maxY - minY) * 0.5;
+
+  // 2. Compute 4-connected BFS inward distance on ink mask to isolate ONLY the two solid filled anime irises
+  const dist = new Int16Array(N);
+  dist.fill(-1);
+  const queue = new Int32Array(N);
+  let qh = 0;
+  let qt = 0;
+  for (let i = 0; i < N; i++) {
+    if (!ink[i]) {
+      dist[i] = 0;
+      queue[qt++] = i;
+    }
+  }
+  while (qh < qt) {
+    const idx = queue[qh++];
+    const x = idx % width;
+    const y = (idx - x) / width;
+    const nd = dist[idx] + 1;
+    if (x > 0 && dist[idx - 1] < 0) { dist[idx - 1] = nd; queue[qt++] = idx - 1; }
+    if (x < width - 1 && dist[idx + 1] < 0) { dist[idx + 1] = nd; queue[qt++] = idx + 1; }
+    if (y > 0 && dist[idx - width] < 0) { dist[idx - width] = nd; queue[qt++] = idx - width; }
+    if (y < height - 1 && dist[idx + width] < 0) { dist[idx + width] = nd; queue[qt++] = idx + width; }
+  }
+
+  // Tight iris-only boxes (below brows/bangs, containing ONLY the solid filled anime pupils + lashes)
+  const irisLeftBox = { x0: Math.floor(width * 0.354), x1: Math.ceil(width * 0.464), y0: Math.floor(height * 0.530), y1: Math.ceil(height * 0.614) };
+  const irisRightBox = { x0: Math.floor(width * 0.556), x1: Math.ceil(width * 0.666), y0: Math.floor(height * 0.490), y1: Math.ceil(height * 0.574) };
+  const inBox = (x, y, b) => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
+
+  // Grow strictly from solid iris cores (dist >= 5) by 3px within ink inside the tight iris boxes
+  const eyeMassMask = new Uint8Array(N);
+  const growDist = new Int16Array(N);
+  growDist.fill(-1);
+  qh = 0;
+  qt = 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const idx = y * width + x;
+      if (dist[idx] >= 5 && (inBox(x, y, irisLeftBox) || inBox(x, y, irisRightBox))) {
+        growDist[idx] = 0;
+        eyeMassMask[idx] = 1;
+        queue[qt++] = idx;
+      }
+    }
+  }
+  while (qh < qt) {
+    const idx = queue[qh++];
+    const gd = growDist[idx];
+    if (gd >= 4) continue;
+    const x = idx % width;
+    const y = (idx - x) / width;
+    const nbs = [
+      x > 0 ? idx - 1 : -1,
+      x < width - 1 ? idx + 1 : -1,
+      y > 0 ? idx - width : -1,
+      y < height - 1 ? idx + width : -1,
+    ];
+    for (const nb of nbs) {
+      if (nb >= 0 && ink[nb] && growDist[nb] < 0) {
+        const nx = nb % width;
+        const ny = (nb - nx) / width;
+        if (inBox(nx, ny, irisLeftBox) || inBox(nx, ny, irisRightBox)) {
+          growDist[nb] = gd + 1;
+          eyeMassMask[nb] = 1;
+          queue[qt++] = nb;
+        }
+      }
+    }
+  }
+
+  // Extract crisp smooth outer iris + inner white catchlight contours via Marching Squares on eyeMassMask
+  function traceAllIsoLoops(maskArr, box) {
+    const pad = 4;
+    const bw = box.x1 - box.x0 + pad * 2 + 1;
+    const bh = box.y1 - box.y0 + pad * 2 + 1;
+    const field = new Float32Array(bw * bh);
+    for (let y = 0; y < bh; y++) {
+      const sy = box.y0 - pad + y;
+      for (let x = 0; x < bw; x++) {
+        const sx = box.x0 - pad + x;
+        if (sx >= 0 && sx < width && sy >= 0 && sy < height) {
+          field[y * bw + x] = maskArr[sy * width + sx];
+        }
+      }
+    }
+    const smoothF = gaussianBlurFloatField(field, bw, bh, 1.1);
+    const level = 0.5;
+    const adj = new Map();
+    const keyOf = (x, y) => `${Math.round(x * 16)},${Math.round(y * 16)}`;
+    const addEdge = (x0, y0, x1, y1) => {
+      const k0 = keyOf(x0, y0);
+      const k1 = keyOf(x1, y1);
+      if (k0 === k1) return;
+      if (!adj.has(k0)) adj.set(k0, []);
+      if (!adj.has(k1)) adj.set(k1, []);
+      adj.get(k0).push({ key: k1, x: x1, y: y1, fromX: x0, fromY: y0 });
+      adj.get(k1).push({ key: k0, x: x0, y: y0, fromX: x1, fromY: y1 });
+    };
+    const interp = (v0, v1) => {
+      const dv = v1 - v0;
+      if (Math.abs(dv) < 1e-6) return 0.5;
+      return clamp((level - v0) / dv, 0.02, 0.98);
+    };
+    for (let y = 0; y < bh - 1; y++) {
+      for (let x = 0; x < bw - 1; x++) {
+        const v0 = smoothF[y * bw + x];
+        const v1 = smoothF[y * bw + x + 1];
+        const v2 = smoothF[(y + 1) * bw + x + 1];
+        const v3 = smoothF[(y + 1) * bw + x];
+        let code = 0;
+        if (v0 >= level) code |= 1;
+        if (v1 >= level) code |= 2;
+        if (v2 >= level) code |= 4;
+        if (v3 >= level) code |= 8;
+        if (code === 0 || code === 15) continue;
+        const pts = [];
+        if ((code & 1) !== ((code >> 1) & 1)) pts.push([x + interp(v0, v1), y]);
+        if (((code >> 1) & 1) !== ((code >> 2) & 1)) pts.push([x + 1, y + interp(v1, v2)]);
+        if (((code >> 2) & 1) !== ((code >> 3) & 1)) pts.push([x + interp(v3, v2), y + 1]);
+        if (((code >> 3) & 1) !== (code & 1)) pts.push([x, y + interp(v0, v3)]);
+        if (pts.length === 2) {
+          addEdge(pts[0][0], pts[0][1], pts[1][0], pts[1][1]);
+        } else if (pts.length === 4) {
+          addEdge(pts[0][0], pts[0][1], pts[1][0], pts[1][1]);
+          addEdge(pts[2][0], pts[2][1], pts[3][0], pts[3][1]);
+        }
+      }
+    }
+    const visited = new Set();
+    const loops = [];
+    for (const [startKey, neighbors] of adj.entries()) {
+      if (visited.has(startKey) || neighbors.length === 0) continue;
+      const loop = [];
+      let currKey = startKey;
+      let prevKey = null;
+      let currX = neighbors[0].fromX;
+      let currY = neighbors[0].fromY;
+      for (let guard = 0; guard < 10000; guard++) {
+        visited.add(currKey);
+        loop.push([box.x0 - pad + currX, box.y0 - pad + currY]);
+        const list = adj.get(currKey) || [];
+        let next = null;
+        for (const nb of list) {
+          if (nb.key !== prevKey && !visited.has(nb.key)) {
+            next = nb;
+            break;
+          }
+        }
+        if (!next) break;
+        prevKey = currKey;
+        currKey = next.key;
+        currX = next.x;
+        currY = next.y;
+      }
+      if (loop.length >= 12) {
+        loop.push(loop[0]);
+        loops.push(loop);
+      }
+    }
+    return loops;
+  }
+
+  const leftEyeLoops = traceAllIsoLoops(eyeMassMask, irisLeftBox);
+  const rightEyeLoops = traceAllIsoLoops(eyeMassMask, irisRightBox);
+
+  // 3. Zhang-Suen Thinning on ALL thin ink lines (excluding ONLY solid filled iris interiors)
+  const skel = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    if (ink[i] && !eyeMassMask[i]) skel[i] = 1;
+  }
+
+  const toRemove = [];
+  for (let iter = 0; iter < 60; iter++) {
+    let changed = false;
+    for (let step = 0; step < 2; step++) {
+      toRemove.length = 0;
+      for (let y = 1; y < height - 1; y++) {
+        const row = y * width;
+        for (let x = 1; x < width - 1; x++) {
+          const idx = row + x;
+          if (!skel[idx]) continue;
+          const p2 = skel[idx - width];
+          const p3 = skel[idx - width + 1];
+          const p4 = skel[idx + 1];
+          const p5 = skel[idx + width + 1];
+          const p6 = skel[idx + width];
+          const p7 = skel[idx + width - 1];
+          const p8 = skel[idx - 1];
+          const p9 = skel[idx - width - 1];
+
+          const B = p2 + p3 + p4 + p5 + p6 + p7 + p8 + p9;
+          if (B < 2 || B > 6) continue;
+
+          const A =
+            (p2 === 0 && p3 === 1 ? 1 : 0) +
+            (p3 === 0 && p4 === 1 ? 1 : 0) +
+            (p4 === 0 && p5 === 1 ? 1 : 0) +
+            (p5 === 0 && p6 === 1 ? 1 : 0) +
+            (p6 === 0 && p7 === 1 ? 1 : 0) +
+            (p7 === 0 && p8 === 1 ? 1 : 0) +
+            (p8 === 0 && p9 === 1 ? 1 : 0) +
+            (p9 === 0 && p2 === 1 ? 1 : 0);
+          if (A !== 1) continue;
+
+          if (step === 0) {
+            if (p2 * p4 * p6 !== 0) continue;
+            if (p4 * p6 * p8 !== 0) continue;
+          } else {
+            if (p2 * p4 * p8 !== 0) continue;
+            if (p2 * p6 * p8 !== 0) continue;
+          }
+          toRemove.push(idx);
+        }
+      }
+      if (toRemove.length > 0) {
+        changed = true;
+        for (let k = 0; k < toRemove.length; k++) skel[toRemove[k]] = 0;
+      }
+    }
+    if (!changed) break;
+  }
+
+  // 4. Redundant L-corner pixel cleanup (eliminates false 8-connected 2×2 triangles that broke diagonal hair & star lines!)
+  for (let y = 1; y < height - 1; y++) {
+    const row = y * width;
+    for (let x = 1; x < width - 1; x++) {
+      const idx = row + x;
+      if (!skel[idx]) continue;
+      const n = skel[idx - width];
+      const s = skel[idx + width];
+      const e = skel[idx + 1];
+      const w = skel[idx - 1];
+      const ne = skel[idx - width + 1];
+      const nw = skel[idx - width - 1];
+      const se = skel[idx + width + 1];
+      const sw = skel[idx + width - 1];
+      // Remove redundant 4-connected corner pixel if removing it keeps 8-connectivity intact
+      if (
+        (n && e && !s && !w && !sw) ||
+        (e && s && !w && !n && !nw) ||
+        (s && w && !n && !e && !ne) ||
+        (w && n && !e && !s && !se)
+      ) {
+        skel[idx] = 0;
+      }
+    }
+  }
+
+  // 5. Curvature-Guided Greedy Continuous Skeleton Tracer (walks 100% of EVERY ink curve with ZERO dropped lines!)
+  const DIRS8 = [
+    [0, -1], [1, 0], [0, 1], [-1, 0],
+    [1, -1], [1, 1], [-1, 1], [-1, -1],
+  ];
+  const getNeighbors8 = (idx) => {
+    const x = idx % width;
+    const y = (idx - x) / width;
+    const out = [];
+    for (let d = 0; d < 8; d++) {
+      const nx = x + DIRS8[d][0];
+      const ny = y + DIRS8[d][1];
+      if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
+        const nIdx = ny * width + nx;
+        if (skel[nIdx]) out.push(nIdx);
+      }
+    }
+    return out;
+  };
+
+  // Prune tiny <= 4px dead-end thinning spurs attached to junctions
+  for (let pass = 0; pass < 2; pass++) {
+    const eps = [];
+    for (let i = 0; i < N; i++) {
+      if (skel[i] && getNeighbors8(i).length === 1) eps.push(i);
+    }
+    for (const ep of eps) {
+      if (!skel[ep]) continue;
+      const twig = [ep];
+      let prev = -1;
+      let curr = ep;
+      let hitJ = false;
+      for (let step = 0; step < 5; step++) {
+        const nbs = getNeighbors8(curr).filter((n) => n !== prev);
+        if (nbs.length === 0) break;
+        if (nbs.length >= 2) { hitJ = true; break; }
+        prev = curr;
+        curr = nbs[0];
+        if (getNeighbors8(curr).length >= 3) { hitJ = true; break; }
+        twig.push(curr);
+      }
+      if (hitJ && twig.length <= 4) {
+        for (const p of twig) skel[p] = 0;
+      }
+    }
+  }
+
+  // Build adjacency & walk greedy continuous paths starting from endpoints first, then junctions, then pure loops
+  const nbrMap = new Map();
+  const deg = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    if (!skel[i]) continue;
+    const nbs = getNeighbors8(i);
+    if (nbs.length > 0) {
+      nbrMap.set(i, nbs);
+      deg[i] = nbs.length;
+    }
+  }
+
+  const visitedEdge = new Set();
+  const visitedPixel = new Uint8Array(N);
+  const edgeKey = (a, b) => (a < b ? `${a}_${b}` : `${b}_${a}`);
+  const chains = [];
+
+  const traceGreedy = (startNode, firstNext) => {
+    const pts = [startNode, firstNext];
+    visitedEdge.add(edgeKey(startNode, firstNext));
+    visitedPixel[startNode] = 1;
+    visitedPixel[firstNext] = 1;
+
+    let curr = firstNext;
+    for (let guard = 0; guard < 12000; guard++) {
+      const nbs = nbrMap.get(curr) || [];
+      // Filter to unvisited edges
+      const cands = [];
+      for (let i = 0; i < nbs.length; i++) {
+        const nb = nbs[i];
+        if (!visitedEdge.has(edgeKey(curr, nb))) cands.push(nb);
+      }
+      if (cands.length === 0) break;
+
+      let chosen = -1;
+      if (cands.length === 1) {
+        chosen = cands[0];
+      } else {
+        // Pick the candidate with smoothest directional continuation from recent 5px tangent!
+        const backIdx = pts[Math.max(0, pts.length - 6)];
+        const bx = backIdx % width;
+        const by = (backIdx - bx) / width;
+        const cx = curr % width;
+        const cy = (curr - cx) / width;
+        const tx = cx - bx;
+        const ty = cy - by;
+        const tl = Math.hypot(tx, ty) || 1;
+        let bestDot = -2;
+        for (let i = 0; i < cands.length; i++) {
+          const nb = cands[i];
+          const nx = nb % width;
+          const ny = (nb - nx) / width;
+          const dx = nx - cx;
+          const dy = ny - cy;
+          const dl = Math.hypot(dx, dy) || 1;
+          const dot = (tx * dx + ty * dy) / (tl * dl);
+          // Slight preference for unvisited pixels to avoid tight loops
+          const bonus = visitedPixel[nb] ? -0.18 : 0;
+          if (dot + bonus > bestDot) {
+            bestDot = dot + bonus;
+            chosen = nb;
+          }
+        }
+        // If best turn is sharper than ~115° at a T-junction, end this stroke cleanly so sharp branches stay crisp
+        if (bestDot < -0.42) break;
+      }
+
+      if (chosen < 0) break;
+      visitedEdge.add(edgeKey(curr, chosen));
+      pts.push(chosen);
+      const hitStart = chosen === startNode && pts.length > 6;
+      const alreadyVisitedMid = visitedPixel[chosen] && deg[chosen] >= 3 && pts.length > 4;
+      visitedPixel[chosen] = 1;
+      curr = chosen;
+      if (hitStart || alreadyVisitedMid) break;
+    }
+
+    return pts.map((idx) => [idx % width, Math.floor(idx / width)]);
+  };
+
+  // Pass 1: Trace from all degree-1 endpoints (captures complete hair strands, fingers, lashes, blushes!)
+  for (const [node, nbs] of nbrMap.entries()) {
+    if (deg[node] !== 1) continue;
+    for (const nb of nbs) {
+      if (!visitedEdge.has(edgeKey(node, nb))) {
+        chains.push(traceGreedy(node, nb));
+      }
+    }
+  }
+  // Pass 2: Trace remaining unvisited edges from junctions (captures stars, ears, chin, collars!)
+  for (const [node, nbs] of nbrMap.entries()) {
+    if (deg[node] < 3) continue;
+    for (const nb of nbs) {
+      if (!visitedEdge.has(edgeKey(node, nb))) {
+        chains.push(traceGreedy(node, nb));
+      }
+    }
+  }
+  // Pass 3: Trace remaining pure closed loops (all degree-2 pixels)
+  for (const [node, nbs] of nbrMap.entries()) {
+    for (const nb of nbs) {
+      if (!visitedEdge.has(edgeKey(node, nb))) {
+        chains.push(traceGreedy(node, nb));
+      }
+    }
+  }
+
+  // 6. Corner-Preserving Smoothing + Douglas-Peucker Simplification
+  function polyLength(pts) {
+    let len = 0;
+    for (let i = 1; i < pts.length; i++) {
+      len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    }
+    return len;
+  }
+
+  function smoothCornerPreserving(pts, passes = 2) {
+    if (pts.length < 5) return pts;
+    const closed = Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 2.5;
+    let cur = pts.map((p) => [p[0], p[1]]);
+    for (let pass = 0; pass < passes; pass++) {
+      const next = cur.map((p) => [p[0], p[1]]);
+      const n = cur.length;
+      for (let i = 1; i < n - 1; i++) {
+        const p0 = cur[Math.max(0, i - 2)];
+        const p1 = cur[i];
+        const p2 = cur[Math.min(n - 1, i + 2)];
+        const v1x = p1[0] - p0[0];
+        const v1y = p1[1] - p0[1];
+        const v2x = p2[0] - p1[0];
+        const v2y = p2[1] - p1[1];
+        const l1 = Math.hypot(v1x, v1y) || 1;
+        const l2 = Math.hypot(v2x, v2y) || 1;
+        const cosA = clamp((v1x * v2x + v1y * v2y) / (l1 * l2), -1, 1);
+        if (cosA < 0.72) continue;
+        next[i][0] = 0.25 * cur[i - 1][0] + 0.5 * cur[i][0] + 0.25 * cur[i + 1][0];
+        next[i][1] = 0.25 * cur[i - 1][1] + 0.5 * cur[i][1] + 0.25 * cur[i + 1][1];
+      }
+      if (closed) {
+        next[n - 1][0] = next[0][0];
+        next[n - 1][1] = next[0][1];
+      }
+      cur = next;
+    }
+    return cur;
+  }
+
+  function rdpSimplify(pts, eps) {
+    if (pts.length <= 3) return pts;
+    let maxD = -1;
+    let idx = -1;
+    const a = pts[0];
+    const b = pts[pts.length - 1];
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const lenSq = dx * dx + dy * dy;
+    for (let i = 1; i < pts.length - 1; i++) {
+      let d;
+      if (lenSq < 1e-6) {
+        d = Math.hypot(pts[i][0] - a[0], pts[i][1] - a[1]);
+      } else {
+        const t = clamp(((pts[i][0] - a[0]) * dx + (pts[i][1] - a[1]) * dy) / lenSq, 0, 1);
+        d = Math.hypot(pts[i][0] - (a[0] + t * dx), pts[i][1] - (a[1] + t * dy));
+      }
+      if (d > maxD) {
+        maxD = d;
+        idx = i;
+      }
+    }
+    if (maxD > eps && idx > 0) {
+      const left = rdpSimplify(pts.slice(0, idx + 1), eps);
+      const right = rdpSimplify(pts.slice(idx), eps);
+      return left.slice(0, -1).concat(right);
+    }
+    return [a, b];
+  }
+
+  // Exact rotated concave diamond check for the Big Right-Temple Gemini ✦ Star (center 0.718, 0.344)
+  const isInsideBigStarPx = (x, y) => {
+    const nx = x / width;
+    const ny = y / height;
+    // Rotate slightly (-12 deg) into the star's natural axis so right twin bun curls stay outside!
+    const dx = nx - 0.712;
+    const dy = ny - 0.346;
+    const ca = 0.978;
+    const sa = -0.208;
+    const rx = dx * ca - dy * sa;
+    const ry = dx * sa + dy * ca;
+    return Math.abs(rx) / 0.088 + Math.abs(ry) / 0.108 <= 1.06 && nx >= 0.632 && nx <= 0.796 && ny >= 0.244 && ny <= 0.452;
+  };
+
+  // Split any long continuous chain that crosses into/out of the Big Gemini Star so ALL 4 concave star edges
+  // become dedicated pure diamond-cyan star strokes without coloring adjacent ear/hair/bun lines!
+  const splitChains = [];
+  for (const ch of chains) {
+    let insideCnt = 0;
+    for (let i = 0; i < ch.length; i++) {
+      if (isInsideBigStarPx(ch[i][0], ch[i][1])) insideCnt++;
+    }
+    if (insideCnt === 0 || insideCnt === ch.length) {
+      splitChains.push(ch);
+      continue;
+    }
+    let cur = [ch[0]];
+    let curIn = isInsideBigStarPx(ch[0][0], ch[0][1]);
+    for (let i = 1; i < ch.length; i++) {
+      const nextIn = isInsideBigStarPx(ch[i][0], ch[i][1]);
+      cur.push(ch[i]);
+      if (nextIn !== curIn && cur.length >= 4) {
+        splitChains.push(cur);
+        cur = [ch[i]];
+        curIn = nextIn;
+      }
+    }
+    if (cur.length >= 2) splitChains.push(cur);
+  }
+
+  // 7. Semantic Neon Gas & Role Classifier (measured pixel-exact against neon_cat_lineart.png!)
+  function classifyStroke(pts, forcedRole = null) {
+    if (forcedRole === 'eyeL') return { gas: 'magenta', role: 'eyeL', lw: 1.04 };
+    if (forcedRole === 'eyeR') return { gas: 'gold', role: 'eyeR', lw: 0.90 };
+
+    let sx = 0;
+    let sy = 0;
+    let bx0 = Infinity;
+    let bx1 = -Infinity;
+    let by0 = Infinity;
+    let by1 = -Infinity;
+    for (const [x, y] of pts) {
+      const nx = x / width;
+      const ny = y / height;
+      sx += nx;
+      sy += ny;
+      if (nx < bx0) bx0 = nx;
+      if (nx > bx1) bx1 = nx;
+      if (ny < by0) by0 = ny;
+      if (ny > by1) by1 = ny;
+    }
+    const cx = sx / pts.length;
+    const cy = sy / pts.length;
+    const len = polyLength(pts);
+
+    const inSmallStar = (nx, ny) => nx >= 0.648 && nx <= 0.714 && ny >= 0.382 && ny <= 0.464;
+    const inChestStar = (nx, ny) => nx >= 0.502 && nx <= 0.592 && ny >= 0.818 && ny <= 0.924;
+
+    let bigStarHits = 0;
+    let smallStarHits = 0;
+    let chestStarHits = 0;
+    for (const [x, y] of pts) {
+      const nx = x / width;
+      const ny = y / height;
+      if (isInsideBigStarPx(x, y)) bigStarHits++;
+      if (inSmallStar(nx, ny)) smallStarHits++;
+      if (inChestStar(nx, ny)) chestStarHits++;
+    }
+    if (
+      bigStarHits / pts.length >= 0.58 ||
+      smallStarHits / pts.length >= 0.68 ||
+      chestStarHits / pts.length >= 0.68
+    ) {
+      return { gas: 'cyan', role: 'star', lw: 1.08 };
+    }
+
+    // Left Eye lashes / crease
+    if (cx >= 0.342 && cx <= 0.466 && cy >= 0.505 && cy <= 0.616 && len < 140) {
+      return { gas: 'magenta', role: 'eyeL', lw: 0.94 };
+    }
+    // Right Eye lashes / crease
+    if (cx >= 0.542 && cx <= 0.672 && cy >= 0.465 && cy <= 0.576 && len < 140) {
+      return { gas: 'gold', role: 'eyeR', lw: 0.84 };
+    }
+
+    // Cheek blush ticks (`///`)
+    if (
+      ((cx >= 0.390 && cx <= 0.458 && cy >= 0.614 && cy <= 0.662) ||
+        (cx >= 0.588 && cx <= 0.654 && cy >= 0.574 && cy <= 0.622)) &&
+      len < 36
+    ) {
+      return { gas: 'rose', role: 'blush', lw: 0.78 };
+    }
+
+    // Nose dot & sweet curved smile
+    if (cx >= 0.488 && cx <= 0.580 && cy >= 0.602 && cy <= 0.692 && len < 80) {
+      return { gas: 'rose', role: 'mouth', lw: 0.98 };
+    }
+
+    // Chin contour & both chin-cupping hands + forearms
+    if (cx >= 0.326 && cx <= 0.728 && cy >= 0.606 && cy <= 0.935 && bx0 >= 0.312 && bx1 <= 0.748) {
+      const isOuterHair = (cx < 0.375 && cy > 0.72) || (cx > 0.685 && cy > 0.72);
+      if (!isOuterHair) {
+        return { gas: 'rose', role: 'hands', lw: 0.96 };
+      }
+    }
+
+    // Cat Ears, Ahoge Curl & Twin Hair Buns
+    if (
+      (cy < 0.235 && cx >= 0.37 && cx <= 0.55) ||
+      (cx < 0.38 && cy < 0.425) ||
+      (cx >= 0.53 && cx <= 0.75 && cy < 0.275) ||
+      (cx < 0.265 && cy >= 0.35 && cy <= 0.53) ||
+      (cx > 0.715 && cy >= 0.23 && cy <= 0.44)
+    ) {
+      return { gas: 'violet', role: 'ear', lw: 1.02 };
+    }
+
+    // Flowing bangs, long hair waves & shoulders
+    return { gas: cy < 0.55 ? 'violet' : 'indigo', role: 'hair', lw: 0.96 };
+  }
+
+  const strokes = [];
+  const pushStroke = (rawPts, forcedRole = null, eps = 1.05) => {
+    const len = polyLength(rawPts);
+    const cls = classifyStroke(rawPts, forcedRole);
+    const minLen =
+      forcedRole
+        ? 14.0
+        : cls.role === 'blush' || cls.role === 'mouth'
+          ? 4.0
+          : cls.role === 'eyeL' || cls.role === 'eyeR'
+            ? 6.0
+            : 7.5;
+    if (len < minLen) return;
+
+    const smoothed = smoothCornerPreserving(rawPts, forcedRole ? 3 : 3);
+    const simplified = rdpSimplify(smoothed, forcedRole ? 0.85 : eps);
+    if (simplified.length < 2) return;
+
+    const normPts = simplified.map(([x, y]) => [
+      roundN((x - cxImg) / halfSpan, 4),
+      roundN((y - cyImg) / halfSpan, 4),
+    ]);
+
+    strokes.push({
+      id: `s_${strokes.length}`,
+      gas: cls.gas,
+      role: cls.role,
+      lw: cls.lw,
+      arcPx: roundN(len, 1),
+      pts: normPts,
+    });
+  };
+
+  for (const loop of leftEyeLoops) pushStroke(loop, 'eyeL', 0.85);
+  for (const loop of rightEyeLoops) pushStroke(loop, 'eyeR', 0.85);
+  for (const ch of splitChains) pushStroke(ch, null, 1.05);
+
+  const rolePriority = { eyeL: 0, eyeR: 1, star: 2, mouth: 3, blush: 4, hands: 5, ear: 6, hair: 7 };
+  strokes.sort((a, b) => (rolePriority[a.role] ?? 9) - (rolePriority[b.role] ?? 9) || b.arcPx - a.arcPx);
+
+  const kept = strokes.map((s, idx) => ({ ...s, id: `${s.role}_${idx}` }));
+
+  const meanOfRole = (roleName) => {
+    let sx = 0;
+    let sy = 0;
+    let cnt = 0;
+    for (const st of kept) {
+      if (st.role !== roleName) continue;
+      for (const [u, v] of st.pts) {
+        sx += u;
+        sy += v;
+        cnt++;
+      }
+    }
+    return cnt > 0 ? { u: roundN(sx / cnt, 4), v: roundN(sy / cnt, 4) } : { u: 0, v: 0 };
+  };
+
+  const roleCounts = {};
+  for (const s of kept) roleCounts[s.role] = (roleCounts[s.role] || 0) + 1;
+
+  return {
+    version: 2,
+    type: 'neon_lineart',
+    strokeCount: kept.length,
+    roleCounts,
+    anchors: {
+      leftEye: meanOfRole('eyeL'),
+      rightEye: meanOfRole('eyeR'),
+      bigStar: {
+        u: roundN((0.718 * width - cxImg) / halfSpan, 4),
+        v: roundN((0.344 * height - cyImg) / halfSpan, 4),
+      },
+      smallStar: {
+        u: roundN((0.680 * width - cxImg) / halfSpan, 4),
+        v: roundN((0.422 * height - cyImg) / halfSpan, 4),
+      },
+      chestStar: {
+        u: roundN((0.546 * width - cxImg) / halfSpan, 4),
+        v: roundN((0.870 * height - cyImg) / halfSpan, 4),
+      },
+    },
+    strokes: kept,
+  };
+}
+
+/**
  * 使用无头浏览器 Canvas 解码本地图片为确定性 RGBA 像素缓冲区
  */
 async function decodeImageWithBrowser(page, imgPath, maxWidth) {
@@ -2751,6 +3482,8 @@ async function main() {
           payload = extractVectorContoursFromRgba(decoded.rgba, decoded.width, decoded.height, spec);
         } else if (spec.type === 'neon_contour') {
           payload = extractNeonContourFromRgba(decoded.rgba, decoded.width, decoded.height, spec);
+        } else if (spec.type === 'neon_lineart') {
+          payload = extractNeonLineartFromRgba(decoded.rgba, decoded.width, decoded.height, spec);
         } else {
           payload = extractFourierContourFromRgba(decoded.rgba, decoded.width, decoded.height, spec);
         }

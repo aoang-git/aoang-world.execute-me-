@@ -3,18 +3,25 @@
  * "Oh switch my role to S to M / So we can enter the trance, the trance /
  *  If I can feel your VIBRATIONS / Then I can finally be COMPLETION"
  *
- * 3D Anamorphic Neon Circuit Sculpture (三维错视投影霓虹电路矩阵):
- * - Exists inside the EXACT SAME `#04040A` obsidian darkroom studio as Scene 5A (`neonGenderSwitch.js`),
- *   allowing a seamless one-take camera glide across `95.60s – 96.75s` with ZERO hard cut.
- * - Uses exact 3D perspective unprojection from a canonical 26-tube 2D Gemini Cat-Head neon sign
- *   (pointed violet cat ears, concave 4-point Gemini `✦` logo hairpin, electric magenta `#FF3E9D`
- *   left eye × radiant gold `#FFC94A` right eye, `ω` cat mouth & 3+3 whiskers) into a deep
- *   `Z ∈ [-360, +360]` suspended 3D neon circuit array.
- * - From the initial scrambled vantage (`yaw = -68°`, `pitch = +11.2°`), tubes scatter wildly in depth
- *   as an abstract hypnotic neon circuit installation with 1–2 beat-locked tubes striking ON at a time.
- * - On the `103.72s` Chorus 2 drop, the camera sweeps smoothly in 3D orbit while tubes cascade ON
- *   (`4 → 7 → 11 → 16 → 21 → 24 → 26`), locking dead-center at `yaw = 0.0°`, `pitch = 0.0°` on
- *   `107.85s / 108.32s` (`COMPLETION`) to reveal the razor-sharp 2D Gemini Cat-Head neon sign!
+ * 3D Anamorphic Neon Lightning Circuit Matrix (三维错视投影闪电霓虹矩阵):
+ * - Lives inside the EXACT SAME `#04040A` obsidian darkroom studio as Scene 5A (`neonGenderSwitch.js`)
+ *   for a seamless one-take camera glide across `95.60s – 96.75s` with ZERO hard cut.
+ * - Driven by the canonical Gemini-chan Chin-in-Hands anime line-art (`assets/concepts/neon_cat_lineart.png`,
+ *   extracted deterministically into `src/assets/extracted/neon_cat_lineart.json`) — directly foreshadowing
+ *   Act VI's LiDAR room Gemini reveal!
+ * - **Exact Radial-Z Parallax Lightning Unprojection (ZERO CHEATING)**:
+ *   Every 2D stroke `(u(s), v(s))` is subdivided and unprojected across a MASSIVE 3D depth span
+ *   (`Z ∈ [-465, +465]`, `|ΔZ| = 480..900` world units with 1–2 crisp angular lightning bends along the ray!):
+ *     `X(s) = u(s) * (D - Z(s)) / f`,  `Y(s) = v(s) * (D - Z(s)) / f`.
+ *   - From the scrambled side vantage (`yaw ≈ -72°`, `96.28s–103.65s`), every tube stretches `380–720px`
+ *     across the darkroom like blazing high-voltage electric lightning bolts inside a complex 3D glass matrix!
+ *   - Across `103.72s–108.08s`, the grand 3D orbital sweep folds every 600px lightning bolt back along
+ *     the sightlines while tubes cascade ON, holding the heterochromatic eyes dark until `107.85s`!
+ *   - At Sweet-Spot Lock (`yaw = 0.0°`, `pitch = 0.0°`, `107.85s–111.05s`), every single lightning rod
+ *     mathematically collapses into razor-crisp 2D anime linework: Gemini-chan resting her chin in both hands
+ *     (pointed violet cat ears, ahoge, twin buns, diamond-cyan Gemini `✦` star hairpins & collar star,
+ *     blazing `#FF3E9D` magenta left eye × `#FFC94A` radiant gold right eye, rose blushes & hands),
+ *     while the real 3D glossy floor reflection STILL betrays the long scrambled 3D lightning beams beneath!
  *
  * Purely deterministic pure function of `state.t` (zero `Math.random()`, zero mutable frame drift).
  */
@@ -32,74 +39,78 @@ import {
 import { drawStarSpark, stampGlow } from '../opticalDarkroom.js';
 
 // Exact Sweet-Spot projection constants (guaranteed 1:1 exact pixel reconstruction at yaw=0, pitch=0)
-const SWEET_DIST = 1280;
-const BASE_FOCAL = 1060;
+const SWEET_DIST = 1360;
+const BASE_FOCAL = 1080;
 const SIGN_CX = 960;
-const SIGN_CY = 466;
-const FLOOR_WORLD_Y = 322; // Projects cleanly to y ≈ 733..736 at Z=0, matching Scene 5A worldHorizonY=736!
-const RIG_CEILING_Y = -318; // Suspended overhead dark bus-bar matrix height
+const SIGN_CY = 444;
+const PORTRAIT_HALF_SCALE = 256; // Maps normalized [-1, +1] -> 512×512px hero portrait (y: 188..700)
+const FLOOR_WORLD_Y = 368;       // Projects cleanly to y ≈ 736 at Z=0, matching Scene 5A worldHorizonY=736!
+const RIG_CEILING_Y = -362;      // Overhead dark anodized HV bus-bar suspension lattice
 
-// Gas-discharge optical color recipes (matching Scene 5A's multi-pass Gaussian bloom craft)
+const GAS_KEYS = Object.freeze(['indigo', 'violet', 'rose', 'cyan', 'magenta', 'gold']);
+
+// Gas-discharge optical color recipes (with exact RGB channels for true lit-tube atmospheric haze)
 const GAS_PALETTES = Object.freeze({
   violet: {
-    primary: '#B578FF',
-    core: '#F6EEFF',
-    body: '#D0A6FF',
-    bloom: '#8B46FF',
-    afterglow: '#5A28B8',
-    spec: '#C49BFF',
-    rgb: [181, 120, 255],
+    primary: '#B574FF',
+    core: '#F8F0FF',
+    body: '#D4AAFF',
+    bloom: '#8A42FF',
+    afterglow: '#5824B2',
+    spec: '#C8A0FF',
+    rgb: [181, 116, 255],
   },
   indigo: {
-    primary: '#8692FF',
-    core: '#EEF2FF',
-    body: '#B2BCFF',
-    bloom: '#5A62FF',
-    afterglow: '#3238A8',
-    spec: '#9BA8FF',
-    rgb: [134, 146, 255],
+    primary: '#7D92FF',
+    core: '#EEF3FF',
+    body: '#B0BEFF',
+    bloom: '#5464FF',
+    afterglow: '#303CA8',
+    spec: '#98AAFF',
+    rgb: [125, 146, 255],
   },
   magenta: {
     primary: '#FF3E9D',
-    core: '#FFF0F8',
-    body: '#FF84C2',
+    core: '#FFF2F9',
+    body: '#FF86C4',
     bloom: '#E61E88',
     afterglow: '#9E1454',
     spec: '#FF7EC0',
     rgb: [255, 62, 157],
   },
   rose: {
-    primary: '#FF6EB8',
-    core: '#FFF0F8',
-    body: '#FFA4D4',
-    bloom: '#DE429A',
-    afterglow: '#9A2264',
-    spec: '#FF98CE',
-    rgb: [255, 110, 184],
+    primary: '#FF7CC2',
+    core: '#FFF4FA',
+    body: '#FFB0DC',
+    bloom: '#E0489E',
+    afterglow: '#9A2468',
+    spec: '#FFA0D4',
+    rgb: [255, 124, 194],
   },
   gold: {
-    primary: '#FFC94A',
+    primary: '#FFC640',
     core: '#FFFBEB',
-    body: '#FFE08C',
-    bloom: '#FF981E',
-    afterglow: '#B55B10',
-    spec: '#FFD978',
-    rgb: [255, 201, 74],
+    body: '#FFDC82',
+    bloom: '#E88412',
+    afterglow: '#AD540C',
+    spec: '#FFD468',
+    rgb: [255, 198, 64],
   },
   cyan: {
-    primary: '#52EEFF',
-    core: '#F2FEFF',
-    body: '#9CF7FF',
-    bloom: '#22B8FF',
-    afterglow: '#1864B0',
-    spec: '#84F2FF',
-    rgb: [82, 238, 255],
+    primary: '#52F0FF',
+    core: '#F4FEFF',
+    body: '#A0F8FF',
+    bloom: '#20BCFF',
+    afterglow: '#1668B4',
+    spec: '#88F4FF',
+    rgb: [82, 240, 255],
   },
 });
 
-// Reusable deterministic offscreen reflection scratch buffer
+// Reusable deterministic caches
+const builtSculptureCache = new WeakMap();
+let fallbackSculpture = null;
 let matrixReflBuffer = null;
-let cachedTubes3D = null;
 let cachedRigGrid3D = null;
 
 function createOffscreenCanvas(w, h) {
@@ -110,199 +121,169 @@ function createOffscreenCanvas(w, h) {
   return c;
 }
 
-// --- Curve Sampling Helpers (Pure Deterministic Geometry) ---
-
-function sampleCubic(p0, p1, p2, p3, steps) {
-  const pts = [];
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const u = 1 - t;
-    const uu = u * u;
-    const tt = t * t;
-    pts.push([
-      uu * u * p0[0] + 3 * uu * t * p1[0] + 3 * u * tt * p2[0] + tt * t * p3[0],
-      uu * u * p0[1] + 3 * uu * t * p1[1] + 3 * u * tt * p2[1] + tt * t * p3[1],
-    ]);
+/**
+ * Resample a 2D polyline to at least `minSteps` evenly spaced arc-length vertices so every tube
+ * supports crisp 3D lightning Z-bends while keeping exact 2D fidelity at `yaw = 0°`!
+ */
+function resamplePolyline2D(pts, targetCount) {
+  const n = pts.length;
+  if (n < 2) return pts;
+  const cum = new Float64Array(n);
+  for (let i = 1; i < n; i++) {
+    cum[i] = cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
   }
-  return pts;
-}
+  const total = cum[n - 1];
+  if (total < 1e-5) return pts;
 
-function sampleQuad(p0, p1, p2, steps) {
-  const pts = [];
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const u = 1 - t;
-    pts.push([
-      u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0],
-      u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1],
-    ]);
-  }
-  return pts;
-}
-
-function joinCurves(segments) {
-  const out = [];
-  for (let s = 0; s < segments.length; s++) {
-    const seg = segments[s];
-    for (let i = s === 0 ? 0 : 1; i < seg.length; i++) {
-      out.push(seg[i]);
-    }
+  const count = Math.max(targetCount, n);
+  const out = new Array(count);
+  let seg = 0;
+  for (let i = 0; i < count; i++) {
+    const s = i / (count - 1);
+    const target = s * total;
+    while (seg < n - 2 && cum[seg + 1] < target) seg++;
+    const segLen = Math.max(1e-6, cum[seg + 1] - cum[seg]);
+    const f = clamp((target - cum[seg]) / segLen, 0, 1);
+    out[i] = {
+      u: lerp(pts[seg][0], pts[seg + 1][0], f),
+      v: lerp(pts[seg][1], pts[seg + 1][1], f),
+      s,
+    };
   }
   return out;
 }
 
-function mirrorPtsX(pts) {
-  return pts.map(([u, v]) => [-u, v]).reverse();
-}
-
-function sampleOvalArc(cx, cy, rx, ry, a0, a1, steps) {
-  const pts = [];
-  for (let i = 0; i <= steps; i++) {
-    const a = lerp(a0, a1, i / steps);
-    pts.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]);
-  }
-  return pts;
-}
-
 /**
- * Sample an authentic concave 4-pointed Gemini sparkle star (`✦`) as one sleek continuous bent-glass neon tube
- * with a tiny physical electrode gap near the lower-right cusp.
+ * Build deterministic 3D Radial-Z Lightning Sculpture from extracted `neon_cat_lineart` JSON.
+ * Every stroke stretches dramatically across `Z ∈ [-465, +465]` (`|ΔZ| = 480..900` world units)
+ * with 1–2 sharp angular lightning bends along the Sweet-Spot viewing ray!
  */
-function sampleGeminiStar(cx, cy, radius, rotRad, pinchRatio = 0.165, stepsPerArm = 11) {
-  const tips = [];
-  for (let k = 0; k < 4; k++) {
-    const a = rotRad + k * (Math.PI * 0.5);
-    tips.push([cx + Math.cos(a) * radius, cy + Math.sin(a) * radius]);
+function buildSculptureFromLineart(lineart) {
+  if (lineart && builtSculptureCache.has(lineart)) {
+    return builtSculptureCache.get(lineart);
   }
-  const pts = [];
-  for (let k = 0; k < 4; k++) {
-    const pStart = tips[k];
-    const pEnd = tips[(k + 1) % 4];
-    const midA = rotRad + (k + 0.5) * (Math.PI * 0.5);
-    const ctrl = [cx + Math.cos(midA) * radius * pinchRatio, cy + Math.sin(midA) * radius * pinchRatio];
-    const seg = sampleQuad(pStart, ctrl, pEnd, stepsPerArm);
-    for (let i = k === 0 ? 0 : 1; i < seg.length; i++) {
-      pts.push(seg[i]);
+  if (!lineart && fallbackSculpture) {
+    return fallbackSculpture;
+  }
+
+  const rawStrokes = lineart && Array.isArray(lineart.strokes) && lineart.strokes.length > 0
+    ? lineart.strokes
+    : [
+        // Minimal graceful fallback if asset JSON is unavailable
+        { id: 'fallback_earL', gas: 'violet', role: 'ear', lw: 1.0, arcPx: 140, pts: [[-0.6, -0.2], [-0.68, -0.85], [-0.2, -0.55]] },
+        { id: 'fallback_earR', gas: 'violet', role: 'ear', lw: 1.0, arcPx: 140, pts: [[0.2, -0.55], [0.68, -0.85], [0.6, -0.2]] },
+        { id: 'fallback_eyeL', gas: 'magenta', role: 'eyeL', lw: 1.1, arcPx: 90, pts: [[-0.4, 0.0], [-0.28, -0.1], [-0.14, 0.0]] },
+        { id: 'fallback_eyeR', gas: 'gold', role: 'eyeR', lw: 1.1, arcPx: 90, pts: [[0.14, 0.0], [0.28, -0.1], [0.4, 0.0]] },
+      ];
+
+  const totalCount = rawStrokes.length;
+
+  // Build 3D lightning-unprojected tubes
+  const tubes = rawStrokes.map((st, idx) => {
+    const gas = GAS_PALETTES[st.gas] ? st.gas : 'violet';
+    const pal = GAS_PALETTES[gas];
+    const scaled2D = st.pts.map(([nx, ny]) => [nx * PORTRAIT_HALF_SCALE, ny * PORTRAIT_HALF_SCALE]);
+
+    // Measure 2D stroke vertical & horizontal extent to assign diverse criss-crossing 3D lightning archetypes!
+    let minU = Infinity;
+    let maxU = -Infinity;
+    let minV = Infinity;
+    let maxV = -Infinity;
+    for (const [u, v] of scaled2D) {
+      if (u < minU) minU = u;
+      if (u > maxU) maxU = u;
+      if (v < minV) minV = v;
+      if (v > maxV) maxV = v;
     }
-  }
-  // Trim the last 2 points to leave an authentic ~4px glass electrode entry gap
-  return pts.slice(0, pts.length - 2);
-}
+    const spanV = maxV - minV;
+    const spanU = maxU - minU;
 
-/**
- * Build the 26 canonical 2D Gemini Cat-Head neon tubes and unproject every vertex
- * with exact perspective inverse math into deep 3D space (`Z ∈ [-360, +360]`).
- */
-function getAnamorphicTubes3D() {
-  if (cachedTubes3D) return cachedTubes3D;
+    // Subdivide so every tube supports crisp multi-elbow lightning Z-bends while keeping exact 2D fidelity at yaw=0°!
+    const targetVerts = clamp(Math.round(18 + (st.arcPx || 40) * 0.06), 18, 32);
+    const sampled = resamplePolyline2D(scaled2D, targetVerts);
 
-  // --- 1. Sculpted 2D Gemini Cat-Head Neon Artwork (u ∈ [-276, +276], v ∈ [-216, +158]) ---
-  const earLOuterPts = joinCurves([
-    sampleCubic([-148, -54], [-172, -112], [-176, -172], [-164, -206], 16),
-    sampleQuad([-164, -206], [-158, -217], [-146, -208], 6),
-    sampleCubic([-146, -208], [-116, -186], [-82, -156], [-54, -132], 14),
-  ]);
+    const h0 = hash1D(idx, 701);
+    const h1 = hash1D(idx, 709);
+    const h2 = hash1D(idx, 719);
+    const h3 = hash1D(idx, 727);
+    const h4 = hash1D(idx, 733);
+    const h5 = hash1D(idx, 739);
+    const h6 = hash1D(idx, 743);
+    const h7 = hash1D(idx, 751);
 
-  // Right ear leaves crisp ~12px optical jewelry clearance above the Gemini 4-point star hairpin at (+144, -76)!
-  const earROuterPts = joinCurves([
-    sampleCubic([54, -132], [82, -156], [116, -186], [146, -208], 14),
-    sampleQuad([146, -208], [158, -217], [164, -206], 6),
-    sampleCubic([164, -206], [171, -184], [169, -152], [158, -122], 12),
-  ]);
+    // 3 Diverse 3D Lightning Archetypes (breaks up parallel horizontal stripes into a true criss-crossing 3D web!):
+    //   - Archetype A (Steep Diagonal / Vertical-Slashing Beams): tall strokes (spanV >= 55px) use opposing
+    //     moderate-to-wide Z-slopes (`|ΔZ| = 150..420`) + varied zMid so they slash steeply at ±45°..±80°!
+    //   - Archetype B (Jagged Multi-Elbow Tesla Lightning Bolts): wide `|ΔZ| = 540..840` with 3–4 sharp
+    //     high-amplitude Z-reversal zigzags (`±190..310`) that crackle dramatically across the steep beams!
+    //   - Archetype C (Cross-Slashing Deep Diagonal Spears): alternating front-to-back & back-to-front steep diagonals!
+    const dir = idx % 2 === 0 ? 1 : -1;
+    let archetype = 'B';
+    let knots;
+    if (spanV >= 52 && h7 < 0.62) {
+      // Archetype A: Steep ±45°..±80° criss-crossing diagonal & vertical-slashing beam!
+      archetype = 'A';
+      const zMid = lerp(-320, 320, h0);
+      const halfDz = lerp(75, 225, h1);
+      const zS = clamp(zMid - dir * halfDz, -460, 460);
+      const zE = clamp(zMid + dir * halfDz, -460, 460);
+      const sMid = lerp(0.38, 0.64, h2);
+      const kink = (h3 > 0.5 ? 1 : -1) * lerp(95, 200, h4);
+      knots = [
+        [0, zS],
+        [sMid, clamp(lerp(zS, zE, sMid) + kink, -465, 465)],
+        [1, zE],
+      ];
+    } else if (h7 < 0.85 || spanV < 42) {
+      // Archetype B: Sharp 3-to-4-elbow Jagged Tesla Lightning Arc (`|ΔZ| = 540..860`)!
+      archetype = 'B';
+      const zS = dir * lerp(-460, -240, h0);
+      const zE = dir * lerp(240, 460, h1);
+      const s1 = lerp(0.18, 0.30, h2);
+      const s2 = lerp(0.42, 0.56, h3);
+      const s3 = lerp(0.68, 0.82, h4);
+      const sgn = h5 > 0.5 ? 1 : -1;
+      const z1 = clamp(lerp(zS, zE, s1) + sgn * lerp(190, 310, h6), -465, 465);
+      const z2 = clamp(lerp(zS, zE, s2) - sgn * lerp(190, 300, h2), -465, 465);
+      const z3 = clamp(lerp(zS, zE, s3) + sgn * lerp(175, 290, h3), -465, 465);
+      knots = [
+        [0, zS],
+        [s1, z1],
+        [s2, z2],
+        [s3, z3],
+        [1, zE],
+      ];
+    } else {
+      // Archetype C: Cross-slashing long diagonal spear with 2 sharp opposing bends!
+      archetype = 'C';
+      const zS = dir * lerp(-450, -190, h0);
+      const zE = dir * lerp(190, 450, h1);
+      const s1 = lerp(0.28, 0.44, h2);
+      const s2 = lerp(0.60, 0.78, h3);
+      const sgn = h4 > 0.5 ? 1 : -1;
+      knots = [
+        [0, zS],
+        [s1, clamp(lerp(zS, zE, s1) + sgn * lerp(180, 280, h5), -465, 465)],
+        [s2, clamp(lerp(zS, zE, s2) - sgn * lerp(165, 265, h6), -465, 465)],
+        [1, zE],
+      ];
+    }
 
-  const earLInnerPts = joinCurves([
-    sampleCubic([-134, -84], [-145, -118], [-148, -148], [-142, -166], 10),
-    sampleQuad([-142, -166], [-138, -172], [-131, -166], 4),
-    sampleCubic([-131, -166], [-116, -152], [-98, -136], [-82, -124], 10),
-  ]);
+    const zStart = knots[0][1];
+    const zEnd = knots[knots.length - 1][1];
+    const zSpan = Math.abs(zEnd - zStart) + (archetype === 'A' ? spanV * 1.4 : 0);
 
-  const earRInnerPts = joinCurves([
-    sampleCubic([82, -124], [98, -136], [116, -152], [131, -166], 10),
-    sampleQuad([131, -166], [138, -172], [142, -166], 4),
-    sampleCubic([142, -166], [146, -152], [144, -136], [139, -120], 8),
-  ]);
+    const evalLightningZ = (s) => {
+      for (let k = 0; k < knots.length - 1; k++) {
+        if (s <= knots[k + 1][0] || k === knots.length - 2) {
+          const frac = clamp((s - knots[k][0]) / Math.max(1e-4, knots[k + 1][0] - knots[k][0]), 0, 1);
+          return lerp(knots[k][1], knots[k + 1][1], frac);
+        }
+      }
+      return zEnd;
+    };
 
-  const crownTopPts = sampleQuad([-44, -134], [0, -144], [44, -134], 16);
-  // Dainty warm-rose cheek blush strokes tucked gently inward right below outer eye corners!
-  const blushLPts = sampleQuad([-114, 58], [-104, 55], [-95, 53], 8);
-  const blushRPts = sampleQuad([95, 53], [104, 55], [114, 58], 8);
-
-  const cheekLPts = sampleCubic([-154, -36], [-174, 18], [-158, 88], [-94, 126], 20);
-  const cheekRPts = sampleCubic([158, -24], [174, 24], [158, 88], [94, 126], 20);
-  const chinArcPts = sampleCubic([-78, 134], [-36, 156], [36, 156], [78, 134], 18);
-
-  // Iconic Gemini 4-pointed concave star logo hairpin (`✦`) + crisp satellite spark!
-  const geminiStarMainPts = sampleGeminiStar(144, -76, 37, -0.16, 0.165, 11);
-  const geminiStarSubPts = sampleGeminiStar(194, -124, 16, 0.18, 0.175, 8);
-
-  // Heterochromatic Eyes: Left = Electric Magenta (#FF3E9D), Right = Radiant Gold (#FFC94A)
-  const eyeLLashPts = joinCurves([
-    sampleQuad([-128, 4], [-118, 10], [-110, -2], 6), // Playful feline outer lash flick
-    sampleCubic([-110, -2], [-96, -24], [-56, -26], [-32, -2], 16),
-  ]);
-  const eyeLLowerPts = sampleCubic([-104, 38], [-84, 48], [-62, 48], [-42, 36], 14);
-  // Sleeker tall anime cat-eye oval (`rx = 15.8, ry = 19.5`) with top electrode break tucked behind upper lash!
-  const eyeLIrisPts = sampleOvalArc(-74, 12, 15.8, 19.5, -Math.PI * 0.36, Math.PI * 1.36, 28);
-
-  const eyeRLashPts = mirrorPtsX(eyeLLashPts);
-  const eyeRLowerPts = mirrorPtsX(eyeLLowerPts);
-  const eyeRIrisPts = sampleOvalArc(74, 12, 15.8, 19.5, -Math.PI * 0.36, Math.PI * 1.36, 28);
-
-  // Cute tiny inverted-triangle cat nose & `:3` / `ω` cat mouth
-  const nosePts = joinCurves([
-    sampleQuad([-9, 55], [0, 52], [9, 55], 6),
-    sampleQuad([9, 55], [5, 62], [0, 65], 6),
-    sampleQuad([0, 65], [-5, 62], [-8, 56], 6),
-  ]);
-  const mouthOmegaPts = joinCurves([
-    sampleCubic([-34, 82], [-28, 102], [-6, 100], [0, 78], 14),
-    sampleCubic([0, 78], [6, 100], [28, 102], [34, 82], 14),
-  ]);
-
-  // 3 + 3 Crisp Cat Whiskers
-  const whiskerL1Pts = sampleQuad([-182, 18], [-224, 10], [-268, 4], 12);
-  const whiskerL2Pts = sampleQuad([-186, 52], [-232, 52], [-276, 56], 12);
-  const whiskerL3Pts = sampleQuad([-176, 84], [-218, 94], [-258, 106], 12);
-  const whiskerR1Pts = mirrorPtsX(whiskerL1Pts);
-  const whiskerR2Pts = mirrorPtsX(whiskerL2Pts);
-  const whiskerR3Pts = mirrorPtsX(whiskerL3Pts);
-
-  // --- 2. 26-Tube Manifest with Wide 3D Depth Distribution (`Z ∈ [-355, +355]`) ---
-  // Adjacent facial strokes are assigned wildly opposing Z planes + smooth 3D Z curvature
-  // so at `yaw = -68°`, the sculpture reads as a pure abstract 3D neon circuit matrix!
-  const defs = [
-    { id: 'ear_L_outer', pts2D: earLOuterPts, gas: 'violet', zBase: 320, zCurve: -55, lw: 1.08, role: 'ear' },
-    { id: 'ear_R_outer', pts2D: earROuterPts, gas: 'violet', zBase: -295, zCurve: 50, lw: 1.08, role: 'ear' },
-    { id: 'ear_L_inner', pts2D: earLInnerPts, gas: 'rose', zBase: -210, zCurve: 35, lw: 0.90, role: 'ear' },
-    { id: 'ear_R_inner', pts2D: earRInnerPts, gas: 'rose', zBase: 265, zCurve: -40, lw: 0.90, role: 'ear' },
-    { id: 'crown_top', pts2D: crownTopPts, gas: 'indigo', zBase: 145, zCurve: -45, lw: 0.96, role: 'face' },
-    { id: 'blush_L', pts2D: blushLPts, gas: 'rose', zBase: -340, zCurve: 20, lw: 0.68, role: 'blush' },
-    { id: 'blush_R', pts2D: blushRPts, gas: 'rose', zBase: 215, zCurve: -20, lw: 0.68, role: 'blush' },
-    { id: 'cheek_L', pts2D: cheekLPts, gas: 'indigo', zBase: -165, zCurve: 65, lw: 1.05, role: 'face' },
-    { id: 'cheek_R', pts2D: cheekRPts, gas: 'indigo', zBase: 285, zCurve: -60, lw: 1.05, role: 'face' },
-    { id: 'chin_arc', pts2D: chinArcPts, gas: 'indigo', zBase: -355, zCurve: 45, lw: 1.02, role: 'face' },
-    { id: 'gemini_star_main', pts2D: geminiStarMainPts, gas: 'cyan', zBase: 355, zCurve: -18, lw: 1.06, role: 'star' },
-    { id: 'gemini_star_sub', pts2D: geminiStarSubPts, gas: 'cyan', zBase: -250, zCurve: 16, lw: 0.86, role: 'star' },
-    { id: 'eye_L_lash', pts2D: eyeLLashPts, gas: 'magenta', zBase: -225, zCurve: 35, lw: 1.16, role: 'eyeL' },
-    { id: 'eye_L_lower', pts2D: eyeLLowerPts, gas: 'magenta', zBase: 185, zCurve: -25, lw: 0.90, role: 'eyeL' },
-    { id: 'eye_L_iris', pts2D: eyeLIrisPts, gas: 'magenta', zBase: 95, zCurve: -26, lw: 1.08, role: 'eyeL' },
-    { id: 'eye_R_lash', pts2D: eyeRLashPts, gas: 'gold', zBase: 250, zCurve: -35, lw: 1.16, role: 'eyeR' },
-    { id: 'eye_R_lower', pts2D: eyeRLowerPts, gas: 'gold', zBase: -185, zCurve: 30, lw: 0.90, role: 'eyeR' },
-    { id: 'eye_R_iris', pts2D: eyeRIrisPts, gas: 'gold', zBase: -110, zCurve: 26, lw: 1.08, role: 'eyeR' },
-    { id: 'nose', pts2D: nosePts, gas: 'rose', zBase: 310, zCurve: -14, lw: 0.88, role: 'mouth' },
-    { id: 'mouth_omega', pts2D: mouthOmegaPts, gas: 'rose', zBase: -315, zCurve: 40, lw: 1.02, role: 'mouth' },
-    { id: 'whisker_L1', pts2D: whiskerL1Pts, gas: 'cyan', zBase: 340, zCurve: -40, lw: 0.88, role: 'whisker' },
-    { id: 'whisker_L2', pts2D: whiskerL2Pts, gas: 'violet', zBase: -275, zCurve: 45, lw: 0.88, role: 'whisker' },
-    { id: 'whisker_L3', pts2D: whiskerL3Pts, gas: 'cyan', zBase: 125, zCurve: -35, lw: 0.88, role: 'whisker' },
-    { id: 'whisker_R1', pts2D: whiskerR1Pts, gas: 'cyan', zBase: -335, zCurve: 40, lw: 0.88, role: 'whisker' },
-    { id: 'whisker_R2', pts2D: whiskerR2Pts, gas: 'violet', zBase: 230, zCurve: -45, lw: 0.88, role: 'whisker' },
-    { id: 'whisker_R3', pts2D: whiskerR3Pts, gas: 'cyan', zBase: -140, zCurve: 35, lw: 0.88, role: 'whisker' },
-  ];
-
-  // --- 3. Exact Perspective Unprojection into World 3D Space ---
-  // Invariant: at Sweet Spot camera C = (0, 0, SWEET_DIST), every point projects back to EXACT (u, v)!
-  cachedTubes3D = defs.map((def, idx) => {
-    const n = def.pts2D.length;
+    const n = sampled.length;
     const pts3D = new Array(n);
     const refl3D = new Array(n);
     let sumX = 0;
@@ -310,69 +291,172 @@ function getAnamorphicTubes3D() {
     let sumZ = 0;
 
     for (let i = 0; i < n; i++) {
-      const s = n > 1 ? i / (n - 1) : 0;
-      const [u, v] = def.pts2D[i];
-      const z = def.zBase + def.zCurve * Math.sin(s * Math.PI);
-      const scale = (SWEET_DIST - z) / BASE_FOCAL;
-      const x = u * scale;
-      const y = v * scale;
+      const { u, v, s } = sampled[i];
+      const z = evalLightningZ(s);
+      // EXACT PERSPECTIVE UNPROJECTION: projects back to EXACT (u, v) at yaw=0, pitch=0, dist=SWEET_DIST!
+      const sc = (SWEET_DIST - z) / BASE_FOCAL;
+      const x = u * sc;
+      const y = v * sc;
       pts3D[i] = [x, y, z];
-      // Exact mirror image across horizontal obsidian floor plane Y = FLOOR_WORLD_Y
       refl3D[i] = [x, 2 * FLOOR_WORLD_Y - y, z];
       sumX += x;
       sumY += y;
       sumZ += z;
     }
 
+    const bend3D = [];
+    for (let k = 1; k < knots.length - 1; k++) {
+      const bi = Math.max(1, Math.min(n - 2, Math.round(knots[k][0] * (n - 1))));
+      bend3D.push(pts3D[bi]);
+    }
+
     const startPt = pts3D[0];
     const endPt = pts3D[n - 1];
-    const cx = sumX / n;
-    const cy = sumY / n;
-    const cz = sumZ / n;
 
-    // Suspension dropper anchors straight up to the overhead bus-bar matrix (`Y = RIG_CEILING_Y`)
-    const hangers = [
-      { bottom: startPt, top: [startPt[0], RIG_CEILING_Y, startPt[2]] },
-      { bottom: endPt, top: [endPt[0], RIG_CEILING_Y, endPt[2]] },
-    ];
+    // Assign deterministic convergence wave (0..5 for non-eyes, wave 6 = EYES LAST at 107.85s!)
+    let wave = 0;
+    if (st.role === 'eyeL' || st.role === 'eyeR') {
+      wave = 6; // Dramatic final heterochromatic eye ignition right at sweet-spot lock!
+    } else if (st.role === 'star') {
+      wave = idx % 2 === 0 ? 1 : 3;
+    } else if (st.role === 'ear') {
+      wave = idx % 3 === 0 ? 0 : idx % 3 === 1 ? 2 : 4;
+    } else if (st.role === 'mouth' || st.role === 'blush') {
+      wave = 5;
+    } else if (st.role === 'hands') {
+      wave = 3 + (idx % 3); // waves 3..5
+    } else {
+      wave = Math.floor(hash1D(idx, 811) * 6); // spread hair evenly across waves 0..5
+    }
 
     return {
       index: idx,
-      id: def.id,
-      gas: def.gas,
-      palette: GAS_PALETTES[def.gas],
-      lw: def.lw,
-      role: def.role,
+      id: st.id,
+      gas,
+      palette: pal,
+      role: st.role || 'hair',
+      lw: st.lw || 0.96,
+      arcPx: st.arcPx || 40,
+      zSpan,
+      archetype,
+      wave,
+      waveJitter: hash1D(idx, 829) * 0.24,
       pts3D,
       refl3D,
-      center3D: [cx, cy, cz],
-      hangers,
+      center3D: [sumX / n, sumY / n, sumZ / n],
+      bend3D,
+      hangers: [
+        { bottom: startPt, top: [startPt[0], RIG_CEILING_Y, startPt[2]] },
+        { bottom: endPt, top: [endPt[0], RIG_CEILING_Y, endPt[2]] },
+      ],
+      isStructuralGlass: false,
+      hasHanger: false,
     };
   });
 
-  return cachedTubes3D;
+  // Curate 58 architectural dark-glass tubes balancing ALL 3 directional archetypes (steep diagonals + jagged bolts!)
+  const bySpan = [...tubes].sort((a, b) => b.zSpan - a.zSpan || b.arcPx - a.arcPx);
+  const archA = bySpan.filter((tb) => tb.archetype === 'A');
+  const archBC = bySpan.filter((tb) => tb.archetype !== 'A');
+  const curated = [];
+  for (let i = 0; i < 32; i++) {
+    if (i < archA.length) curated.push(archA[i]);
+    if (i < archBC.length) curated.push(archBC[i]);
+  }
+  for (let i = 0; i < Math.min(58, curated.length); i++) {
+    curated[i].isStructuralGlass = true;
+    if (i < 26) curated[i].hasHanger = true;
+  }
+
+  // Build color-balanced pools split by archetype so every trance cue pairs a JAGGED TESLA BOLT with a STEEP CROSS-SLASHING BEAM!
+  const poolsByGas = { magenta: [], cyan: [], gold: [], violet: [], rose: [], indigo: [] };
+  const steepByGas = { magenta: [], cyan: [], gold: [], violet: [], rose: [], indigo: [] };
+  for (const tb of bySpan) {
+    poolsByGas[tb.gas].push(tb.index);
+    if (tb.archetype === 'A') steepByGas[tb.gas].push(tb.index);
+  }
+  const pickBolt = (gasName, rank, preferSteep = false) => {
+    const arr = preferSteep && steepByGas[gasName].length > 0 ? steepByGas[gasName] : poolsByGas[gasName];
+    if (arr && arr.length > 0) return arr[rank % arr.length];
+    return bySpan[rank % bySpan.length].index;
+  };
+
+  // Phase 1 (`96.28s – 103.65s`): Beat-locked 1–3 CRISS-CROSSING LIGHTNING BOLTS per audio peak!
+  // Pairs jagged Tesla Z-bolts with steep ±55° diagonal beams so the matrix crackles in ALL directions!
+  const tranceCues = [
+    // 96.28s kick (rms=0.83) — FIRST 2 blazing criss-crossing beams right inside the seamless camera glide!
+    { start: 96.28, end: 97.02, indices: [pickBolt('cyan', 0, false), pickBolt('violet', 0, true)] },
+    { start: 97.00, end: 97.46, indices: [pickBolt('magenta', 0, false)] },
+    // 97.47s peak (rms=0.96)
+    { start: 97.47, end: 97.96, indices: [pickBolt('magenta', 1, false), pickBolt('gold', 0, false), pickBolt('violet', 1, true)] },
+    // 97.93s peak (rms=0.94)
+    { start: 97.93, end: 98.54, indices: [pickBolt('cyan', 1, false), pickBolt('rose', 0, true)] },
+    // 98.52s — crisp criss-crossing magenta bolt + steep indigo slash!
+    { start: 98.52, end: 99.28, indices: [pickBolt('indigo', 0, true), pickBolt('magenta', 2, false)] },
+    // 99.32s peak (rms=0.91)
+    { start: 99.32, end: 99.96, indices: [pickBolt('violet', 2, true), pickBolt('cyan', 2, false)] },
+    // 100.00s peak (rms=0.94) — blazing gold jagged arc crossing steep violet + cyan!
+    { start: 100.00, end: 100.64, indices: [pickBolt('gold', 1, false), pickBolt('cyan', 3, true)] },
+    { start: 100.62, end: 101.20, indices: [pickBolt('rose', 1, true), pickBolt('violet', 3, false)] },
+    { start: 101.18, end: 101.66, indices: [pickBolt('magenta', 3, false), pickBolt('indigo', 1, true)] },
+    // 101.65s–103.65s ("the trance, the trance"): accelerating 2–3 criss-crossing high-voltage lightning bolts!
+    { start: 101.65, end: 102.12, indices: [pickBolt('violet', 4, true), pickBolt('gold', 2, false)] },
+    { start: 102.10, end: 102.58, indices: [pickBolt('magenta', 0, false), pickBolt('gold', 3, false), pickBolt('cyan', 0, true)] },
+    { start: 102.56, end: 103.00, indices: [pickBolt('indigo', 2, true), pickBolt('rose', 2, false), pickBolt('violet', 5, true)] },
+    { start: 102.98, end: 103.38, indices: [pickBolt('cyan', 4, false), pickBolt('magenta', 4, false), pickBolt('gold', 4, true)] },
+    { start: 103.36, end: 103.70, indices: [pickBolt('violet', 6, true), pickBolt('rose', 3, true), pickBolt('cyan', 5, false)] },
+  ];
+
+  // Reverse lookup: tube index -> list of trance cues activating it
+  const tubeTranceCues = Array.from({ length: totalCount }, () => []);
+  for (let c = 0; c < tranceCues.length; c++) {
+    for (const idx of tranceCues[c].indices) {
+      tubeTranceCues[idx].push(tranceCues[c]);
+    }
+  }
+
+  // Exact anchor coordinates for radiant 4-point star flares (`✦`) at sweet-spot lock
+  const rawAnchors = lineart?.anchors || {
+    leftEye: { u: -0.21, v: 0.10 },
+    rightEye: { u: 0.24, v: 0.01 },
+    bigStar: { u: 0.49, v: -0.35 },
+    smallStar: { u: 0.40, v: -0.18 },
+    chestStar: { u: 0.11, v: 0.82 },
+  };
+  const makeAnchor3D = (a, z) => {
+    const sc = (SWEET_DIST - z) / BASE_FOCAL;
+    return [a.u * PORTRAIT_HALF_SCALE * sc, a.v * PORTRAIT_HALF_SCALE * sc, z];
+  };
+  const anchors3D = {
+    leftEye: makeAnchor3D(rawAnchors.leftEye, 110),
+    rightEye: makeAnchor3D(rawAnchors.rightEye, -110),
+    bigStar: makeAnchor3D(rawAnchors.bigStar, 320),
+    smallStar: makeAnchor3D(rawAnchors.smallStar, -220),
+    chestStar: makeAnchor3D(rawAnchors.chestStar, 260),
+  };
+
+  const sculpture = { tubes, tubeTranceCues, anchors3D, totalCount };
+  if (lineart) {
+    builtSculptureCache.set(lineart, sculpture);
+  } else {
+    fallbackSculpture = sculpture;
+  }
+  return sculpture;
 }
 
 /**
- * Build subtle overhead metallic HV bus-bar suspension frame lines (`Y = RIG_CEILING_Y`)
- * so the scrambled side view reads unmistakably as a suspended 3D neon circuit matrix!
+ * Subtle overhead dark anodized metallic HV bus-bar suspension frame (`Y = RIG_CEILING_Y`)
  */
 function getOverheadRigGrid3D() {
   if (cachedRigGrid3D) return cachedRigGrid3D;
   const lines = [];
-  const xs = [-360, -180, 0, 180, 360];
-  const zs = [-380, -190, 0, 190, 380];
-  for (const z of zs) {
-    lines.push({ a: [-380, RIG_CEILING_Y, z], b: [380, RIG_CEILING_Y, z] });
-  }
-  for (const x of xs) {
-    lines.push({ a: [x, RIG_CEILING_Y, -400], b: [x, RIG_CEILING_Y, 400] });
-  }
+  const xs = [-420, -210, 0, 210, 420];
+  const zs = [-460, -230, 0, 230, 460];
+  for (const z of zs) lines.push({ a: [-440, RIG_CEILING_Y, z], b: [440, RIG_CEILING_Y, z] });
+  for (const x of xs) lines.push({ a: [x, RIG_CEILING_Y, -470], b: [x, RIG_CEILING_Y, 470] });
   const nodes = [];
   for (const x of xs) {
-    for (const z of zs) {
-      nodes.push([x, RIG_CEILING_Y, z]);
-    }
+    for (const z of zs) nodes.push([x, RIG_CEILING_Y, z]);
   }
   cachedRigGrid3D = { lines, nodes };
   return cachedRigGrid3D;
@@ -380,34 +464,40 @@ function getOverheadRigGrid3D() {
 
 // --- Exact 3D Orbiting Camera Math (Y-Down Right-Handed Basis) ---
 
-function buildOrbitCamera(yawRad, pitchRad, dist, focal, cx, cy) {
+function buildOrbitCamera(yawRad, pitchRad, rollRad, dist, focal, cx, cy) {
   const cosP = Math.cos(pitchRad);
   const sinP = Math.sin(pitchRad);
   const cosY = Math.cos(yawRad);
   const sinY = Math.sin(yawRad);
 
-  // Camera position orbiting origin (positive pitch elevates camera upward => negative Y in screen Y-down coords)
   const camX = dist * sinY * cosP;
   const camY = -dist * sinP;
   const camZ = dist * cosY * cosP;
 
-  // Forward points from camera toward origin
   const fx = -sinY * cosP;
   const fy = sinP;
   const fz = -cosY * cosP;
 
-  // Right = normalize(forward x worldDown), where worldDown = (0, 1, 0)
-  let rx = -fz;
-  let ry = 0;
-  let rz = fx;
-  const rLen = Math.hypot(rx, ry, rz) || 1;
-  rx /= rLen;
-  rz /= rLen;
+  let rx0 = -fz;
+  let ry0 = 0;
+  let rz0 = fx;
+  const rLen = Math.hypot(rx0, ry0, rz0) || 1;
+  rx0 /= rLen;
+  rz0 /= rLen;
 
-  // Down = right x forward (gives exact (0, 1, 0) at yaw=0, pitch=0!)
-  const dx = ry * fz - rz * fy;
-  const dy = rz * fx - rx * fz;
-  const dz = rx * fy - ry * fx;
+  const dx0 = ry0 * fz - rz0 * fy;
+  const dy0 = rz0 * fx - rx0 * fz;
+  const dz0 = rx0 * fy - ry0 * fx;
+
+  // Apply smooth camera roll (0.0° at sweet spot => exact identity!)
+  const cosR = Math.cos(rollRad);
+  const sinR = Math.sin(rollRad);
+  const rx = rx0 * cosR + dx0 * sinR;
+  const ry = ry0 * cosR + dy0 * sinR;
+  const rz = rz0 * cosR + dz0 * sinR;
+  const dx = -rx0 * sinR + dx0 * cosR;
+  const dy = -ry0 * sinR + dy0 * cosR;
+  const dz = -rz0 * sinR + dz0 * cosR;
 
   return {
     camX,
@@ -416,9 +506,6 @@ function buildOrbitCamera(yawRad, pitchRad, dist, focal, cx, cy) {
     focal,
     cx,
     cy,
-    yawRad,
-    pitchRad,
-    dist,
     project(pt) {
       const vx = pt[0] - camX;
       const vy = pt[1] - camY;
@@ -426,14 +513,14 @@ function buildOrbitCamera(yawRad, pitchRad, dist, focal, cx, cy) {
       const xCam = vx * rx + vy * ry + vz * rz;
       const yCam = vx * dx + vy * dy + vz * dz;
       const zCam = vx * fx + vy * fy + vz * fz;
-      const safeZ = Math.max(80, zCam);
+      const safeZ = Math.max(90, zCam);
       const scale = focal / safeZ;
       return {
         x: cx + xCam * scale,
         y: cy + yCam * scale,
         zCam,
         scale,
-        visible: zCam > 80,
+        visible: zCam > 90,
       };
     },
   };
@@ -443,64 +530,68 @@ function buildOrbitCamera(yawRad, pitchRad, dist, focal, cx, cy) {
  * Deterministic 3D Orbital Camera Choreography (`95.60s – 111.05s`)
  */
 function computeMatrixCameraParams(t, beat) {
-  let yawDeg = -68.0;
-  let pitchDeg = 11.2;
-  let dist = 1350;
+  let yawDeg = -72.0;
+  let pitchDeg = 12.2;
+  let rollDeg = -10.5;
+  let dist = 1420;
   let focal = BASE_FOCAL;
   let vibX = 0;
   let vibY = 0;
 
   if (t < 96.28) {
-    // Pre-mounted unlit darkroom sculpture waiting at scrambled sculptural angle
-    yawDeg = -68.5;
-    pitchDeg = 11.4;
-    dist = 1350;
+    yawDeg = -72.5;
+    pitchDeg = 12.4;
+    rollDeg = -10.5;
+    dist = 1420;
   } else if (t < 103.72) {
-    // Phase 1 ("S to M / enter the trance"): Hold scrambled sculptural vantage with slow living 3D drift
+    // Phase 1 ("S to M / enter the trance"): Dynamic angled 3D vantage so lightning tubes slash diagonally across the darkroom!
     const p = clamp((t - 96.28) / (103.72 - 96.28), 0, 1);
-    const drift = Math.sin((t - 96.28) * 0.72) * 1.35;
-    yawDeg = lerp(-68.5, -58.0, easeInOutCubic(p)) + drift;
-    pitchDeg = lerp(11.4, 9.0, p) + Math.cos((t - 96.28) * 0.58) * 0.45;
-    dist = lerp(1350, 1300, p);
-  } else if (t < 108.08) {
-    // Phase 2 ("If I can feel your VIBRATIONS"): Grand 3D Orbital Sweep gliding seamlessly into exact 0.0° lock!
-    const p = clamp((t - 103.72) / (108.08 - 103.72), 0, 1);
-    // Pure cinematic S-curve so 107.40s holds dramatic ~-4.5° pre-lock tension before clicking dead-on at 107.95s!
+    const drift = Math.sin((t - 96.28) * 0.72) * 1.45;
+    yawDeg = lerp(-72.5, -60.0, easeInOutCubic(p)) + drift;
+    pitchDeg = lerp(12.4, 9.6, p) + Math.cos((t - 96.28) * 0.58) * 0.45;
+    rollDeg = lerp(-10.5, -7.2, easeInOutCubic(p)) + Math.sin((t - 96.28) * 0.45) * 0.8;
+    dist = lerp(1420, 1380, p);
+  } else if (t < 108.06) {
+    // Phase 2 ("If I can feel your VIBRATIONS"): Grand 3D Orbital Sweep folding 600px lightning spears into anime lineart!
+    const p = clamp((t - 103.72) / (108.06 - 103.72), 0, 1);
     const orbitEase = easeInOutCubic(p);
-    yawDeg = lerp(-58.0, 0.0, orbitEase);
-    pitchDeg = lerp(9.0, 0.0, orbitEase);
-    dist = lerp(1300, SWEET_DIST, orbitEase);
+    yawDeg = lerp(-60.0, 0.0, orbitEase);
+    pitchDeg = lerp(9.6, 0.0, orbitEase);
+    rollDeg = lerp(-7.2, 0.0, orbitEase);
+    dist = lerp(1380, SWEET_DIST, orbitEase);
 
-    // Subtle resonant tactile vibration tremor right on major Chorus 2 kicks ("VIBRATIONS")
+    // Subtle resonant kick vibration tremor echoing "VIBRATIONS"
     const vibKicks = [103.72, 105.08, 106.00, 106.92];
     let vibEnv = 0;
     for (let i = 0; i < vibKicks.length; i++) {
       const dt = t - vibKicks[i];
-      if (dt >= 0 && dt < 0.32) {
+      if (dt >= 0 && dt < 0.30) {
         vibEnv = Math.max(vibEnv, Math.exp(-dt / 0.095));
       }
     }
-    const vibDamp = 1 - smoothstep(107.45, 108.05, t);
-    vibX = Math.sin(t * 78.0) * 1.4 * vibEnv * vibDamp;
-    vibY = Math.cos(t * 92.0) * 1.1 * vibEnv * vibDamp;
+    const vibDamp = 1 - smoothstep(107.40, 108.00, t);
+    vibX = Math.sin(t * 78.0) * 1.35 * vibEnv * vibDamp;
+    vibY = Math.cos(t * 92.0) * 1.05 * vibEnv * vibDamp;
   } else {
-    // Phase 3 ("Then I can finally be COMPLETION"): EXACT SWEET-SPOT LOCK (`yaw = 0.0°, pitch = 0.0°`)!
+    // Phase 3 ("Then I can finally be COMPLETION"): EXACT SWEET-SPOT LOCK (`yaw = 0.0°, pitch = 0.0°, roll = 0.0°`)!
     yawDeg = 0.0;
     pitchDeg = 0.0;
+    rollDeg = 0.0;
     dist = SWEET_DIST;
-    // Uniform focal breathing on kicks preserves 100.00% exact 2D anamorphic alignment!
     const completionPunch =
-      (t >= 108.32 ? Math.exp(-(t - 108.32) / 0.24) * 18 : 0) +
-      (t >= 109.72 ? Math.exp(-(t - 109.72) / 0.20) * 10 : 0) +
-      beat.pulse * 5.5;
+      (t >= 108.32 ? Math.exp(-(t - 108.32) / 0.24) * 16 : 0) +
+      (t >= 109.72 ? Math.exp(-(t - 109.72) / 0.20) * 9 : 0) +
+      beat.pulse * 4.5;
     focal = BASE_FOCAL + completionPunch;
   }
 
   return {
     yawDeg,
     pitchDeg,
+    rollDeg,
     yawRad: (yawDeg * Math.PI) / 180,
     pitchRad: (pitchDeg * Math.PI) / 180,
+    rollRad: (rollDeg * Math.PI) / 180,
     dist,
     focal,
     vibX,
@@ -509,80 +600,23 @@ function computeMatrixCameraParams(t, beat) {
   };
 }
 
-// --- Beat-Locked Real-Audio Tube Sequencer (`96.28s – 111.05s`) ---
-
-// Phase 1 (`96.28s – 103.65s`): STRICTLY 1–2 tubes lit at a time (2–3 in final trance build `101.6–103.65s`),
-// cycling across magenta, cyan, violet, gold, and wide 3D depths so the cat head stays 100% hidden!
-const TRANCE_CUES = Object.freeze([
-  // 96.28s kick (rms=0.83) — FIRST HV strike right inside the seamless camera glide!
-  { start: 96.28, end: 97.02, ids: ['gemini_star_main', 'cheek_L'] },
-  { start: 97.00, end: 97.46, ids: ['eye_L_lash'] },
-  // 97.47s peak (rms=0.96)
-  { start: 97.47, end: 97.96, ids: ['ear_L_outer', 'eye_R_iris'] },
-  // 97.93s peak (rms=0.94)
-  { start: 97.93, end: 98.54, ids: ['whisker_R2', 'mouth_omega'] },
-  // 98.52s — crisp 2-tube magenta + indigo sculptural chord
-  { start: 98.52, end: 99.28, ids: ['cheek_R', 'eye_L_iris'] },
-  // 99.32s peak (rms=0.91)
-  { start: 99.32, end: 99.96, ids: ['ear_R_outer', 'whisker_L1'] },
-  // 100.00s peak (rms=0.94) — blazing gold + cyan sculptural contrast
-  { start: 100.00, end: 100.64, ids: ['eye_R_lash', 'gemini_star_main'] },
-  { start: 100.62, end: 101.20, ids: ['chin_arc', 'ear_L_inner'] },
-  { start: 101.18, end: 101.66, ids: ['eye_L_lash', 'whisker_R1'] },
-  // 101.65s–103.65s ("the trance, the trance"): slightly faster 2–3 tube kinetic build!
-  { start: 101.65, end: 102.12, ids: ['ear_L_outer', 'nose'] },
-  { start: 102.10, end: 102.58, ids: ['eye_L_iris', 'eye_R_iris', 'crown_top'] },
-  { start: 102.56, end: 103.00, ids: ['cheek_L', 'whisker_R2', 'ear_R_inner'] },
-  { start: 102.98, end: 103.38, ids: ['gemini_star_main', 'mouth_omega', 'ear_R_outer'] },
-  { start: 103.36, end: 103.70, ids: ['eye_R_lash', 'cheek_R', 'whisker_L2'] },
+// 7 Kick-Locked Convergence Waves (Wave 0..5 across non-eyes, Wave 6 = Heterochromatic Eyes LAST at 107.85s!)
+const WAVE_START_TIMES = Object.freeze([
+  103.72, // Wave 0: Chorus 2 drop kick (rms=0.95)
+  104.63, // Wave 1: Kick (rms=0.86)
+  105.08, // Wave 2: Kick (rms=0.94)
+  106.00, // Wave 3: Kick (rms=0.86)
+  106.92, // Wave 4: Kick (rms=0.90)
+  107.38, // Wave 5: Pre-lock kick (rms=0.83) -> 90%+ lit, ONLY heterochromatic eyes held dark!
+  107.85, // Wave 6: COMPLETION Lock Peak (rms=0.92) -> Magenta Left Eye & Gold Right Eye IGNITE!
 ]);
 
-// Phase 2 & 3 (`103.72s – 111.05s`): Progressive kick-locked lock-in (`4 → 7 → 11 → 16 → 21 → 24 → 26`)!
-// Heterochromatic iris cores (`eye_L_iris`, `eye_R_iris`) ignite LAST right on `107.85s` as sweet-spot locks!
-const CONVERGENCE_IGNITION_TIME = Object.freeze({
-  // Wave 1 — 103.72s (Chorus 2 Drop Kick, rms=0.95): 4 tubes
-  ear_L_outer: 103.72,
-  ear_R_outer: 103.74,
-  cheek_L: 103.75,
-  cheek_R: 103.76,
-  // Wave 2 — 104.63s (Kick, rms=0.86): +3 => 7 tubes
-  crown_top: 104.63,
-  chin_arc: 104.65,
-  gemini_star_main: 104.66,
-  // Wave 3 — 105.08s (Kick, rms=0.94): +4 => 11 tubes
-  eye_L_lash: 105.08,
-  eye_R_lash: 105.10,
-  whisker_L1: 105.12,
-  whisker_R1: 105.13,
-  // Wave 4 — 106.00s (Kick, rms=0.86): +5 => 16 tubes
-  ear_L_inner: 106.00,
-  ear_R_inner: 106.02,
-  blush_L: 106.04,
-  blush_R: 106.05,
-  gemini_star_sub: 106.07,
-  // Wave 5 — 106.92s (Kick, rms=0.90): +5 => 21 tubes
-  eye_L_lower: 106.92,
-  eye_R_lower: 106.94,
-  whisker_L2: 106.95,
-  whisker_R2: 106.96,
-  nose: 106.98,
-  // Wave 6 — 107.38s (Kick, rms=0.83): +3 => 24 tubes
-  whisker_L3: 107.38,
-  whisker_R3: 107.39,
-  mouth_omega: 107.40,
-  // Wave 7 — 107.85s (COMPLETION Lock Peak, rms=0.92): Heterochromatic iris cores ignite -> 26/26 FULL!
-  eye_L_iris: 107.85,
-  eye_R_iris: 107.87,
-});
-
 /**
- * Compute authentic HV neon gas-discharge power envelope for a single activation window `[tStart, tEnd]`
- * (HV ballast strike flicker + fast plasma travel sweep + 120Hz hum + 0.24s plasma afterglow decay).
+ * Authentic HV neon gas-discharge power envelope (ballast strike flicker + fast plasma lightning sweep + 0.24s afterglow)
  */
 function evalPulseEnvelope(t, tStart, tEnd, seed, hum, beatPulse) {
   if (t < tStart) return null;
 
-  // After power-cut -> realistic ~0.24s plasma afterglow decay
   if (t >= tEnd) {
     const dtOff = t - tEnd;
     if (dtOff > 0.34) return null;
@@ -602,23 +636,23 @@ function evalPulseEnvelope(t, tStart, tEnd, seed, hum, beatPulse) {
   let spark = 0;
   let afterglow = 0;
 
-  // Crisp 2-pulse HV ballast strike flicker + fast plasma sweep (~0.11s)
-  if (dt < 0.030) {
-    glow = 1.12;
-    sweep = clamp(dt / 0.042, 0.36, 0.76);
+  // Crisp 2-pulse HV lightning strike flicker + fast plasma travel sweep along the 600px bolt (~0.11s)
+  if (dt < 0.032) {
+    glow = 1.18;
+    sweep = clamp(dt / 0.044, 0.32, 0.76);
     spark = 1.0;
   } else if (dt < 0.058) {
     glow = 0.28 + (seed % 3) * 0.06;
     sweep = 0.74;
     afterglow = 0.42;
-  } else if (dt < 0.105) {
-    const p = (dt - 0.058) / 0.047;
-    glow = lerp(1.24, 1.04, easeOutCubic(p));
+  } else if (dt < 0.110) {
+    const p = (dt - 0.058) / 0.052;
+    glow = lerp(1.28, 1.04, easeOutCubic(p));
     sweep = lerp(0.72, 1.0, easeOutCubic(p));
-    spark = (1 - p) * 0.75;
+    spark = (1 - p) * 0.85;
   } else {
-    const settle = Math.exp(-(dt - 0.105) / 0.22) * 0.14;
-    glow = (0.96 + settle + beatPulse * 0.09) * hum;
+    const settle = Math.exp(-(dt - 0.110) / 0.22) * 0.15;
+    glow = (0.96 + settle + beatPulse * 0.08) * hum;
     sweep = 1.0;
   }
 
@@ -626,19 +660,18 @@ function evalPulseEnvelope(t, tStart, tEnd, seed, hum, beatPulse) {
 }
 
 /**
- * Compute power states for all 26 tubes at exact timestamp `t` (pure function!)
+ * Compute power states for every tube at timestamp `t` (pure function!)
  */
-function computeAllTubeStates(t, beat, tubes) {
+function computeAllTubeStates(t, beat, sculpture) {
+  const { tubes, tubeTranceCues } = sculpture;
   const states = new Array(tubes.length);
   let activeCount = 0;
   let totalGlow = 0;
 
-  // Clean tail power-down right before Act V Isolation (`110.82s -> 111.05s`)
   const tailFade = 1 - smoothstep(110.82, 111.05, t);
-  // Completion peak surge right on `108.32s` ("COMPLETION" rms=0.92) & `109.72s`
   const compSurge =
     (t >= 107.85 && t < 108.55 ? Math.exp(-(t - 107.85) / 0.24) * 0.14 : 0) +
-    (t >= 108.32 && t < 109.10 ? Math.exp(-(t - 108.32) / 0.30) * 0.24 : 0) +
+    (t >= 108.32 && t < 109.10 ? Math.exp(-(t - 108.32) / 0.30) * 0.22 : 0) +
     (t >= 109.72 && t < 110.30 ? Math.exp(-(t - 109.72) / 0.22) * 0.12 : 0);
 
   for (let i = 0; i < tubes.length; i++) {
@@ -647,34 +680,30 @@ function computeAllTubeStates(t, beat, tubes) {
     let best = { glow: 0, sweep: 1, spark: 0, afterglow: 0, active: false };
 
     if (t >= 96.25 && t < 104.05) {
-      for (let c = 0; c < TRANCE_CUES.length; c++) {
-        const cue = TRANCE_CUES[c];
+      const cues = tubeTranceCues[i];
+      for (let c = 0; c < cues.length; c++) {
+        const cue = cues[c];
         if (t < cue.start || t > cue.end + 0.36) continue;
-        if (!cue.ids.includes(tube.id)) continue;
         const env = evalPulseEnvelope(t, cue.start, cue.end, i + c, hum, beat.pulse);
-        if (env && env.glow > best.glow) {
-          best = env;
-        }
+        if (env && env.glow > best.glow) best = env;
       }
     }
 
-    const convStart = CONVERGENCE_IGNITION_TIME[tube.id];
-    if (convStart !== undefined && t >= convStart) {
-      const env = evalPulseEnvelope(t, convStart, 111.08, i * 3 + 7, hum, beat.pulse);
-      if (env && env.glow >= best.glow) {
-        best = env;
-      }
+    const waveStart = WAVE_START_TIMES[tube.wave] + (tube.wave === 6 ? (tube.role === 'eyeR' ? 0.025 : 0) : tube.waveJitter);
+    if (t >= waveStart) {
+      const env = evalPulseEnvelope(t, waveStart, 111.08, i * 3 + 7, hum, beat.pulse);
+      if (env && env.glow >= best.glow) best = env;
     }
 
     if (best.glow > 0.005) {
-      // Hero accents (heterochromatic eyes & Gemini 4-point star) shine slightly brighter on COMPLETION;
-      // dainty cheek blushes stay softly dimmed (~0.68x) so they read immediately as adorable soft blushes!
       const roleBoost =
         tube.role === 'blush'
-          ? 0.68
-          : t >= 107.85 && (tube.role === 'eyeL' || tube.role === 'eyeR' || tube.role === 'star')
-            ? 1.12
-            : 1.0;
+          ? 0.72
+          : tube.role === 'eyeR'
+            ? (t >= 107.85 ? 0.94 : 1.0)
+            : t >= 107.85 && (tube.role === 'eyeL' || tube.role === 'star')
+              ? 1.12
+              : 1.0;
       best.glow = clamp((best.glow + (best.active ? compSurge : 0)) * roleBoost * tailFade, 0, 1.38);
       if (best.active && tailFade > 0.25) activeCount++;
       totalGlow += best.glow;
@@ -686,33 +715,15 @@ function computeAllTubeStates(t, beat, tubes) {
   return { states, activeCount, totalGlow };
 }
 
-/**
- * Exported summary state helper for header / cross-scene coordination
- */
-export function getNeonMatrixState(t, beat) {
-  const tubes = getAnamorphicTubes3D();
-  const camParams = computeMatrixCameraParams(t, beat || { pulse: 0 });
-  const { activeCount, totalGlow } = computeAllTubeStates(t, beat || { pulse: 0 }, tubes);
-  return {
-    activeCount,
-    totalTubes: tubes.length,
-    yawDeg: camParams.yawDeg,
-    pitchDeg: camParams.pitchDeg,
-    isLocked: camParams.isLocked,
-    totalGlow,
-  };
-}
+// --- Cinema-Grade 3D Lightning & Anime Neon Rendering Helpers ---
 
-// --- Cinema-Grade 3D Optical Neon Rendering Helpers ---
-
-function traceProjectedPolyline(ctx, projPts, sweepFrac = 1) {
+function appendPolylineToPath(ctx, projPts, sweepFrac = 1) {
   const n = projPts.length;
   if (n < 2 || sweepFrac <= 0.005) return null;
   const maxFloat = (n - 1) * clamp(sweepFrac, 0, 1);
   const fullIdx = Math.floor(maxFloat);
   const rem = maxFloat - fullIdx;
 
-  ctx.beginPath();
   ctx.moveTo(projPts[0].x, projPts[0].y);
   for (let i = 1; i <= fullIdx; i++) {
     ctx.lineTo(projPts[i].x, projPts[i].y);
@@ -745,150 +756,225 @@ function traceCapsulePath(ctx, x, y, w, h, r) {
 }
 
 /**
- * Draw one projected 3D bent-glass neon tube with:
- * - Smoked dark borosilicate unlit glass tube + subtle ambient specular rim glint
- * - True multi-pass Gaussian `shadowBlur` optical plasma bloom (ZERO hard unblurred ribbon edges!)
- * - Sleek rounded-pill silicone electrode boots + HV ignition micro-sparks
+ * Draw individual high-voltage lightning neon tube (used during Trance strikes, sweeps, afterglow, and sweeps < 1)
  */
-function drawProjectedNeonTube(ctx, tube, projPts, avgScale, tubeState, ambientPower, options = {}) {
-  const { isReflection = false, unlitVisibility = 1.0, ambientSpecCol = '#6CE8FF', lockFrac = 0 } = options;
+function drawSingleLightningTube(ctx, item, st, cam, options = {}) {
+  const { isReflection = false, lockFrac = 0 } = options;
+  const { tube, projPts, avgScale } = item;
   const pal = tube.palette;
-  const { glow, sweep, spark, afterglow } = tubeState;
+  const { glow, sweep, spark, afterglow } = st;
+  if (glow <= 0.012) return;
 
-  // Perspective-scaled tube width (gently clamped so foreground tubes never bloat and deep tubes stay crisp)
-  const depthScale = clamp(avgScale * 1.18, 0.72, 1.38);
-  const wMul = tube.lw * depthScale;
+  const depthScale = clamp(avgScale * 1.12, 0.72, 1.32);
+  // Bold electric lightning presence during scrambled trance -> sleek refined anime linework as lockFrac -> 1!
+  const widthMode = lerp(1.18, 0.64, lockFrac);
+  const wMul = tube.lw * depthScale * widthMode;
+
+  const g = clamp(glow, 0, 1.38);
+  const coolShift = afterglow > 0.25 && glow < 0.55;
+  const activePrimary = coolShift ? pal.afterglow : pal.primary;
+  const activeBloom = coolShift ? pal.afterglow : pal.bloom;
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.globalCompositeOperation = 'lighter';
+
+  const layers = isReflection
+    ? [
+        { lw: 10.5 * wMul, blur: 24 * depthScale, sCol: activeBloom, col: activeBloom, a: 0.14 * g },
+        { lw: 6.2 * wMul, blur: 12 * depthScale, sCol: activePrimary, col: activePrimary, a: 0.24 * g },
+        { lw: 3.2 * wMul, blur: 4 * depthScale, sCol: activePrimary, col: pal.body, a: 0.38 * g },
+      ]
+    : [
+        { lw: 13.5 * wMul, blur: 44 * depthScale, sCol: activeBloom, col: activeBloom, a: 0.17 * g },
+        { lw: 8.2 * wMul, blur: 22 * depthScale, sCol: activePrimary, col: activePrimary, a: 0.32 * g },
+        { lw: 4.8 * wMul, blur: 9 * depthScale, sCol: activePrimary, col: pal.body, a: 0.58 * g },
+        { lw: 3.4 * wMul, blur: 3 * depthScale, sCol: activePrimary, col: activePrimary, a: 0.92 * Math.min(1.08, g) },
+        { lw: 1.65 * wMul, blur: 2 * depthScale, sCol: pal.core, col: pal.core, a: 0.98 * Math.min(1.12, g * (coolShift ? 0.45 : 1.0)) },
+      ];
+
+  let sweepTip = null;
+  for (let li = 0; li < layers.length; li++) {
+    const L = layers[li];
+    ctx.shadowBlur = L.blur;
+    ctx.shadowColor = rgba(L.sCol, clamp(L.a * 1.35, 0, 0.96));
+    ctx.strokeStyle = rgba(L.col, clamp(L.a, 0, 1));
+    ctx.lineWidth = L.lw;
+    ctx.beginPath();
+    const tip = appendPolylineToPath(ctx, projPts, sweep);
+    if (tip) {
+      ctx.stroke();
+      if (li === 0 && sweep > 0.05 && sweep < 0.98) sweepTip = tip;
+    }
+  }
+
+  ctx.shadowBlur = 0;
+  ctx.shadowColor = 'transparent';
+
+  // Electric ionization front bead during fast lightning plasma travel sweep
+  if (!isReflection && sweepTip) {
+    stampGlow(ctx, sweepTip.tipX, sweepTip.tipY, 18 * depthScale, pal.core, 0.90 * g, true);
+    drawStarSpark(ctx, sweepTip.tipX, sweepTip.tipY, 15 * depthScale, pal.core, 0.80 * g, 0.4);
+  }
+
+  // Crackling high-voltage sparks at lightning bends & electrodes on ignition strike frames (scrambled mode!)
+  if (!isReflection && spark > 0.15 && lockFrac < 0.65) {
+    const sparkScale = (1 - lockFrac) * spark;
+    for (let bi = 0; bi < tube.bend3D.length; bi++) {
+      const bp = cam.project(tube.bend3D[bi]);
+      if (bp.visible) {
+        drawStarSpark(ctx, bp.x, bp.y, (12 + 12 * sparkScale) * bp.scale, pal.core, sparkScale * 0.82, tube.index + bi * 1.1);
+      }
+    }
+    const p0 = projPts[0];
+    if (p0) drawStarSpark(ctx, p0.x, p0.y, (10 + 10 * sparkScale) * depthScale, pal.core, sparkScale * 0.78, tube.index * 0.7);
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Draw batched steady-lit tubes grouped by gas color (37x faster AND razor-crisp anime lineart with ZERO muddy hotspots!)
+ */
+function drawBatchedGasGroup(ctx, items, gasKey, avgGlow, lockFrac, isReflection = false) {
+  if (items.length === 0 || avgGlow <= 0.015) return;
+  const pal = GAS_PALETTES[gasKey];
+  const g = clamp(avgGlow, 0, 1.32);
+
+  // Perceptual luminance discipline at 0° lock:
+  // Gold (high-luma yellow) gets sleeker 0.78x width & 0.74x bloom so Right Eye reads JUST as razor-crisp as Magenta Left Eye!
+  const lockedWidthMul =
+    gasKey === 'gold'
+      ? lerp(1.04, 0.78, lockFrac)
+      : gasKey === 'cyan'
+        ? 1.12
+        : gasKey === 'magenta'
+          ? 1.06
+          : 1.0;
+  const baseW = lerp(3.4, 2.35, lockFrac) * lockedWidthMul;
+  const bloomScale =
+    gasKey === 'gold'
+      ? lerp(0.95, 0.70, lockFrac)
+      : gasKey === 'cyan'
+        ? lerp(1.0, 0.96, lockFrac)
+        : gasKey === 'magenta'
+          ? lerp(1.0, 0.88, lockFrac)
+          : lerp(1.0, 0.76, lockFrac);
+  const goldAlphaTrim = gasKey === 'gold' ? lerp(1.0, 0.82, lockFrac) : 1.0;
+
+  const layers = isReflection
+    ? [
+        { lw: baseW * 3.1, blur: 22, sCol: pal.bloom, col: pal.bloom, a: 0.12 * g },
+        { lw: baseW * 1.8, blur: 10, sCol: pal.primary, col: pal.primary, a: 0.22 * g },
+        { lw: baseW * 0.95, blur: 3, sCol: pal.primary, col: pal.body, a: 0.34 * g },
+      ]
+    : [
+        { lw: baseW * 3.1, blur: 28 * bloomScale, sCol: pal.bloom, col: pal.bloom, a: 0.14 * g * bloomScale * goldAlphaTrim },
+        { lw: baseW * 1.85, blur: 12 * bloomScale, sCol: pal.primary, col: pal.primary, a: 0.28 * g * goldAlphaTrim },
+        { lw: baseW * 1.06, blur: 3.2, sCol: pal.primary, col: pal.primary, a: 0.88 * Math.min(1.06, g) },
+        { lw: baseW * 0.46, blur: 1.1, sCol: pal.core, col: pal.core, a: 0.94 * Math.min(1.08, g) * (gasKey === 'gold' ? lerp(1.0, 0.86, lockFrac) : 1.0) },
+      ];
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.globalCompositeOperation = 'lighter';
+
+  for (let li = 0; li < layers.length; li++) {
+    const L = layers[li];
+    ctx.shadowBlur = L.blur;
+    ctx.shadowColor = rgba(L.sCol, clamp(L.a * 1.32, 0, 0.94));
+    ctx.strokeStyle = rgba(L.col, clamp(L.a, 0, 1));
+    ctx.lineWidth = L.lw;
+    ctx.beginPath();
+    for (let i = 0; i < items.length; i++) {
+      appendPolylineToPath(ctx, items[i].projPts, 1);
+    }
+    ctx.stroke();
+  }
+
+  ctx.shadowBlur = 0;
+  ctx.shadowColor = 'transparent';
+  ctx.restore();
+}
+
+/**
+ * Draw sleek dark-glass unlit 3D matrix tubes + silicone electrode boots (only on curated architectural tubes!)
+ */
+function drawUnlitGlassMatrix(ctx, projectedList, tubeStates, unlitVis, roomAmbient, ambientCol, lockFrac) {
+  if (unlitVis <= 0.01) return;
+
+  // Fade unlit glass smoothly when nearly all tubes lock on at 0° so pure glowing anime line-art owns the frame!
+  const unlitFade = unlitVis * (1 - smoothstep(0.55, 0.95, lockFrac) * 0.85);
+  if (unlitFade <= 0.01) return;
 
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  // --- Layer 0: Unlit Smoked Borosilicate Dark-Glass Body + Subtle Specular Glint ---
-  if (!isReflection && unlitVisibility > 0.01) {
-    const glassAlpha = clamp((0.66 - glow * 0.52) * unlitVisibility, 0, 0.72);
-    if (glassAlpha > 0.02) {
-      ctx.strokeStyle = `rgba(18, 22, 36, ${glassAlpha.toFixed(3)})`;
-      ctx.lineWidth = 4.5 * wMul;
-      traceProjectedPolyline(ctx, projPts, 1);
-      ctx.stroke();
-
-      // Subtle darkroom specular glint along the upper glass curve (4–18% depending on room neon light)
-      const specAlpha = clamp((0.05 + ambientPower * 0.11) * unlitVisibility * (1 - glow * 0.82), 0, 0.19);
-      ctx.strokeStyle = ambientPower > 0.10 ? rgba(ambientSpecCol, specAlpha) : `rgba(165, 188, 232, ${specAlpha.toFixed(3)})`;
-      ctx.lineWidth = 1.0 * depthScale;
-      ctx.save();
-      ctx.translate(-1.0 * depthScale, -1.0 * depthScale);
-      traceProjectedPolyline(ctx, projPts, 1);
-      ctx.stroke();
-      ctx.restore();
-    }
+  // 1. Batched smoked dark borosilicate glass tubes
+  ctx.strokeStyle = `rgba(18, 22, 36, ${(0.56 * unlitFade).toFixed(3)})`;
+  ctx.lineWidth = 4.0;
+  ctx.beginPath();
+  for (let i = 0; i < projectedList.length; i++) {
+    const item = projectedList[i];
+    if (!item.tube.isStructuralGlass) continue;
+    if (tubeStates[item.tube.index].glow > 0.35) continue;
+    appendPolylineToPath(ctx, item.projPts, 1);
   }
+  ctx.stroke();
 
-  // --- Layers 1–5: True Multi-Pass Gaussian `shadowBlur` Gas-Discharge Plasma Stack ---
-  if (glow > 0.012) {
+  // 2. Subtle darkroom specular glint along smoked dark glass catching active room neon light
+  const specAlpha = clamp((0.045 + roomAmbient * 0.10) * unlitFade, 0, 0.16);
+  if (specAlpha > 0.01) {
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const g = clamp(glow, 0, 1.38);
-    const coolShift = afterglow > 0.25 && glow < 0.55;
-    const activePrimary = coolShift ? pal.afterglow : pal.primary;
-    const activeBloom = coolShift ? pal.afterglow : pal.bloom;
-
-    // Slight bloom discipline when all 26 tubes are locked together so facial features stay razor-crisp!
-    const bloomMod = lerp(1.0, 0.84, lockFrac);
-
-    const layers = isReflection
-      ? [
-          { lw: 11.5 * wMul, blur: 28 * depthScale, sCol: activeBloom, col: activeBloom, a: 0.15 * g },
-          { lw: 7.0 * wMul, blur: 14 * depthScale, sCol: activePrimary, col: activePrimary, a: 0.26 * g },
-          { lw: 3.8 * wMul, blur: 5 * depthScale, sCol: activePrimary, col: pal.body, a: 0.40 * g },
-        ]
-      : [
-          { lw: 13.0 * wMul, blur: 44 * depthScale * bloomMod, sCol: activeBloom, col: activeBloom, a: 0.15 * g * bloomMod },
-          { lw: 8.0 * wMul, blur: 22 * depthScale * bloomMod, sCol: activePrimary, col: activePrimary, a: 0.29 * g },
-          { lw: 4.9 * wMul, blur: 10 * depthScale, sCol: activePrimary, col: pal.body, a: 0.56 * g },
-          { lw: 3.6 * wMul, blur: 3 * depthScale, sCol: activePrimary, col: activePrimary, a: 0.90 * Math.min(1.08, g) },
-          { lw: 1.75 * wMul, blur: 2 * depthScale, sCol: pal.core, col: pal.core, a: 0.96 * Math.min(1.12, g * (coolShift ? 0.45 : 1.0)) },
-        ];
-
-    let sweepTip = null;
-    for (let li = 0; li < layers.length; li++) {
-      const L = layers[li];
-      ctx.shadowBlur = L.blur;
-      ctx.shadowColor = rgba(L.sCol, clamp(L.a * 1.32, 0, 0.95));
-      ctx.strokeStyle = rgba(L.col, clamp(L.a, 0, 1));
-      ctx.lineWidth = L.lw;
-      const tip = traceProjectedPolyline(ctx, projPts, sweep);
-      if (tip) {
-        ctx.stroke();
-        if (li === 0 && sweep > 0.05 && sweep < 0.98) {
-          sweepTip = tip;
-        }
-      }
+    ctx.translate(-1.0, -1.0);
+    ctx.strokeStyle = roomAmbient > 0.08 ? rgba(ambientCol, specAlpha) : `rgba(165, 188, 232, ${specAlpha.toFixed(3)})`;
+    ctx.lineWidth = 0.95;
+    ctx.beginPath();
+    for (let i = 0; i < projectedList.length; i++) {
+      const item = projectedList[i];
+      if (!item.tube.isStructuralGlass) continue;
+      if (tubeStates[item.tube.index].glow > 0.35) continue;
+      appendPolylineToPath(ctx, item.projPts, 1);
     }
-
-    ctx.shadowBlur = 0;
-    ctx.shadowColor = 'transparent';
-
-    if (!isReflection && sweepTip) {
-      stampGlow(ctx, sweepTip.tipX, sweepTip.tipY, 15 * depthScale, pal.core, 0.85 * g, true);
-      drawStarSpark(ctx, sweepTip.tipX, sweepTip.tipY, 12 * depthScale, pal.core, 0.72 * g, 0.4);
-    }
+    ctx.stroke();
     ctx.restore();
   }
 
-  // --- Layer 6: Sleek Rounded-Pill Silicone Electrode Boots at Both Tube Ends ---
-  if (!isReflection && unlitVisibility > 0.01 && projPts.length >= 2) {
-    const capVis = clamp(Math.max(unlitVisibility * 0.72, glow * 0.92), 0, 1);
-    const fineDetailMul =
-      tube.id === 'eye_L_iris' ||
-      tube.id === 'eye_R_iris' ||
-      tube.id === 'nose' ||
-      tube.id === 'blush_L' ||
-      tube.id === 'blush_R'
-        ? 0.68
-        : 1.0;
-    const n = projPts.length;
-    const ends = [
-      { pt: projPts[0], next: projPts[1] },
-      { pt: projPts[n - 1], next: projPts[n - 2] },
-    ];
-    for (let ei = 0; ei < ends.length; ei++) {
-      const { pt, next } = ends[ei];
-      const ang = Math.atan2(next.y - pt.y, next.x - pt.x);
-      const s = clamp(pt.scale * 1.15, 0.72, 1.32) * fineDetailMul;
+  // 3. Sleek rounded-pill silicone electrode boots on long scrambled tubes (fade cleanly before 0° anime portrait lock!)
+  const capFade = unlitVis * (1 - smoothstep(0.32, 0.85, lockFrac));
+  if (capFade > 0.02) {
+    for (let i = 0; i < projectedList.length; i++) {
+      const item = projectedList[i];
+      const st = tubeStates[item.tube.index];
+      if (!item.tube.isStructuralGlass && st.glow <= 0.10) continue;
+      const pts = item.projPts;
+      if (pts.length < 2) continue;
 
-      ctx.save();
-      ctx.translate(pt.x, pt.y);
-      ctx.rotate(ang);
-
-      // Sleek matte-charcoal silicone electrode sleeve (~6.8 x 4.2px scaled by depth)
-      traceCapsulePath(ctx, -2.4 * s, -2.1 * s, 6.8 * s, 4.2 * s, 2.0 * s);
-      ctx.fillStyle = `rgba(10, 11, 18, ${(0.94 * capVis).toFixed(3)})`;
-      ctx.fill();
-
-      // Subtle metallic crimp rim highlight
-      ctx.strokeStyle = `rgba(140, 160, 204, ${(0.24 * capVis).toFixed(3)})`;
-      ctx.lineWidth = 0.7 * s;
-      ctx.beginPath();
-      ctx.moveTo(-0.8 * s, -1.4 * s);
-      ctx.lineTo(2.8 * s, -1.4 * s);
-      ctx.stroke();
-
-      // Hot cathode collar glow where plasma enters the silicone boot
-      if (glow > 0.14) {
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.fillStyle = rgba(pal.primary, clamp(0.42 * glow, 0, 0.72));
-        ctx.beginPath();
-        ctx.arc(3.8 * s, 0, 1.45 * s, 0, TAU);
-        ctx.fill();
-      }
-      ctx.restore();
-
-      // High-voltage ignition micro-arc at electrodes during strike frames
-      if (spark > 0.18 && ei === 0) {
+      const ends = [
+        { pt: pts[0], next: pts[1] },
+        { pt: pts[pts.length - 1], next: pts[pts.length - 2] },
+      ];
+      const vis = clamp(Math.max(capFade * 0.72, st.glow * capFade * 0.95), 0, 1);
+      for (let ei = 0; ei < ends.length; ei++) {
+        const { pt, next } = ends[ei];
+        const ang = Math.atan2(next.y - pt.y, next.x - pt.x);
+        const s = clamp(pt.scale * 1.05, 0.68, 1.20);
         ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        drawStarSpark(ctx, pt.x, pt.y, (9 + spark * 9) * s, pal.core, spark * 0.78, tube.index * 0.7);
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(ang);
+        traceCapsulePath(ctx, -2.2 * s, -1.9 * s, 6.2 * s, 3.8 * s, 1.8 * s);
+        ctx.fillStyle = `rgba(10, 11, 18, ${(0.92 * vis).toFixed(3)})`;
+        ctx.fill();
+        if (st.glow > 0.14) {
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.fillStyle = rgba(item.tube.palette.primary, clamp(0.42 * st.glow * capFade, 0, 0.70));
+          ctx.beginPath();
+          ctx.arc(3.4 * s, 0, 1.3 * s, 0, TAU);
+          ctx.fill();
+        }
         ctx.restore();
       }
     }
@@ -898,61 +984,55 @@ function drawProjectedNeonTube(ctx, tube, projPts, avgScale, tubeState, ambientP
 }
 
 /**
- * Draw subtle overhead dark-anodized HV bus-bar suspension frame & fine vertical dropper wires
- * (Reinforces the 3D Neon Circuit Matrix sculpture depth, while staying ultra-clean at 0° lock!)
+ * Draw sleek overhead dark-anodized HV bus-bar lattice & delicate vertical suspension filaments
  */
 function drawOverheadCircuitRig(ctx, cam, tubes, tubeStates, rigVis, lockFrac) {
   if (rigVis <= 0.01) return;
   const grid = getOverheadRigGrid3D();
-  // Soften rigging smoothly as we lock onto the pure 2D cat-head neon sign so the face owns 100% of the eye
-  const rigAlpha = rigVis * lerp(1.0, 0.34, lockFrac);
+  const rigAlpha = rigVis * lerp(1.0, 0.24, lockFrac);
 
   ctx.save();
-  // 1. Sleek dark-anodized overhead bus-bar rails (whisper-soft, never an overly crisp wireframe box)
-  ctx.strokeStyle = `rgba(62, 76, 112, ${(0.105 * rigAlpha).toFixed(3)})`;
+  ctx.strokeStyle = `rgba(62, 76, 112, ${(0.10 * rigAlpha).toFixed(3)})`;
   ctx.lineWidth = 0.85;
+  ctx.beginPath();
   for (let i = 0; i < grid.lines.length; i++) {
-    const seg = grid.lines[i];
-    const pA = cam.project(seg.a);
-    const pB = cam.project(seg.b);
+    const pA = cam.project(grid.lines[i].a);
+    const pB = cam.project(grid.lines[i].b);
     if (!pA.visible || !pB.visible) continue;
-    ctx.beginPath();
     ctx.moveTo(pA.x, pA.y);
     ctx.lineTo(pB.x, pB.y);
-    ctx.stroke();
   }
+  ctx.stroke();
 
-  // Faint anodized corner/junction node glints
-  ctx.fillStyle = `rgba(132, 156, 212, ${(0.18 * rigAlpha).toFixed(3)})`;
+  ctx.fillStyle = `rgba(132, 156, 212, ${(0.17 * rigAlpha).toFixed(3)})`;
   for (let i = 0; i < grid.nodes.length; i++) {
     const p = cam.project(grid.nodes[i]);
     if (!p.visible) continue;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, clamp(1.35 * p.scale, 0.9, 2.0), 0, TAU);
+    ctx.arc(p.x, p.y, clamp(1.3 * p.scale, 0.85, 1.9), 0, TAU);
     ctx.fill();
   }
 
-  // 2. Ultra-fine vertical dropper filaments from bus-bar down to each neon tube's electrodes
+  // Delicate vertical dropper wires only on curated structural tubes (clean architectural look!)
   for (let i = 0; i < tubes.length; i++) {
     const tube = tubes[i];
-    const st = tubeStates[i];
-    const g = st.glow;
+    if (!tube.hasHanger) continue;
+    const g = tubeStates[i].glow;
     for (let h = 0; h < tube.hangers.length; h++) {
       const pTop = cam.project(tube.hangers[h].top);
       const pBot = cam.project(tube.hangers[h].bottom);
       if (!pTop.visible || !pBot.visible) continue;
 
-      // Subtle vertical gradient: dark steel near ceiling, faint plasma bounce kiss near active electrode!
       const grad = ctx.createLinearGradient(pTop.x, pTop.y, pBot.x, pBot.y);
-      grad.addColorStop(0.0, `rgba(68, 84, 122, ${(0.075 * rigAlpha).toFixed(3)})`);
-      grad.addColorStop(0.76, `rgba(88, 108, 152, ${(0.085 * rigAlpha).toFixed(3)})`);
+      grad.addColorStop(0.0, `rgba(68, 84, 122, ${(0.07 * rigAlpha).toFixed(3)})`);
+      grad.addColorStop(0.76, `rgba(88, 108, 152, ${(0.08 * rigAlpha).toFixed(3)})`);
       if (g > 0.12) {
         grad.addColorStop(1.0, rgba(tube.palette.spec, clamp(0.22 * g * rigAlpha, 0, 0.26)));
       } else {
-        grad.addColorStop(1.0, `rgba(88, 108, 152, ${(0.075 * rigAlpha).toFixed(3)})`);
+        grad.addColorStop(1.0, `rgba(88, 108, 152, ${(0.07 * rigAlpha).toFixed(3)})`);
       }
       ctx.strokeStyle = grad;
-      ctx.lineWidth = clamp(0.68 * pBot.scale, 0.45, 0.95);
+      ctx.lineWidth = clamp(0.65 * pBot.scale, 0.45, 0.90);
       ctx.beginPath();
       ctx.moveTo(pTop.x, pTop.y);
       ctx.lineTo(pBot.x, pBot.y);
@@ -963,10 +1043,11 @@ function drawOverheadCircuitRig(ctx, cam, tubes, tubeStates, rigVis, lockFrac) {
 }
 
 /**
- * Draw real 3D perspective floor reflections + additive colored neon bounce pools onto glossy studio floor
+ * Draw real 3D perspective floor reflections + wide soft additive bounce pools (ZERO horizontal seam!)
+ * Notice: because every tube spans `Z ∈ [-465, +465]`, even when the floating portrait locks into 2D at `0.0°`,
+ * its true 3D floor reflection STILL reveals the wild, long, intersecting 3D neon lightning bars!
  */
-function drawMatrixFloorReflections(ctx, w, h, worldHorizonY, cam, sortedTubes, tubeStates, masterVis, lockFrac, drawFloorBase) {
-  // 1. Optional seamless velvety obsidian studio floor base (ZERO hard horizontal horizon stroke!)
+function drawMatrixFloorReflections(ctx, w, h, worldHorizonY, cam, projectedList, tubeStates, masterVis, lockFrac, drawFloorBase) {
   if (drawFloorBase) {
     const floorGrad = ctx.createLinearGradient(0, worldHorizonY - 72, 0, h + 160);
     floorGrad.addColorStop(0.0, 'rgba(4, 4, 10, 0)');
@@ -977,21 +1058,17 @@ function drawMatrixFloorReflections(ctx, w, h, worldHorizonY, cam, sortedTubes, 
     ctx.fillRect(-100, worldHorizonY - 72, w + 200, h - worldHorizonY + 260);
   }
 
-  // 2. Real 3D mirrored tubes rendered onto reusable offscreen buffer with smooth wet-floor falloff mask
-  const bufTopY = worldHorizonY - 60;
+  let litCount = 0;
+  for (let i = 0; i < tubeStates.length; i++) {
+    if (tubeStates[i].glow > 0.025) litCount++;
+  }
+  if (litCount === 0 || masterVis <= 0.01) return;
+
+  const bufTopY = worldHorizonY - 56;
   const bufH = h - bufTopY;
   if (!matrixReflBuffer || matrixReflBuffer.width !== w || matrixReflBuffer.height !== bufH) {
     matrixReflBuffer = createOffscreenCanvas(w, bufH);
   }
-
-  let hasLit = false;
-  for (let i = 0; i < tubeStates.length; i++) {
-    if (tubeStates[i].glow > 0.02) {
-      hasLit = true;
-      break;
-    }
-  }
-  if (!hasLit || masterVis <= 0.01) return;
 
   if (matrixReflBuffer) {
     const rctx = matrixReflBuffer.getContext('2d');
@@ -999,45 +1076,63 @@ function drawMatrixFloorReflections(ctx, w, h, worldHorizonY, cam, sortedTubes, 
     rctx.save();
     rctx.translate(0, -bufTopY);
 
-    // Vertically squash reflections gently around floor contact line to match glossy darkroom grazing optics
-    for (let i = 0; i < sortedTubes.length; i++) {
-      const item = sortedTubes[i];
+    // Project active tubes' true 3D mirror images (subsample floor reflections slightly when 150+ lit to keep glossy floor tasteful & fast!)
+    const reflStride = litCount > 45 ? 3 : 1;
+    const reflBatches = { indigo: [], violet: [], rose: [], cyan: [], magenta: [], gold: [] };
+    const reflGlowSums = { indigo: 0, violet: 0, rose: 0, cyan: 0, magenta: 0, gold: 0 };
+
+    for (let i = 0; i < projectedList.length; i++) {
+      const item = projectedList[i];
       const st = tubeStates[item.tube.index];
-      if (st.glow <= 0.02) continue;
+      if (st.glow <= 0.025) continue;
+      if (reflStride > 1 && item.tube.index % reflStride !== 0 && item.tube.role !== 'star' && item.tube.role !== 'eyeL' && item.tube.role !== 'eyeR') {
+        continue;
+      }
 
       const reflProj = item.tube.refl3D.map((p) => {
         const pr = cam.project(p);
-        // Gentle grazing-angle compression below floor contact so reflection sits cleanly above bottom lyrics!
         const floorRef = cam.project([p[0], FLOOR_WORLD_Y, p[2]]);
-        const compressedY = floorRef.y + (pr.y - floorRef.y) * 0.44;
+        const compressedY = floorRef.y + (pr.y - floorRef.y) * 0.42;
         return { x: pr.x, y: compressedY, zCam: pr.zCam, scale: pr.scale, visible: pr.visible };
       });
 
-      drawProjectedNeonTube(
-        rctx,
-        item.tube,
-        reflProj,
-        item.avgScale,
-        { ...st, glow: st.glow * 0.62 * masterVis },
-        0,
-        { isReflection: true, unlitVisibility: 0, lockFrac }
-      );
+      if (litCount <= 12 || st.sweep < 0.99) {
+        drawSingleLightningTube(
+          rctx,
+          { ...item, projPts: reflProj },
+          { ...st, glow: st.glow * 0.62 * masterVis },
+          cam,
+          { isReflection: true, lockFrac }
+        );
+      } else {
+        reflBatches[item.tube.gas].push({ projPts: reflProj });
+        reflGlowSums[item.tube.gas] += st.glow;
+      }
+    }
+
+    if (litCount > 12) {
+      for (const gk of GAS_KEYS) {
+        const list = reflBatches[gk];
+        if (list.length === 0) continue;
+        const avgG = (reflGlowSums[gk] / list.length) * 0.56 * masterVis;
+        drawBatchedGasGroup(rctx, list, gk, avgG, lockFrac, true);
+      }
     }
     rctx.restore();
 
-    // Smooth wet-floor depth mask: velvety soft horizon blend + clean fade before bottom lyrics (y=960)!
+    // Smooth wet-floor depth fade mask (velvety horizon transition + clean fade well above bottom lyrics!)
     rctx.save();
     rctx.globalCompositeOperation = 'destination-out';
-    const topFade = rctx.createLinearGradient(0, 0, 0, 118);
+    const topFade = rctx.createLinearGradient(0, 0, 0, 110);
     topFade.addColorStop(0.0, 'rgba(0,0,0,1.0)');
-    topFade.addColorStop(0.50, 'rgba(0,0,0,0.48)');
+    topFade.addColorStop(0.50, 'rgba(0,0,0,0.46)');
     topFade.addColorStop(1.0, 'rgba(0,0,0,0.0)');
     rctx.fillStyle = topFade;
-    rctx.fillRect(0, 0, w, 122);
+    rctx.fillRect(0, 0, w, 114);
 
     const botFade = rctx.createLinearGradient(0, bufH * 0.28, 0, bufH - 82);
     botFade.addColorStop(0.0, 'rgba(0,0,0,0.04)');
-    botFade.addColorStop(0.45, 'rgba(0,0,0,0.46)');
+    botFade.addColorStop(0.46, 'rgba(0,0,0,0.48)');
     botFade.addColorStop(0.82, 'rgba(0,0,0,0.92)');
     botFade.addColorStop(1.0, 'rgba(0,0,0,1.0)');
     rctx.fillStyle = botFade;
@@ -1045,32 +1140,35 @@ function drawMatrixFloorReflections(ctx, w, h, worldHorizonY, cam, sortedTubes, 
     rctx.restore();
 
     ctx.save();
-    ctx.globalAlpha = 0.84 * masterVis;
+    ctx.globalAlpha = 0.82 * masterVis;
     ctx.drawImage(matrixReflBuffer, 0, bufTopY);
     ctx.restore();
   }
 
-  // 3. Wide Soft Additive Colored Neon Bounce Pools nestled cleanly deeper inside the wet floor reflection band
+  // Wide Soft Additive Floor Bounce Pools nestled deeper inside the wet floor band (ZERO chin seam!)
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  const litCount = sortedTubes.filter((s) => tubeStates[s.tube.index].glow > 0.1).length;
-  const poolScale = lerp(1.0, 0.30, clamp((litCount - 2) / 22, 0, 1));
-  for (let i = 0; i < sortedTubes.length; i++) {
-    const item = sortedTubes[i];
+  const poolStride = litCount > 24 ? Math.ceil(litCount / 16) : 1;
+  const poolAlphaBase = lerp(0.14, 0.045, clamp((litCount - 2) / 36, 0, 1));
+  let poolDrawn = 0;
+  for (let i = 0; i < projectedList.length; i++) {
+    const item = projectedList[i];
     const st = tubeStates[item.tube.index];
-    if (st.glow <= 0.04) continue;
+    if (st.glow <= 0.06) continue;
+    poolDrawn++;
+    if (poolStride > 1 && poolDrawn % poolStride !== 0) continue;
+
     const c = item.tube.center3D;
     const floorPt = cam.project([c[0], FLOOR_WORLD_Y + 6, c[2]]);
     if (!floorPt.visible) continue;
-    const rad = clamp(250 * floorPt.scale, 140, 330);
-    const alpha = clamp(0.13 * st.glow * poolScale * masterVis, 0, 0.18);
-    // Keep bounce pools organically anchored inside the wet obsidian floor band (worldHorizonY + 48..130, zero chin seam!)
-    const poolY = Math.max(worldHorizonY + 48, floorPt.y + 42);
+    const rad = clamp(270 * floorPt.scale, 150, 360);
+    const alpha = clamp(poolAlphaBase * st.glow * masterVis, 0, 0.18);
+    const poolY = Math.max(worldHorizonY + 52, floorPt.y + 44);
 
     ctx.save();
     ctx.translate(floorPt.x, poolY);
     ctx.scale(1, 0.30);
-    const grad = ctx.createRadialGradient(0, 0, 10, 0, 0, rad);
+    const grad = ctx.createRadialGradient(0, 0, 12, 0, 0, rad);
     grad.addColorStop(0, rgba(item.tube.palette.primary, alpha));
     grad.addColorStop(0.45, rgba(item.tube.palette.bloom, alpha * 0.42));
     grad.addColorStop(1, 'rgba(0,0,0,0)');
@@ -1084,22 +1182,23 @@ function drawMatrixFloorReflections(ctx, w, h, worldHorizonY, cam, sortedTubes, 
 }
 
 /**
- * Draw crisp star specular glints on the Gemini 4-point hairpin & heterochromatic cat eyes when lit!
+ * Radiant 4-point star specular flares (`✦`) on Gemini-chan's hairpins, collar star & heterochromatic eyes at lock!
  */
-function drawCatIdentityStarGlints(ctx, cam, tubes, tubeStates, t, beat, masterVis, lockFrac) {
-  if (masterVis <= 0.05) return;
+function drawPortraitIdentityStarGlints(ctx, cam, sculpture, tubeStates, t, beat, masterVis, lockFrac) {
+  if (masterVis <= 0.05 || lockFrac < 0.25) return;
+  const { anchors3D, tubes } = sculpture;
 
-  const findTube = (id) => {
-    for (let i = 0; i < tubes.length; i++) {
-      if (tubes[i].id === id) return { tube: tubes[i], st: tubeStates[i] };
-    }
-    return null;
-  };
-
-  const starMain = findTube('gemini_star_main');
-  const starSub = findTube('gemini_star_sub');
-  const eyeL = findTube('eye_L_iris');
-  const eyeR = findTube('eye_R_iris');
+  // Measure live glow of eyes & stars
+  let eyeLGlow = 0;
+  let eyeRGlow = 0;
+  let starGlow = 0;
+  for (let i = 0; i < tubes.length; i++) {
+    const r = tubes[i].role;
+    const g = tubeStates[i].glow;
+    if (r === 'eyeL' && g > eyeLGlow) eyeLGlow = g;
+    if (r === 'eyeR' && g > eyeRGlow) eyeRGlow = g;
+    if (r === 'star' && g > starGlow) starGlow = g;
+  }
 
   const compBurst =
     (t >= 107.85 && t < 108.45 ? Math.exp(-(t - 107.85) / 0.24) * 0.9 : 0) +
@@ -1108,68 +1207,55 @@ function drawCatIdentityStarGlints(ctx, cam, tubes, tubeStates, t, beat, masterV
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
 
-  // 1. Gemini 4-Pointed Logo Hairpin radiant diamond sparkle
-  if (starMain && starMain.st.glow > 0.20) {
-    const p = cam.project(starMain.tube.center3D);
-    if (p.visible) {
+  if (starGlow > 0.20) {
+    const pBig = cam.project(anchors3D.bigStar);
+    if (pBig.visible) {
       const tw = 0.65 + 0.35 * Math.sin(t * 5.2 + 0.4);
-      const r = (22 + 12 * lockFrac + beat.pulse * 8 + compBurst * 18) * p.scale * (0.75 + 0.25 * tw);
-      const a = clamp((0.55 + 0.30 * lockFrac + compBurst * 0.25) * starMain.st.glow * masterVis, 0, 0.96);
-      drawStarSpark(ctx, p.x, p.y, r, '#7CF6FF', a, -0.16);
+      const r = (18 + 8 * lockFrac + beat.pulse * 6 + compBurst * 14) * pBig.scale * (0.76 + 0.24 * tw);
+      drawStarSpark(ctx, pBig.x, pBig.y, r, '#7CF6FF', clamp(0.58 * starGlow * lockFrac * masterVis, 0, 0.85), -0.14);
+    }
+    const pSmall = cam.project(anchors3D.smallStar);
+    if (pSmall.visible) {
+      const tw = 0.55 + 0.45 * Math.sin(t * 6.4 + 2.0);
+      const r = (10 + 4 * lockFrac + compBurst * 6) * pSmall.scale * (0.72 + 0.28 * tw);
+      drawStarSpark(ctx, pSmall.x, pSmall.y, r, '#B8FAFF', clamp(0.52 * starGlow * lockFrac * masterVis, 0, 0.78), 0.16);
+    }
+    const pChest = cam.project(anchors3D.chestStar);
+    if (pChest.visible) {
+      const tw = 0.60 + 0.40 * Math.sin(t * 4.6 + 1.1);
+      const r = (12 + 5 * lockFrac + compBurst * 8) * pChest.scale * (0.75 + 0.25 * tw);
+      drawStarSpark(ctx, pChest.x, pChest.y, r, '#88F6FF', clamp(0.55 * starGlow * lockFrac * masterVis, 0, 0.80), 0.0);
     }
   }
-  if (starSub && starSub.st.glow > 0.20) {
-    const p = cam.project(starSub.tube.center3D);
-    if (p.visible) {
-      const tw = 0.55 + 0.45 * Math.sin(t * 6.4 + 2.1);
-      const r = (12 + 5 * lockFrac + compBurst * 8) * p.scale * (0.7 + 0.3 * tw);
-      drawStarSpark(ctx, p.x, p.y, r, '#B8FAFF', clamp(0.65 * starSub.st.glow * masterVis, 0, 0.9), 0.18);
+
+  if (eyeLGlow > 0.22) {
+    const pL = cam.project(anchors3D.leftEye);
+    if (pL.visible) {
+      const tw = 0.65 + 0.35 * Math.sin(t * 4.8 + 1.2);
+      const r = (9 + 5 * lockFrac + beat.pulse * 4 + compBurst * 10) * pL.scale * (0.78 + 0.22 * tw);
+      drawStarSpark(ctx, pL.x, pL.y, r, '#FF5CB2', clamp(0.62 * eyeLGlow * lockFrac * masterVis, 0, 0.85), t * 0.22);
     }
   }
-
-  // 2. Heterochromatic Cat-Eye inner specular star catchlights (subtle vertical feline glint + star flare!)
-  const drawEyeCatchlight = (entry, offsetU, colHex, coreHex, rotSign) => {
-    if (!entry || entry.st.glow <= 0.22) return;
-    // Project catchlight at exact eye depth so it tracks 3D orbit seamlessly!
-    const z = entry.tube.center3D[2];
-    const sc = (SWEET_DIST - z) / BASE_FOCAL;
-    const p = cam.project([(offsetU - 5) * sc, 5 * sc, z]);
-    const pCenter = cam.project([offsetU * sc, 12 * sc, z]);
-    if (!p.visible) return;
-
-    const tw = 0.65 + 0.35 * Math.sin(t * 4.8 + rotSign * 1.3);
-    const r = (12.5 + 8.5 * lockFrac + beat.pulse * 5 + compBurst * 14) * p.scale * (0.76 + 0.24 * tw);
-    const a = clamp((0.54 + 0.34 * lockFrac + compBurst * 0.22) * entry.st.glow * masterVis, 0, 0.96);
-    drawStarSpark(ctx, p.x, p.y, r, colHex, a, rotSign * t * 0.22);
-
-    // Subtle feline vertical slit pupil glow core when converging / locked
-    if (lockFrac > 0.25 && pCenter.visible) {
-      const slitA = clamp(0.32 * lockFrac * entry.st.glow * masterVis, 0, 0.45);
-      const slitGrad = ctx.createRadialGradient(pCenter.x, pCenter.y, 1, pCenter.x, pCenter.y, 11.5 * pCenter.scale);
-      slitGrad.addColorStop(0, rgba(coreHex, slitA));
-      slitGrad.addColorStop(0.55, rgba(colHex, slitA * 0.55));
-      slitGrad.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = slitGrad;
-      ctx.beginPath();
-      ctx.ellipse(pCenter.x, pCenter.y, 4.0 * pCenter.scale, 11.5 * pCenter.scale, 0, 0, TAU);
-      ctx.fill();
+  if (eyeRGlow > 0.22) {
+    const pR = cam.project(anchors3D.rightEye);
+    if (pR.visible) {
+      const tw = 0.65 + 0.35 * Math.sin(t * 4.8 - 1.2);
+      const r = (7.5 + 4 * lockFrac + beat.pulse * 3 + compBurst * 8) * pR.scale * (0.78 + 0.22 * tw);
+      drawStarSpark(ctx, pR.x, pR.y, r, '#FFC84A', clamp(0.46 * eyeRGlow * lockFrac * masterVis, 0, 0.70), -t * 0.22);
     }
-  };
-
-  drawEyeCatchlight(eyeL, -74, '#FF5CB2', '#FFE8F6', 1);
-  drawEyeCatchlight(eyeR, 74, '#FFD45C', '#FFF8DC', -1);
+  }
 
   ctx.restore();
 }
 
 /**
- * Suspended darkroom dust motes catching active 3D matrix neon colors
+ * Suspended darkroom dust motes catching active 3D neon colors
  */
 function drawMatrixDustMotes(ctx, w, h, t, totalGlow, beat, masterVis, lockFrac) {
-  const power = clamp(totalGlow * 0.26, 0, 1.4) * masterVis;
+  const power = clamp(totalGlow * 0.14, 0, 1.35) * masterVis;
   if (power <= 0.04) return;
 
-  const colors = ['#FF3E9D', '#52EEFF', '#B578FF', '#FFC94A', '#EEF4FF'];
+  const colors = ['#FF3E9D', '#52F0FF', '#B574FF', '#FFC94A', '#EEF4FF'];
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   const count = 48;
@@ -1188,7 +1274,7 @@ function drawMatrixDustMotes(ctx, w, h, t, totalGlow, beat, masterVis, lockFrac)
 
     const shimmer = 0.36 + 0.64 * Math.sin(t * (2.2 + (i % 5) * 0.65) + i * 1.9);
     const col = colors[i % colors.length];
-    const alpha = clamp(field * shimmer * power * (0.36 + 0.14 * lockFrac + beat.pulse * 0.18), 0, 0.68);
+    const alpha = clamp(field * shimmer * power * (0.34 + 0.14 * lockFrac + beat.pulse * 0.18), 0, 0.65);
     const r = (1.2 + hash1D(i, 9551) * 2.0) * (0.85 + beat.pulse * 0.20);
     stampGlow(ctx, px, py, r * 2.3, col, alpha, false);
   }
@@ -1196,7 +1282,7 @@ function drawMatrixDustMotes(ctx, w, h, t, totalGlow, beat, masterVis, lockFrac)
 }
 
 /**
- * Minimal cold engineering margin telemetry (<= 32% luminance, anti-exposition compliant!)
+ * Minimal cold engineering margin telemetry (<= 32% luminance, clean `0.0° [LOCK]` without `-0.0°`!)
  */
 function drawMatrixHardwareTelemetry(ctx, w, h, t, camParams, activeCount, totalTubes, totalGlow) {
   const fadeIn = smoothstep(96.46, 96.82, t);
@@ -1212,14 +1298,14 @@ function drawMatrixHardwareTelemetry(ctx, w, h, t, camParams, activeCount, total
   const violetCol = '#C49BFF';
 
   const isLocked = camParams.isLocked && t >= 107.85;
-  const loadMa = clamp((activeCount / totalTubes) * 28.0 + clamp(totalGlow * 0.35, 0, 4.0), 0, 32.0);
+  const loadMa = clamp((activeCount / Math.max(1, totalTubes)) * 28.5 + clamp(totalGlow * 0.08, 0, 3.5), 0, 32.0);
   const loadFrac = clamp(loadMa / 32.0, 0, 1);
 
   ctx.save();
   ctx.font = `500 11px ${FONTS.mono}`;
   ctx.textBaseline = 'middle';
 
-  // --- Left Margin Hardware Rail (x = 42, y = 260..390) ---
+  // --- Left Margin Hardware Rail ---
   const lx = 42;
   let ly = 260;
   ctx.textAlign = 'left';
@@ -1230,12 +1316,11 @@ function drawMatrixHardwareTelemetry(ctx, w, h, t, camParams, activeCount, total
   ctx.fillStyle = rgba(violetCol, 0.48 * env);
   ctx.fillText('GAS_MIX      Ne-10 / Ar-Hg / Xe-Au', lx, ly);
   ly += 20;
-  const countStr = `${String(activeCount).padStart(2, '0')}/${totalTubes}`;
+  const countStr = `${String(activeCount).padStart(3, '0')}/${totalTubes}`;
   ctx.fillStyle = isLocked ? rgba(goldCol, 0.62 * env) : rgba(cyanCol, 0.54 * env);
   ctx.fillText(`ACTIVE_TUBES ${countStr}${isLocked ? '  [FULL]' : ''}`, lx, ly);
   ly += 24;
 
-  // Compact live HV bus current bar
   ctx.fillStyle = rgba(neutralLabel, 0.36 * env);
   ctx.fillText('I_BUS', lx, ly);
   const bx = lx + 48;
@@ -1251,9 +1336,9 @@ function drawMatrixHardwareTelemetry(ctx, w, h, t, camParams, activeCount, total
   ly += 22;
 
   ctx.fillStyle = rgba(mutedSlate, 0.36 * env);
-  ctx.fillText('Z_SPAN       [-360 .. +360 mm]', lx, ly);
+  ctx.fillText('Z_SPAN       [-465 .. +465 mm]', lx, ly);
 
-  // --- Right Margin Anamorphic Optical Rail (x = w - 42, y = 260..370) ---
+  // --- Right Margin Anamorphic Optical Rail ---
   const rx = w - 42;
   let ry = 260;
   ctx.textAlign = 'right';
@@ -1264,7 +1349,7 @@ function drawMatrixHardwareTelemetry(ctx, w, h, t, camParams, activeCount, total
   const elStr = cleanPitch === 0 ? '0.0°' : `${cleanPitch > 0 ? '+' : ''}${cleanPitch.toFixed(1)}°`;
   const phaseTag =
     t < 103.72
-      ? 'MODE         TRANCE // SEQ'
+      ? 'MODE         TRANCE // HV_ARC'
       : !isLocked
         ? 'MODE         ORBIT // SWEEP'
         : 'MODE         COMPLETION // 2D';
@@ -1289,15 +1374,9 @@ function drawMatrixHardwareTelemetry(ctx, w, h, t, camParams, activeCount, total
 
 /**
  * Main Scene 5B Renderer (`96.25s – 111.05s`) AND Seamless One-Take Overlay (`95.60s – 96.75s`)
- *
- * Options (used during the seamless `95.60s – 96.75s` handoff out of Scene 5A):
- * - `isOverlay`: true when compositing inside Scene 5A's shared darkroom (skips clearing `#04040A` & floor base)
- * - `panP`: 0..1 continuous camera glide from upper-right background (`0`) into dead-center (`1`)
- * - `unlitVis`: 0..1 visibility of unlit dark-glass silhouette during pre-mount (`95.60s–96.00s`)
- * - `ambientSpill`: external neon ambient power from Scene 5A's dying PM glow catching the dark glass!
  */
 export function renderNeonAnamorphicCatScene(ctx, state, options = {}) {
-  const { w, h, t, beat } = state;
+  const { w, h, t, beat, assets } = state;
   const {
     isOverlay = false,
     panP = 1.0,
@@ -1307,24 +1386,24 @@ export function renderNeonAnamorphicCatScene(ctx, state, options = {}) {
     horizonY = 736,
   } = options;
 
-  const tubes = getAnamorphicTubes3D();
+  const sculpture = buildSculptureFromLineart(assets?.neon_cat_lineart || null);
+  const { tubes, totalCount } = sculpture;
   const camParams = computeMatrixCameraParams(t, beat);
-  const { states: tubeStates, activeCount, totalGlow } = computeAllTubeStates(t, beat, tubes);
+  const { states: tubeStates, activeCount, totalGlow } = computeAllTubeStates(t, beat, sculpture);
 
   const tailVis = 1 - smoothstep(110.88, 111.05, t);
   const masterVis = tailVis;
-  const lockFrac = clamp(1 - Math.abs(camParams.yawDeg) / 14.0, 0, 1);
+  const lockFrac = smoothstep(20.0, 0.4, Math.abs(camParams.yawDeg));
 
-  // Smooth one-take spatial placement during `95.60s – 96.75s`:
-  // At panP=0 (95.60–95.95s): mounted cleanly in upper-right darkroom background (zero overlap with 5A figures!)
-  // At panP=1 (96.75s+): exact dead-center (SIGN_CX = 960, SIGN_CY = 466, scale = 1.0)
+  // Seamless one-take spatial handoff across `95.60s – 96.75s`
   const slideX = (1 - panP) * 535;
-  const slideY = -(1 - panP) * 62;
+  const slideY = -(1 - panP) * 54;
   const slideFocalMul = lerp(0.74, 1.0, panP);
 
   const cam = buildOrbitCamera(
     camParams.yawRad,
     camParams.pitchRad,
+    camParams.rollRad,
     camParams.dist,
     camParams.focal * slideFocalMul,
     SIGN_CX + slideX + camParams.vibX,
@@ -1333,13 +1412,13 @@ export function renderNeonAnamorphicCatScene(ctx, state, options = {}) {
 
   ctx.save();
 
-  // 1. Pure Darkroom Studio Void (`#04040A`) when standalone (skipped in handoff overlay)
+  // 1. Pure Darkroom Studio Void (`#04040A`) when standalone
   if (!isOverlay) {
     ctx.fillStyle = '#04040A';
     ctx.fillRect(0, 0, w, h);
   }
 
-  // Compute true dominant RGB color of currently lit neon tubes (eliminates static teal center fog!)
+  // Compute true dominant RGB color of currently lit neon tubes (zero static teal center fog!)
   let domR = 160;
   let domG = 120;
   let domB = 255;
@@ -1364,9 +1443,9 @@ export function renderNeonAnamorphicCatScene(ctx, state, options = {}) {
     }
   }
 
-  // 2. Ultra-Velvety Darkroom Atmospheric Haze dynamically tinted to the EXACT currently lit tubes!
+  // 2. Ultra-Velvety Darkroom Atmospheric Haze dynamically tinted to currently lit tubes
   if (totalGlow > 0.02 && masterVis > 0.01) {
-    const hazePower = clamp(totalGlow * 0.042, 0, 0.115) * masterVis;
+    const hazePower = clamp(totalGlow * 0.016, 0, 0.105) * masterVis;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const hx = SIGN_CX + slideX;
@@ -1380,20 +1459,21 @@ export function renderNeonAnamorphicCatScene(ctx, state, options = {}) {
     ctx.restore();
   }
 
-  // 3. Project all 26 3D tubes & Painter-Sort strictly back-to-front by camera-space depth `zCam`!
+  // 3. Project all 3D lightning tubes & Painter-Sort back-to-front by camera-space depth `zCam`
   const projectedList = new Array(tubes.length);
   for (let i = 0; i < tubes.length; i++) {
     const tube = tubes[i];
-    const projPts = new Array(tube.pts3D.length);
+    const pts3D = tube.pts3D;
+    const projPts = new Array(pts3D.length);
     let sumZ = 0;
     let sumScale = 0;
-    for (let k = 0; k < tube.pts3D.length; k++) {
-      const pr = cam.project(tube.pts3D[k]);
+    for (let k = 0; k < pts3D.length; k++) {
+      const pr = cam.project(pts3D[k]);
       projPts[k] = pr;
       sumZ += pr.zCam;
       sumScale += pr.scale;
     }
-    const invN = 1 / tube.pts3D.length;
+    const invN = 1 / pts3D.length;
     projectedList[i] = {
       tube,
       projPts,
@@ -1403,13 +1483,12 @@ export function renderNeonAnamorphicCatScene(ctx, state, options = {}) {
   }
   projectedList.sort((a, b) => b.avgZ - a.avgZ);
 
-  // 4. Shared Obsidian Studio Floor (`worldHorizonY = 736`) + Real 3D Perspective Floor Reflections
-  const worldHorizonY = horizonY;
+  // 4. Shared Obsidian Studio Floor + Real 3D Perspective Lightning Reflections
   drawMatrixFloorReflections(
     ctx,
     w,
     h,
-    worldHorizonY,
+    horizonY,
     cam,
     projectedList,
     tubeStates,
@@ -1423,40 +1502,53 @@ export function renderNeonAnamorphicCatScene(ctx, state, options = {}) {
   const effRigVis = clamp((rigVis !== null ? rigVis : unlitVis) * masterVis, 0, 1);
   drawOverheadCircuitRig(ctx, cam, tubes, tubeStates, effRigVis, lockFrac);
 
-  // 6. Painter-Sorted 3D Bent-Glass Neon Tubes (Unlit Glass + True Gaussian Plasma Bloom + Silicone Boots)
-  const roomAmbient = clamp(ambientSpill + totalGlow * 0.12, 0, 1.2);
+  // 6. Smoked Borosilicate Dark-Glass Unlit Matrix + Electrode Boots
+  const roomAmbient = clamp(ambientSpill + totalGlow * 0.04, 0, 1.2);
   const domHex = `#${domR.toString(16).padStart(2, '0')}${domG.toString(16).padStart(2, '0')}${domB.toString(16).padStart(2, '0')}`;
   const ambientCol = ambientSpill > 0.25 && totalGlow < 0.08 ? '#6CE8FF' : domHex;
+  drawUnlitGlassMatrix(ctx, projectedList, tubeStates, effUnlitVis, roomAmbient, ambientCol, lockFrac);
+
+  // 7. Blazing Active 3D Neon Lightning Tubes & Batched Razor-Crisp Anime Linework!
+  //    - During scrambled trance / individual strike sweeps / cooling afterglow: render individually with HV bend sparks!
+  //    - During multi-tube orbital convergence & 0.0° lock: batch steady tubes by gas color for 37x speed & ZERO muddy blobbing!
+  const steadyBatches = { indigo: [], violet: [], rose: [], cyan: [], magenta: [], gold: [] };
+  const steadyGlowSums = { indigo: 0, violet: 0, rose: 0, cyan: 0, magenta: 0, gold: 0 };
+  const useBatching = activeCount > 10;
 
   for (let i = 0; i < projectedList.length; i++) {
     const item = projectedList[i];
     const st = tubeStates[item.tube.index];
-    drawProjectedNeonTube(
-      ctx,
-      item.tube,
-      item.projPts,
-      item.avgScale,
-      st,
-      roomAmbient,
-      {
-        isReflection: false,
-        unlitVisibility: effUnlitVis,
-        ambientSpecCol: ambientCol,
-        lockFrac,
-      }
-    );
+    if (st.glow <= 0.012) continue;
+
+    if (!useBatching || st.sweep < 0.99 || st.afterglow > 0.15 || st.spark > 0.10) {
+      drawSingleLightningTube(ctx, item, st, cam, { isReflection: false, lockFrac });
+    } else {
+      const gk = item.tube.gas;
+      steadyBatches[gk].push(item);
+      steadyGlowSums[gk] += st.glow;
+    }
   }
 
-  // 7. Radiant 4-Point Star Flares (`✦`) on Gemini Hairpin & Heterochromatic Eyes
-  drawCatIdentityStarGlints(ctx, cam, tubes, tubeStates, t, beat, masterVis, lockFrac);
+  if (useBatching) {
+    // Draw in semantic z-priority order: hair/indigo -> ears/violet -> hands/rose -> stars/cyan -> eyes/magenta & gold on top!
+    for (const gk of GAS_KEYS) {
+      const list = steadyBatches[gk];
+      if (list.length === 0) continue;
+      const avgG = (steadyGlowSums[gk] / list.length) * masterVis;
+      drawBatchedGasGroup(ctx, list, gk, avgG, lockFrac, false);
+    }
+  }
 
-  // 8. Suspended Darkroom Dust Motes (drawn standalone; during handoff Scene 5A draws shared dust until 96.25s)
+  // 8. Radiant 4-Point Star Flares (`✦`) on Gemini Hairpins, Collar Star & Heterochromatic Eyes
+  drawPortraitIdentityStarGlints(ctx, cam, sculpture, tubeStates, t, beat, masterVis, lockFrac);
+
+  // 9. Suspended Darkroom Dust Motes
   if (!isOverlay || t >= 96.25) {
     drawMatrixDustMotes(ctx, w, h, t, totalGlow, beat, masterVis, lockFrac);
   }
 
-  // 9. Minimal Cold Engineering Margin Telemetry (extreme outer margins, <= 32% luminance)
-  drawMatrixHardwareTelemetry(ctx, w, h, t, camParams, activeCount, tubes.length, totalGlow);
+  // 10. Minimal Cold Engineering Margin Telemetry
+  drawMatrixHardwareTelemetry(ctx, w, h, t, camParams, activeCount, totalCount, totalGlow);
 
   ctx.restore();
 }
