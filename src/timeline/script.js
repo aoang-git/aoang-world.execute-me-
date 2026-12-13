@@ -81,7 +81,7 @@ export const ACTS = [
     name: 'ACT VI // KINEMATIC_CONVERGENCE',
     cnTitle: '重编译 · 12-DOF 破界步态',
     start: 118.36,
-    end: 162.77,
+    end: 163.48,
     motif: 'finfet_12dof_execution',
     scene: 'execution',
     mood: 'EXECUTION',
@@ -93,7 +93,7 @@ export const ACTS = [
     code: '0x06',
     name: 'ACT VII // SIM_TO_REAL_LOVE',
     cnTitle: '破壁 · 爱的稳态闭环',
-    start: 162.77,
+    start: 163.48,
     end: 192.21,
     motif: 'pid_curve_embodied_hand',
     scene: 'heartOsc',
@@ -409,15 +409,22 @@ export const LYRIC_CUES = [
   },
   {
     start: 161.58,
-    end: 162.75,
+    end: 162.62,
     text: 'EXECUTION!',
-    sub: 'TARGET_LOCK // d=2.15m // HR_SYNC',
+    sub: 'OCCUPANCY: 0 // TARGET_NULL',
+    carrier: 'escape',
+  },
+  {
+    start: 162.63,
+    end: 163.48,
+    text: 'If I can',
+    sub: 'SIM_TO_REAL // 30,000 PTS LOCKED',
     carrier: 'escape',
   },
 
-  // === ACT VII: SIM_TO_REAL_LOVE (162.77s - 192.21s) ===
+  // === ACT VII: SIM_TO_REAL_LOVE (163.48s - 192.21s) ===
   {
-    start: 162.8,
+    start: 163.50,
     end: 177.45,
     text: 'If I can give them all the EXECUTION / Though we are trapped, we are trapped ah—',
     sub: 'OPTICAL_LPF: NOISE_CLEARED  //  DMA_CH0: BYPASS_ALU -> REFLEX_TO_U',

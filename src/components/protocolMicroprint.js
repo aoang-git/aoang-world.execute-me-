@@ -22,8 +22,8 @@ function isAnyPrintPlateActive(t) {
  */
 export function drawMinimalDarkroomHeader(ctx, w, act, beat, state = null) {
   const t = state?.t ?? 0;
-  // Act VI LiDAR 第一人称高潮段 (147.66–162.77s) 拥有专属顶部方位角罗盘 HUD，隐藏通用顶栏避免重叠
-  if (t >= 147.66 && t < 162.77) {
+  // Act VI LiDAR 第一人称高潮段 (147.66–163.48s) 拥有专属顶部方位角罗盘 HUD，隐藏通用顶栏避免重叠
+  if (t >= 147.66 && t < 163.48) {
     return;
   }
   // 0.00s ~ 1.25s 冷启黑屏态、207.8s 后终局 CRT 合闸态、Act II 全屏鱼眼 CRT 高潮态 (58.65–66.65s) 及语域 B 全屏三墨冲击板帧隐藏顶栏，保持纯粹电影感
@@ -327,8 +327,8 @@ function drawEscapeCarrier(ctx, w, h, t, frame, lyric, accentHex) {
 export function drawSpatialLyricAndMicroprint(ctx, state) {
   const { w, h, t, frame, beat, act, lyric } = state;
   if (!lyric) return;
-  // V5.0 Act VI LiDAR 高潮段 (147.66–162.77s) 屏蔽旧外围微印载体与底栏字幕，由 LiDAR 引擎统一渲染顶中节拍字标
-  if (t >= 147.66 && t < 162.77) {
+  // V5.0/V5.1 Act VI LiDAR 高潮段 (147.66–163.48s) 屏蔽旧外围微印载体与底栏字幕，由 LiDAR 引擎统一渲染顶中节拍字标
+  if (t >= 147.66 && t < 163.48) {
     return;
   }
   // 语域 B 全屏三墨版画冲击帧隐藏底部字幕，避免干扰版画冲击力

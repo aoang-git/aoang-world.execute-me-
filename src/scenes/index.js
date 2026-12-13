@@ -34,7 +34,7 @@ export function renderMasterFrame(ctx, state) {
   ctx.clearRect(0, 0, w, h);
 
   // 1. 80% 深空光学暗场（Act I、Act II 及 Act VI LiDAR 高潮拥有专属纯黑传感器暗场，跳过通用暗室基底）
-  const isLidarClimax = t >= 147.66 && t < 162.77;
+  const isLidarClimax = t >= 147.66 && t < 163.48;
   const dawnAmount = act.id === 'act8_embodied_horizon' ? smoothstep(193.5, 204.5, t) : 0;
   if (act.id !== 'act1_silicon_genesis' && act.id !== 'act2_crt_mirror' && !isLidarClimax) {
     drawOpticalDarkroom(ctx, w, h, t, act.colorTemp, beat, { dawnAmount });
