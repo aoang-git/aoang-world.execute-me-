@@ -88,16 +88,24 @@ export function drawMinimalDarkroomHeader(ctx, w, act, beat, state = null) {
 
   // 右侧：幕次代号 + 实测时间 + 运行状态
   ctx.textAlign = 'right';
-  const isNeonGenderScene = t >= 88.82 && t < 96.25;
-  const statusTag = isNeonGenderScene
+  const isNeonDarkroomAct5 = t >= 88.82 && t < 111.05;
+  const statusTag = isNeonDarkroomAct5
     ? 'HV_NEON'
     : act.id === 'act8_embodied_horizon'
       ? 'CONVERGED'
       : act.id === 'act5_polarity_timeout'
         ? 'NO_ACK'
         : 'RUNNING';
-  const statusCol = isNeonGenderScene
-    ? (t < 91.95 ? PALETTE.eyeMagenta : PALETTE.phosphorCyan)
+  const statusCol = isNeonDarkroomAct5
+    ? (t < 91.95
+        ? PALETTE.eyeMagenta
+        : t < 96.25
+          ? PALETTE.phosphorCyan
+          : t < 103.72
+            ? PALETTE.eyeMagenta
+            : t < 107.85
+              ? PALETTE.phosphorCyan
+              : PALETTE.warmDawnGold)
     : statusTag === 'CONVERGED'
       ? PALETTE.warmDawnGold
       : statusTag === 'NO_ACK'
@@ -349,19 +357,27 @@ export function drawSpatialLyricAndMicroprint(ctx, state) {
     return;
   }
 
-  const isNeonGenderScene = t >= 88.82 && t < 96.25;
+  const isNeonDarkroomAct5 = t >= 88.82 && t < 111.05;
   const isIntense = act.id === 'act6_kinematic_recompile' || act.id === 'act5_polarity_timeout';
   const isWarm = act.id === 'act7_pid_paradox' || act.id === 'act8_embodied_horizon' || act.id === 'act4_haptic_metabolism';
-  const accentHex = isNeonGenderScene
-    ? (t < 91.95 || (t >= 94.88 && t < 95.58) ? PALETTE.eyeMagenta : PALETTE.phosphorCyan)
+  const accentHex = isNeonDarkroomAct5
+    ? (t < 91.95 || (t >= 94.88 && t < 95.58)
+        ? PALETTE.eyeMagenta
+        : t < 96.25
+          ? PALETTE.phosphorCyan
+          : t < 103.72
+            ? PALETTE.auroraViolet
+            : t < 107.85
+              ? PALETTE.phosphorCyan
+              : PALETTE.warmDawnGold)
     : isIntense
       ? PALETTE.eyeMagenta
       : isWarm
         ? PALETTE.warmDawnGold
         : PALETTE.phosphorCyan;
 
-  // 1. 派发四种非侵入式协议黑话微印载体（V5.0 Act I、Act II 及 Act V Scene 5A 拥有专属遥测读数，屏蔽旧边栏/角标微印防止画面污染）
-  if (act.id !== 'act1_silicon_genesis' && act.id !== 'act2_crt_mirror' && !isNeonGenderScene) {
+  // 1. 派发四种非侵入式协议黑话微印载体（V5.0 Act I、Act II 及 Act V Scene 5A+5B 拥有专属遥测读数，屏蔽旧边栏/角标微印防止画面污染）
+  if (act.id !== 'act1_silicon_genesis' && act.id !== 'act2_crt_mirror' && !isNeonDarkroomAct5) {
     switch (lyric.carrier) {
       case 'margin':
         drawMarginCarrier(ctx, w, h, t, lyric, accentHex);
@@ -379,12 +395,12 @@ export function drawSpatialLyricAndMicroprint(ctx, state) {
     }
   }
 
-  // 2. 物理化无边框空间歌词排版（无底盒、微弱发光骨架；V5.0 Act I/II/IV/Scene 5A 采用干净利落的整句光学显影，杜绝截断残字）
+  // 2. 物理化无边框空间歌词排版（无底盒、微弱发光骨架；V5.0 Act I/II/IV/Scene 5A+5B 采用干净利落的整句光学显影，杜绝截断残字）
   const isCleanPhraseAct =
     act.id === 'act1_silicon_genesis' ||
     act.id === 'act2_crt_mirror' ||
     act.id === 'act4_haptic_metabolism' ||
-    isNeonGenderScene;
+    isNeonDarkroomAct5;
   const fadeIn = easeOutCubic(clamp((t - lyric.start) / (isCleanPhraseAct ? 0.20 : 0.45), 0, 1));
   const fadeOut = clamp((lyric.end - t) / (isCleanPhraseAct ? 0.22 : 0.45), 0, 1);
   const alpha = fadeIn * fadeOut;
@@ -436,8 +452,8 @@ export function drawSpatialLyricAndMicroprint(ctx, state) {
   ctx.lineTo(w * 0.5 + filamentW * 0.5, baseY + filamentOffsetY + floatY);
   ctx.stroke();
 
-  // 柔和微发光层 + 清晰银白本体（Act II 鱼眼暖背景 & Scene 5A 暗室霓虹地板倒影上方叠加无框柔羽暗晕与微投影，确保中英双语歌词均锐利可读）
-  const isWarmFisheyeBackdrop = (act.id === 'act2_crt_mirror' && t >= 57.20 && t <= 66.60) || isNeonGenderScene;
+  // 柔和微发光层 + 清晰银白本体（Act II 鱼眼暖背景 & Scene 5A+5B 暗室霓虹地板倒影上方叠加无框柔羽暗晕与微投影，确保中英双语歌词均锐利可读）
+  const isWarmFisheyeBackdrop = (act.id === 'act2_crt_mirror' && t >= 57.20 && t <= 66.60) || isNeonDarkroomAct5;
   ctx.font = `600 24px ${FONTS.mono}`;
 
   if (isWarmFisheyeBackdrop) {

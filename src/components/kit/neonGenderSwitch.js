@@ -394,13 +394,19 @@ function computeNeonStates(t, beat) {
       fGlow = amEnv * humF;
       fSweep = 1;
     }
-  } else if (t >= 95.58 && t < 96.25) {
-    // 95.600s ("PM"): Disciplined warm-magenta harmonic counter-glow beneath Male's blazing midnight lead
-    const fadeOut = 1 - smoothstep(95.95, 96.24, t);
-    fRelay = fadeOut > 0.15 ? 'PM' : 'OFF';
+  } else if (t >= 95.58 && t < 96.75) {
+    // 95.600s ("PM"): Disciplined warm-magenta harmonic counter-glow -> realistic 0.24s afterglow decay at 95.92s
     const pmKick = t >= 95.60 ? Math.exp(-(t - 95.60) / 0.22) * 0.12 : 0;
-    fGlow = (0.58 + pmKick + beat.pulse * 0.04) * humF * fadeOut;
-    fAfterglow = (1 - fadeOut) * 0.35 * fadeOut;
+    if (t < 95.92) {
+      fRelay = 'PM';
+      fGlow = (0.58 + pmKick + beat.pulse * 0.04) * humF;
+    } else {
+      const dt = t - 95.92;
+      fRelay = 'OFF';
+      const decay = Math.exp(-dt / 0.095);
+      fGlow = decay > 0.022 ? decay * 0.58 : 0;
+      fAfterglow = decay > 0.015 ? decay : 0;
+    }
   }
 
   // --- Male Tube (`Ar-Hg` Cool Electric Cyan-Indigo) ---
@@ -442,14 +448,21 @@ function computeNeonStates(t, beat) {
     mRelay = 'STBY';
     const dimP = smoothstep(94.84, 94.93, t);
     mGlow = lerp(0.96, 0.115, dimP) * humM;
-  } else if (t >= 95.58 && t < 96.25) {
-    // 95.600s ("PM"): Male blasts back as dominant midnight electric cyan-indigo lead -> clean fade-out
-    const fadeOut = 1 - smoothstep(95.95, 96.24, t);
-    mRelay = fadeOut > 0.15 ? 'PM' : 'OFF';
+  } else if (t >= 95.58 && t < 96.75) {
+    // 95.600s ("PM"): Male blasts back as dominant midnight lead -> realistic 0.24s plasma afterglow decay at 95.92s
     const pmKick = t >= 95.60 ? Math.exp(-(t - 95.60) / 0.24) * 0.20 : 0;
     const strike = t >= 95.59 && t < 95.64 ? 0.65 : 0;
     mSpark = strike;
-    mGlow = (1.10 + pmKick + beat.pulse * 0.06) * humM * fadeOut;
+    if (t < 95.92) {
+      mRelay = 'PM';
+      mGlow = (1.10 + pmKick + beat.pulse * 0.06) * humM;
+    } else {
+      const dt = t - 95.92;
+      mRelay = 'OFF';
+      const decay = Math.exp(-dt / 0.095);
+      mGlow = decay > 0.022 ? decay * 1.04 : 0;
+      mAfterglow = decay > 0.015 ? decay : 0;
+    }
   }
 
   return {
@@ -490,13 +503,24 @@ function computeCameraState(t, beat) {
     zoom = 0.96 + recoil;
     targetY = 504;
   } else {
-    // 92.55 – 96.25s ("And then do whatever from AM to PM"): Slow hypnotic push + refined 3D parallax orbit
+    // 92.55 – 96.75s ("And then do whatever from AM to PM" -> seamless one-take camera pan into Scene 5B matrix!)
     const p = clamp((t - 92.55) / (96.25 - 92.55), 0, 1);
     const amDip = smoothstep(94.84, 94.96, t) * (1 - smoothstep(95.46, 95.62, t));
     const pmPop = t >= 95.60 ? Math.exp(-(t - 95.60) / 0.20) * 0.014 : 0;
-    zoom = lerp(0.96, 1.01, easeInOutCubic(p)) + pmPop + beat.pulse * 0.004;
-    targetY = lerp(504, 498, p) + amDip * 12;
+    const baseZoom = lerp(0.96, 1.01, easeInOutCubic(p)) + pmPop + beat.pulse * 0.004;
+    const baseTargetY = lerp(504, 498, p) + amDip * 12;
     orbitX = Math.sin((t - 92.55) * 0.86) * 14;
+
+    if (t > 95.95) {
+      // Seamless continuous right-glide into the suspended 3D Neon Matrix (exact horizon match y=736 at t=96.75!)
+      const panP = easeInOutCubic(clamp((t - 95.95) / 0.80, 0, 1));
+      zoom = lerp(baseZoom, 1.0, panP);
+      targetX = lerp(960, 960 + 860, panP);
+      targetY = lerp(baseTargetY, 540, panP);
+    } else {
+      zoom = baseZoom;
+      targetY = baseTargetY;
+    }
   }
 
   return { zoom, targetX, targetY, orbitX };
@@ -775,26 +799,28 @@ function drawDarkroomFigure(ctx, sprites, rect, ownGlow, crossGlow, figureVisibi
  */
 function drawReflectiveStudioFloor(ctx, w, h, worldHorizonY, maleStage, femaleStage, neon, assets, maleSprites, femaleSprites, maleVis) {
   // 1. Subtle darkroom floor plane gradient (pure #04040A void above horizon -> anodized dark obsidian floor below)
+  // Wide world X coverage ensures zero vertical seam during the seamless 95.95–96.75s right-pan into Scene 5B!
   const floorGrad = ctx.createLinearGradient(0, worldHorizonY - 24, 0, h + 160);
   floorGrad.addColorStop(0.0, 'rgba(4, 4, 10, 0)');
   floorGrad.addColorStop(0.14, 'rgba(9, 11, 22, 0.72)');
   floorGrad.addColorStop(0.45, 'rgba(6, 7, 15, 0.92)');
   floorGrad.addColorStop(1.0, 'rgba(3, 3, 8, 1)');
   ctx.fillStyle = floorGrad;
-  ctx.fillRect(-300, worldHorizonY - 24, w + 600, h - worldHorizonY + 260);
+  ctx.fillRect(-500, worldHorizonY - 24, w + 2400, h - worldHorizonY + 340);
 
   // Ultra-faint studio cyclorama horizon seam catching active neon spill
   const seamCol = neon.male.glow > neon.female.glow ? '#58C8FF' : '#FF58AA';
   const seamPower = clamp(Math.max(neon.female.glow, neon.male.glow), 0, 1.2);
-  const seamGrad = ctx.createLinearGradient(w * 0.08, worldHorizonY, w * 0.92, worldHorizonY);
+  const seamGrad = ctx.createLinearGradient(-200, worldHorizonY, w + 1400, worldHorizonY);
   seamGrad.addColorStop(0, 'rgba(0,0,0,0)');
-  seamGrad.addColorStop(0.5, rgba(seamCol, 0.055 + seamPower * 0.065));
+  seamGrad.addColorStop(0.32, rgba(seamCol, 0.055 + seamPower * 0.065));
+  seamGrad.addColorStop(0.68, rgba(seamCol, 0.045 + seamPower * 0.045));
   seamGrad.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.strokeStyle = seamGrad;
   ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.moveTo(w * 0.08, worldHorizonY);
-  ctx.lineTo(w * 0.92, worldHorizonY);
+  ctx.moveTo(-200, worldHorizonY);
+  ctx.lineTo(w + 1400, worldHorizonY);
   ctx.stroke();
 
   // 2. Real vertically-flipped softened reflections on reusable offscreen scratch buffer
@@ -1156,7 +1182,8 @@ export function renderNeonGenderSwitchScene(ctx, state) {
   // showing only a whisper-subtle 4% dark glass glint right at 91.02s before emerging cleanly during the pullback!
   const maleVis = smoothstep(90.85, 91.58, t);
   const sceneFadeIn = smoothstep(88.82, 88.90, t);
-  const sceneFadeOut = 1 - smoothstep(96.08, 96.25, t);
+  // Seamless one-take handoff: darkened figures glide smoothly off lower-left & dissolve cleanly into obsidian shadow
+  const sceneFadeOut = 1 - smoothstep(96.18, 96.56, t);
   const masterVis = sceneFadeIn * sceneFadeOut;
 
   // 3. Apply Camera Transform (Zoom & Tilt around target)
@@ -1276,4 +1303,8 @@ export function renderNeonGenderSwitchScene(ctx, state) {
   drawNeonHardwareTelemetry(ctx, w, h, t, neon, cam);
 
   ctx.restore();
+  return {
+    ambientSpill: clamp(neon.female.glow + neon.male.glow, 0, 1.4),
+    screenHorizonY: h * 0.5 + (worldHorizonY - cam.targetY) * cam.zoom,
+  };
 }

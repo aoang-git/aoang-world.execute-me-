@@ -36,13 +36,14 @@ import {
 import { drawInvertedImpactPlate } from '../kit/printPlate.js';
 import { renderLidarExecutionScene } from '../kit/lidarScanner.js';
 import { renderNeonGenderSwitchScene } from '../kit/neonGenderSwitch.js';
+import { renderNeonAnamorphicCatScene } from '../kit/neonAnamorphicCat.js';
 
 /**
  * 共享：检查当前时刻是否处于 Act V / VI 的语域 B 瞬闪版画窗口
  */
 export function getAct56PlateWindow(t) {
-  // V5.0 Act V Scene 5A (88.82s–96.25s) 由双人暗室玻璃霓虹管序列独占，严禁旧 V4.0 极性版画闪帧覆盖
-  if (t >= 88.82 && t < 96.25) {
+  // V5.0 Act V Scene 5A + 5B (88.82s–111.05s) 由暗室霓虹摄影棚（双人极性切换 -> 无缝一镜推入 3D 错视霓虹电路矩阵）独占，严禁旧 V4.0 极性版画闪帧覆盖
+  if (t >= 88.82 && t < 111.05) {
     return null;
   }
   // V5.0 Act VI 高潮 (147.50s–162.77s) 由第一人称 360° LiDAR SLAM 序列独占，严禁旧版画闪帧覆盖
@@ -336,9 +337,32 @@ export function renderAct5PolarityTimeout(ctx, state) {
   const cx = w * 0.5;
   const cy = h * 0.49;
 
-  // V5.0 Scene 5A (88.82s–96.25s): "Switch my gender to F to M / And then do whatever from AM to PM"
-  if (t >= 88.82 && t < 96.25) {
-    renderNeonGenderSwitchScene(ctx, state);
+  // V5.0 Act V Unified Darkroom Studio (88.82s–111.05s):
+  //   - Scene 5A (`88.82s–95.60s`): Dual-Figure Neon Gender Switch (`F ↔ M / AM ↔ PM`)
+  //   - Seamless One-Take Camera Glide (`95.60s–96.75s`): ZERO HARD CUT! Figures power down & glide off lower-left
+  //     while the pre-mounted dark-glass 3D Neon Matrix slides into center and HV-strikes ON at `96.28s`!
+  //   - Scene 5B (`96.75s–111.05s`): 3D Anamorphic Neon Circuit Sculpture (`S ↔ M / trance / VIBRATIONS / COMPLETION`)
+  if (t >= 88.82 && t < 111.05) {
+    if (t < 95.60) {
+      renderNeonGenderSwitchScene(ctx, state);
+    } else if (t < 96.75) {
+      const handoffInfo = renderNeonGenderSwitchScene(ctx, state);
+      const panP = easeInOutCubic(clamp((t - 95.95) / 0.80, 0, 1));
+      // Keep pre-mounted dark-glass matrix whisper-subtle during 5A's PM poster moment (95.60–96.02s),
+      // then smoothly emerge both glass tubes and overhead suspension rig as 5A powers down & camera glides right!
+      const unlitVis = 0.28 * smoothstep(95.60, 95.96, t) + 0.72 * smoothstep(96.05, 96.55, t);
+      const rigVis = smoothstep(96.08, 96.58, t);
+      renderNeonAnamorphicCatScene(ctx, state, {
+        isOverlay: true,
+        panP,
+        unlitVis,
+        rigVis,
+        ambientSpill: handoffInfo?.ambientSpill ?? 0,
+        horizonY: handoffInfo?.screenHorizonY ?? 736,
+      });
+    } else {
+      renderNeonAnamorphicCatScene(ctx, state);
+    }
     return;
   }
 
@@ -349,8 +373,8 @@ export function renderAct5PolarityTimeout(ctx, state) {
     return;
   }
 
-  const membraneReveal = smoothstep(96.25, 97.4, t) * (1 - smoothstep(117.7, 118.0, t));
-  const isolationStage = smoothstep(111.0, 117.9, t);
+  const membraneReveal = smoothstep(111.05, 111.65, t) * (1 - smoothstep(117.7, 118.0, t));
+  const isolationStage = smoothstep(111.05, 117.9, t);
 
   if (membraneReveal > 0.01) {
     drawImuGyroRings(
