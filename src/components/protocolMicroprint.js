@@ -11,7 +11,7 @@ import { stampGlow } from './opticalDarkroom.js';
 import { getAct56PlateWindow } from './motifs/tactileAndKinematics.js';
 
 function isAnyPrintPlateActive(t) {
-  if ((t >= 3.98 && t <= 4.15) || (t >= 15.98 && t <= 16.15) || (t >= 59.24 && t <= 59.46)) {
+  if ((t >= 3.98 && t <= 4.15) || (t >= 15.98 && t <= 16.15)) {
     return true;
   }
   return Boolean(getAct56PlateWindow(t));
@@ -22,8 +22,8 @@ function isAnyPrintPlateActive(t) {
  */
 export function drawMinimalDarkroomHeader(ctx, w, act, beat, state = null) {
   const t = state?.t ?? 0;
-  // 0.00s ~ 1.25s 冷启黑屏态、207.8s 后终局 CRT 合闸态、Act II 鱼眼贴屏高潮态及语域 B 全屏三墨冲击板帧隐藏顶栏，保持纯粹电影感
-  const fisheyeDim = act.id === 'act2_crt_mirror' ? clamp((42.85 - t) / 0.55, 0, 1) : 1;
+  // 0.00s ~ 1.25s 冷启黑屏态、207.8s 后终局 CRT 合闸态、Act II 全屏鱼眼 CRT 高潮态 (58.65–66.65s) 及语域 B 全屏三墨冲击板帧隐藏顶栏，保持纯粹电影感
+  const fisheyeDim = act.id === 'act2_crt_mirror' ? clamp((59.10 - t) / 0.45, 0, 1) : 1;
   const headerReveal = clamp((t - 1.22) / 0.35, 0, 1) * clamp((208.0 - t) / 0.8, 0, 1) * fisheyeDim;
   if (headerReveal <= 0.01) return;
   if (isAnyPrintPlateActive(t)) {
@@ -388,8 +388,8 @@ export function drawSpatialLyricAndMicroprint(ctx, state) {
   ctx.lineTo(w * 0.5 + filamentW * 0.5, baseY + 22 + floatY);
   ctx.stroke();
 
-  // 柔和微发光层 + 清晰银白本体（Act II 42.5s+ 暖亮鱼眼下颌背景处叠加柔羽暗晕与微投影，确保零黑框且字幕清晰锐利）
-  const isWarmFisheyeBackdrop = act.id === 'act2_crt_mirror' && t >= 42.50;
+  // 柔和微发光层 + 清晰银白本体（Act II 57.20–66.60s 贴屏轮廓收敛与暖亮鱼眼下颌背景处叠加无框柔羽暗晕与微投影，确保歌词锐利可读）
+  const isWarmFisheyeBackdrop = act.id === 'act2_crt_mirror' && t >= 57.20 && t <= 66.60;
   ctx.font = `600 24px ${FONTS.mono}`;
 
   if (isWarmFisheyeBackdrop) {
