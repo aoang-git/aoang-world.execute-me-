@@ -17,6 +17,9 @@ const EMPTY_ASSETS = Object.freeze({
   stardust_chair: null,
   stardust_sprint: null,
   fisheye_crt_contours: null,
+  lidar_room_1: null,
+  lidar_room_2: null,
+  lidar_room_3: null,
   gemini_fisheye_crt_img: null,
 });
 

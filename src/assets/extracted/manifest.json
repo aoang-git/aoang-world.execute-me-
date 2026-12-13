@@ -50,6 +50,21 @@
       "type": "vector_contours",
       "url": "/src/assets/extracted/fisheye_crt_contours.json",
       "source": "assets/concepts/gemini_fisheye_crt.jpg"
+    },
+    "lidar_room_1": {
+      "type": "point_cloud",
+      "url": "/src/assets/extracted/lidar_room_1_cloud.json",
+      "source": "assets/concepts/lidar_room_1_normal.jpg"
+    },
+    "lidar_room_2": {
+      "type": "point_cloud",
+      "url": "/src/assets/extracted/lidar_room_2_cloud.json",
+      "source": "assets/concepts/lidar_room_2_centered.jpg"
+    },
+    "lidar_room_3": {
+      "type": "point_cloud",
+      "url": "/src/assets/extracted/lidar_room_3_cloud.json",
+      "source": "assets/concepts/lidar_room_3_gemini.jpg"
     }
   }
 }

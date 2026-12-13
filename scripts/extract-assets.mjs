@@ -161,6 +161,43 @@ const ASSET_SPECS = [
     minVertices: 6,
     resampleStep: 1.85,
   },
+  // === V5.0 Act VI Climax: 30,000-point First-Person 360° LiDAR SLAM Rooms ===
+  {
+    key: 'lidar_room_1',
+    baseName: 'lidar_room_1_normal',
+    type: 'point_cloud',
+    outFile: 'lidar_room_1_cloud.json',
+    count: 30000,
+    seed: 20266001,
+    maxWidth: 960,
+    threshold: 16,
+    profile: 'lidar_room',
+    roomVariant: 'normal',
+  },
+  {
+    key: 'lidar_room_2',
+    baseName: 'lidar_room_2_centered',
+    type: 'point_cloud',
+    outFile: 'lidar_room_2_cloud.json',
+    count: 30000,
+    seed: 20266002,
+    maxWidth: 960,
+    threshold: 16,
+    profile: 'lidar_room',
+    roomVariant: 'centered',
+  },
+  {
+    key: 'lidar_room_3',
+    baseName: 'lidar_room_3_gemini',
+    type: 'point_cloud',
+    outFile: 'lidar_room_3_cloud.json',
+    count: 30000,
+    seed: 20266003,
+    maxWidth: 960,
+    threshold: 16,
+    profile: 'lidar_room',
+    roomVariant: 'gemini',
+  },
 ];
 
 function roundN(v, digits = 4) {
@@ -645,11 +682,280 @@ function extractStardustPoseCloudFromRgba(rgba, width, height, spec) {
 }
 
 /**
+ * V5.0 Act VI 高潮专用：30,000 点第一人称 360° LiDAR SLAM 房间点云确定性提取器
+ * - 严格保留 16:9 归一化像素 UV (nx, ny ∈ [0, 1])，全视口零拉伸 1:1 对齐
+ * - 仅采集真实激光回波像素 (luma >= 16)，权重 luma^1.25 * (1 + 1.1 * sobelEdge)
+ * - lidar_room_3 针对中心 Gemini-chan 区域 ×2.8 优先采样，并精准标注:
+ *     tag = 1: 左洋红眼 (leftEye)
+ *     tag = 2: 右暖金眼 (rightEye)
+ *     tag = 3: Gemini-chan 轮廓 / 紫罗兰发丝 / 服装 / 靴子 / 猫尾
+ *     tag = 4: 左侧倒地办公椅
+ *     tag = 0: 冷青蓝 LiDAR 房间 / 百叶窗 / 示波器实验桌 / 地面同心扫环
+ */
+function extractLidarRoomCloudFromRgba(rgba, width, height, spec) {
+  const { count = 30000, seed = 20266001, threshold = 16, roomVariant = 'normal' } = spec;
+  const rng = createRng(seed);
+  const isGeminiRoom = roomVariant === 'gemini';
+
+  const lumaMap = new Float32Array(width * height);
+  for (let i = 0; i < width * height; i++) {
+    const off = i * 4;
+    lumaMap[i] = 0.2126 * rgba[off] + 0.7152 * rgba[off + 1] + 0.0722 * rgba[off + 2];
+  }
+
+  const eyeMagPool = [];
+  const eyeGoldPool = [];
+  const mainCandidates = [];
+
+  let eyeLMx = 0;
+  let eyeLMy = 0;
+  let eyeLW = 0;
+  let eyeRMx = 0;
+  let eyeRMy = 0;
+  let eyeRW = 0;
+  const rawTagCounts = [0, 0, 0, 0, 0];
+
+  for (let y = 1; y < height - 1; y++) {
+    const rowOff = y * width;
+    const ny = y / height;
+    for (let x = 1; x < width - 1; x++) {
+      const idx = rowOff + x;
+      const luma = lumaMap[idx];
+      const off = idx * 4;
+      const r = rgba[off];
+      const g = rgba[off + 1];
+      const b = rgba[off + 2];
+      const maxCh = Math.max(r, g, b);
+      if (luma < threshold && maxCh < threshold + 12) continue;
+
+      const nx = x / width;
+      const minCh = Math.min(r, g, b);
+      const sat = maxCh > 0 ? (maxCh - minCh) / maxCh : 0;
+
+      const tl = lumaMap[idx - width - 1];
+      const tc = lumaMap[idx - width];
+      const tr = lumaMap[idx - width + 1];
+      const ml = lumaMap[idx - 1];
+      const mr = lumaMap[idx + 1];
+      const bl = lumaMap[idx + width - 1];
+      const bc = lumaMap[idx + width];
+      const br = lumaMap[idx + width + 1];
+
+      const gx = -tl - 2 * ml - bl + tr + 2 * mr + br;
+      const gy = -tl - 2 * tc - tr + bl + 2 * bc + br;
+      const sobel = Math.min(1, Math.hypot(gx, gy) / 320);
+
+      const normLuma = clamp(luma / 255, 0, 1);
+      const normVal = clamp(0.68 * normLuma + 0.32 * (maxCh / 255), 0, 1);
+      let importance = Math.pow(Math.max(0.05, normLuma), 1.25) * (1 + 1.1 * sobel);
+
+      let tag = 0;
+      if (isGeminiRoom) {
+        const inFaceEyeZone = nx >= 0.468 && nx <= 0.528 && ny >= 0.452 && ny <= 0.502;
+        const inCenterFigureZone = nx >= 0.39 && nx <= 0.60 && ny >= 0.34 && ny <= 0.88;
+        const inKnockedChairZone = nx >= 0.22 && nx <= 0.44 && ny >= 0.52 && ny <= 0.76;
+
+        const isLeftMagEye =
+          inFaceEyeZone &&
+          nx < 0.499 &&
+          ((r > 125 && r > g + 28 && b > 55) || (r > 78 && r > g + 14 && b > 48 && nx >= 0.478 && ny >= 0.466 && ny <= 0.494));
+        const isRightGoldEye =
+          inFaceEyeZone &&
+          nx >= 0.496 &&
+          ((r > 135 && g > 105 && r > b + 40) || (r > 88 && g > 68 && r > b + 16 && nx <= 0.518 && ny >= 0.460 && ny <= 0.488));
+
+        if (isLeftMagEye) {
+          tag = 1;
+          importance *= 14.0;
+          const ew = normVal * normVal * (1 + sat);
+          eyeLMx += nx * ew;
+          eyeLMy += ny * ew;
+          eyeLW += ew;
+        } else if (isRightGoldEye) {
+          tag = 2;
+          importance *= 14.0;
+          const ew = normVal * normVal * (1 + sat);
+          eyeRMx += nx * ew;
+          eyeRMy += ny * ew;
+          eyeRW += ew;
+        } else if (inCenterFigureZone) {
+          // 中心 Gemini-chan 区域 ×2.8 优先采样，保证动漫五官、睫毛、星饰与靴子纤毫毕现
+          importance *= 2.8;
+          const isVioletOrWarm =
+            (sat > 0.20 && r > g + 6 && b > g + 8) ||
+            (r > 145 && g > 145 && b > 170) ||
+            (sat < 0.26 && luma > 120);
+          const inTightFigure =
+            nx >= 0.415 &&
+            nx <= 0.582 &&
+            ny >= 0.375 &&
+            ny <= 0.878 &&
+            !(ny < 0.44 && (nx < 0.448 || nx > 0.552));
+          if (isVioletOrWarm || (inTightFigure && luma >= 34)) {
+            tag = 3;
+          } else if (inKnockedChairZone && nx < 0.422 && luma >= 24) {
+            tag = 4;
+            importance *= 1.4;
+          }
+        } else if (inKnockedChairZone && luma >= 22) {
+          tag = 4;
+          importance *= 1.45;
+        }
+      } else if (roomVariant === 'centered') {
+        // 居中空木椅微微提权，让每根椅背木条在 Sweep 5-8 中锋利夺目
+        if (nx >= 0.43 && nx <= 0.57 && ny >= 0.48 && ny <= 0.84) {
+          importance *= 1.4;
+        }
+      } else {
+        // Room 1 两把正常摆放的椅子微提权
+        if (
+          (nx >= 0.29 && nx <= 0.46 && ny >= 0.41 && ny <= 0.83) ||
+          (nx >= 0.61 && nx <= 0.77 && ny >= 0.48 && ny <= 0.81)
+        ) {
+          importance *= 1.25;
+        }
+      }
+
+      rawTagCounts[tag]++;
+      const rndU = Math.max(1e-12, rng());
+      const esKey = Math.log(rndU) / Math.max(1e-6, importance);
+      const cand = { idx, x, y, r, g, b, val: normVal, tag, esKey };
+
+      if (tag === 1) eyeMagPool.push(cand);
+      else if (tag === 2) eyeGoldPool.push(cand);
+      else mainCandidates.push(cand);
+    }
+  }
+
+  if (mainCandidates.length === 0 && eyeMagPool.length === 0 && eyeGoldPool.length === 0) {
+    throw new Error(`No LiDAR pixels found above threshold=${threshold}`);
+  }
+
+  const picked = [];
+  const pushCand = (c, jitter = 0.45) => {
+    const px = clamp((c.x + (rng() - 0.5) * jitter) / width, 0, 1);
+    const py = clamp((c.y + (rng() - 0.5) * jitter) / height, 0, 1);
+    picked.push({
+      nx: px,
+      ny: py,
+      w: clamp(c.val, 0, 1),
+      r: c.r,
+      g: c.g,
+      b: c.b,
+      c: nearestPaletteIndex(c.r, c.g, c.b),
+      tag: c.tag,
+      idx: c.idx,
+    });
+  };
+
+  // 优先保底纳入全部异色双瞳高能激光点（最多各 240 点）
+  if (isGeminiRoom) {
+    eyeMagPool.sort((a, b) => b.esKey - a.esKey || a.idx - b.idx);
+    eyeGoldPool.sort((a, b) => b.esKey - a.esKey || a.idx - b.idx);
+    const takeMag = Math.min(240, eyeMagPool.length);
+    const takeGold = Math.min(240, eyeGoldPool.length);
+    for (let i = 0; i < takeMag; i++) pushCand(eyeMagPool[i], 0.35);
+    for (let i = 0; i < takeGold; i++) pushCand(eyeGoldPool[i], 0.35);
+    for (let i = takeMag; i < eyeMagPool.length; i++) mainCandidates.push(eyeMagPool[i]);
+    for (let i = takeGold; i < eyeGoldPool.length; i++) mainCandidates.push(eyeGoldPool[i]);
+  }
+
+  mainCandidates.sort((a, b) => b.esKey - a.esKey || a.idx - b.idx);
+  const remain = Math.max(0, count - picked.length);
+  if (isGeminiRoom) {
+    // 平衡 30,000 点配额：保证 Gemini-chan 高密度 (~12,500 点) 的同时，房间环境 (~14,700 点) 与倒地办公椅 (~2,700 点) 同样锋利饱满！
+    const maxFigurePts = 12500;
+    let figPicked = 0;
+    const deferredFigure = [];
+    for (let i = 0; i < mainCandidates.length && picked.length < count; i++) {
+      const c = mainCandidates[i];
+      if (c.tag === 3 && figPicked >= maxFigurePts) {
+        deferredFigure.push(c);
+        continue;
+      }
+      pushCand(c, 0.45);
+      if (c.tag === 3) figPicked++;
+    }
+    for (let i = 0; i < deferredFigure.length && picked.length < count; i++) {
+      pushCand(deferredFigure[i], 0.45);
+    }
+  } else {
+    const takeMain = Math.min(remain, mainCandidates.length);
+    for (let i = 0; i < takeMain; i++) {
+      pushCand(mainCandidates[i], 0.5);
+    }
+  }
+  while (picked.length < count && mainCandidates.length > 0) {
+    const base = mainCandidates[picked.length % mainCandidates.length];
+    pushCand(base, 0.9);
+  }
+
+  // 按归一化水平扫描方位 (nx, ny) 确定性排序，缓存友好且 100% 纯函数
+  picked.sort((a, b) => a.nx - b.nx || a.ny - b.ny || a.idx - b.idx);
+
+  const features = {
+    roomVariant,
+    uvRange: [0, 1],
+    rawTagCounts: {
+      room: rawTagCounts[0],
+      eyeMagenta: rawTagCounts[1],
+      eyeGold: rawTagCounts[2],
+      figure: rawTagCounts[3],
+      knockedChair: rawTagCounts[4],
+    },
+  };
+  if (isGeminiRoom) {
+    features.leftEye = eyeLW > 0
+      ? { nx: roundN(eyeLMx / eyeLW, 4), ny: roundN(eyeLMy / eyeLW, 4) }
+      : { nx: 0.486, ny: 0.478 };
+    features.rightEye = eyeRW > 0
+      ? { nx: roundN(eyeRMx / eyeRW, 4), ny: roundN(eyeRMy / eyeRW, 4) }
+      : { nx: 0.509, ny: 0.474 };
+  }
+
+  const sampledTagCounts = [0, 0, 0, 0, 0];
+  for (const p of picked) sampledTagCounts[p.tag]++;
+  features.sampledTagCounts = {
+    room: sampledTagCounts[0],
+    eyeMagenta: sampledTagCounts[1],
+    eyeGold: sampledTagCounts[2],
+    figure: sampledTagCounts[3],
+    knockedChair: sampledTagCounts[4],
+  };
+
+  return {
+    version: 1,
+    type: 'point_cloud',
+    profile: 'lidar_room',
+    roomVariant,
+    count: picked.length,
+    aspect: roundN(width / height, 4),
+    uvRange: [0, 1],
+    palette: PALETTE_RGB.map((p) => p.hex),
+    format: ['nx', 'ny', 'w', 'r', 'g', 'b', 'c', 'tag'],
+    features,
+    points: picked.map((p) => [
+      roundN(p.nx, 4),
+      roundN(p.ny, 4),
+      roundN(p.w, 3),
+      p.r,
+      p.g,
+      p.b,
+      p.c,
+      p.tag,
+    ]),
+  };
+}
+
+/**
  * 提取亮度/边缘/色彩加权的无放回确定性点云（Efraimidis-Spirakis + Hilbert 空间曲线排序）
  */
 export function extractPointCloudFromRgba(rgba, width, height, spec) {
   if (spec.profile === 'stardust_pose') {
     return extractStardustPoseCloudFromRgba(rgba, width, height, spec);
+  }
+  if (spec.profile === 'lidar_room') {
+    return extractLidarRoomCloudFromRgba(rgba, width, height, spec);
   }
   const { count, seed, threshold = 20, profile = 'generic', bgMode = 'black' } = spec;
   const rng = createRng(seed);

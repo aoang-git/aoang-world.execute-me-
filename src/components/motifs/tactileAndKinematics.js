@@ -34,11 +34,16 @@ import {
   drawStarGlyphWord,
 } from '../kit/mocapStage.js';
 import { drawInvertedImpactPlate } from '../kit/printPlate.js';
+import { renderLidarExecutionScene } from '../kit/lidarScanner.js';
 
 /**
  * 共享：检查当前时刻是否处于 Act V / VI 的语域 B 瞬闪版画窗口
  */
 export function getAct56PlateWindow(t) {
+  // V5.0 Act VI 高潮 (147.50s–162.77s) 由第一人称 360° LiDAR SLAM 序列独占，严禁旧版画闪帧覆盖
+  if (t >= 147.50) {
+    return null;
+  }
   // Act V 域随机化极性翻转瞬闪（F<->M, AM<->PM, S<->M）
   if (t >= 88.86 && t <= 89.02) {
     return { headline: 'F ↔ M', codeLeft: 'DOMAIN_RAND // 01', codeRight: 'GRAVITY_INVERT', accent: '#2C4CFF', invertedDark: false };
@@ -984,9 +989,15 @@ function drawBionic12DofSkeleton(ctx, w, h, t, beat, reveal, assets) {
  * 渲染 Act VI：`0x05 // KINEMATIC_CONVERGENCE` (118.36s – 162.77s)
  */
 export function renderAct6KinematicRecompile(ctx, state) {
-  const { w, h, t, beat, assets } = state;
+  const { w, h, t, beat } = state;
 
-  // 语域 B 超频 / 终拍瞬闪版画板
+  // V5.0 Act VI 高潮 (147.66s – 162.77s)：第一人称 360° LiDAR SLAM × 幻觉闪帧 × WDT_RST × 2× 加速重扫
+  if (t >= 147.66) {
+    renderLidarExecutionScene(ctx, state);
+    return;
+  }
+
+  // 语域 B 超频 / 终拍瞬闪版画板（147.50s 之前）
   const plate = getAct56PlateWindow(t);
   if (plate && t >= 118.36) {
     drawInvertedImpactPlate(ctx, w, h, { alpha: 1.0, ...plate });
@@ -994,10 +1005,17 @@ export function renderAct6KinematicRecompile(ctx, state) {
   }
 
   const purgeIntensity = smoothstep(118.36, 119.5, t) * (1 - smoothstep(132.4, 133.5, t));
-  const gaitShowcaseReveal = smoothstep(132.8, 134.0, t) * (1 - smoothstep(146.8, 147.9, t));
-  const skeletonReveal = smoothstep(146.9, 147.9, t);
+  const gaitShowcaseReveal = smoothstep(132.8, 134.0, t) * (1 - smoothstep(147.2, 147.66, t));
 
   drawPurgeAndCrackingCage(ctx, w, h, t, beat, purgeIntensity);
   drawRlConvergenceShowcase(ctx, w, h, t, beat, gaitShowcaseReveal);
-  drawBionic12DofSkeleton(ctx, w, h, t, beat, skeletonReveal, assets);
+
+  // 147.50s – 147.66s：干净 0.16s 渐隐至纯黑 #020308，无缝移交 LiDAR 传感器暗室
+  if (t >= 147.50) {
+    const blackFade = smoothstep(147.50, 147.66, t);
+    ctx.save();
+    ctx.fillStyle = `rgba(2, 3, 8, ${blackFade.toFixed(3)})`;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
 }
