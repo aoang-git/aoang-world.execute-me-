@@ -625,44 +625,28 @@ function buildSculptureFromLineart(lineart) {
       bend3D.push(pts3D[bi]);
     }
 
-    // --- 2. Patient 4-Stage Ordered Ignition Schedule AFTER Camera Locks at 0.0° (`106.85s`)! ---
+    // --- 2. V5.3 Pacing: Outer Silhouette Sweeps ON During Pullback (`104.60s–106.76s`),
+    //           Camera Stops Dead-Still at `106.85s` Holding Complete Silhouette (~0.97s Pause),
+    //           Then ALL Inner Details + Stars + Heterochromatic Eyes Snap ON Instantaneously at `107.85s`! ---
     const role = st.role || 'hair';
     const normRadius = Math.hypot(meanNormU, meanNormV);
     // Clockwise perimeter fraction [0..1) starting cleanly at top ahoge (u=0, v=-1 -> angle = -PI/2 -> frac = 0)
     const cwAngle = ((Math.atan2(meanNormV, meanNormU) + Math.PI * 0.5) % TAU + TAU) % TAU;
     const cwFrac = cwAngle / TAU;
 
-    let revealStart = 107.80;
+    let revealStart = 107.85;
     let revealStage = 2;
 
-    if (role === 'star') {
-      // Stage 3A — 108.32s ("COMPLETION" peak!): Diamond-Cyan Gemini ✦ Stars strike ON together!
-      revealStage = 3;
-      revealStart = 108.32 + hash1D(idx, 901) * 0.05;
-    } else if (role === 'eyeL') {
-      // Stage 3B — 108.62s: Left Eye blazes Electric Ne-10 Magenta!
-      revealStage = 4;
-      revealStart = 108.62 + hash1D(idx, 907) * 0.04;
-    } else if (role === 'eyeR') {
-      // Stage 3C — 108.92s: Right Eye blazes Warm Radiant Gold -> 143/143 FULL!
-      revealStage = 5;
-      revealStart = 108.92 + hash1D(idx, 911) * 0.04;
-    } else if (role === 'ear' || (role === 'hair' && (normRadius >= 0.54 || meanNormV < -0.44 || Math.abs(meanNormU) > 0.44))) {
-      // Stage 1 — 106.90s – 107.68s: Clockwise Outer Silhouette Contour Sweep (ears -> ahoge -> twin buns -> outer hair & shoulders!)
+    if (role === 'ear' || (role === 'hair' && (normRadius >= 0.54 || meanNormV < -0.44 || Math.abs(meanNormU) > 0.44))) {
+      // Stage 1 — 104.60s – 106.76s: Clockwise Outer Silhouette Sweeps ON WHILE Camera Pulls Back!
+      // Finishes closing right as the camera locks dead-still at 0.0° (`106.85s`)!
       revealStage = 1;
-      revealStart = lerp(106.90, 107.66, cwFrac);
-    } else if (role === 'hair') {
-      // Stage 2A — 107.68s – 107.96s: Flowing inner bangs sweep top-to-bottom
-      revealStage = 2;
-      const vFrac = clamp((meanNormV + 0.55) / 0.85, 0, 1);
-      revealStart = lerp(107.68, 107.96, vFrac);
+      revealStart = lerp(104.60, 106.76, cwFrac);
     } else {
-      // Stage 2B — 107.90s – 108.24s: Chin-cupping hands, dainty cheek blushes (`///`) & sweet smile!
-      revealStage = 2;
-      const centerIn = 1 - clamp(Math.abs(meanNormU) / 0.52, 0, 1);
-      revealStart = role === 'mouth' || role === 'blush'
-        ? lerp(108.08, 108.22, hash1D(idx, 919))
-        : lerp(107.90, 108.16, centerIn);
+      // Stage 2 — 107.85s ("COMPLETION" kick!): ALL Inner Details (bangs, chin-in-hands, blushes, smile,
+      // diamond-cyan Gemini ✦ stars, electric magenta Left Eye & warm gold Right Eye) SNAP ON TOGETHER!
+      revealStage = role === 'star' || role === 'eyeL' || role === 'eyeR' ? 3 : 2;
+      revealStart = 107.85 + hash1D(idx, 907) * 0.018;
     }
 
     return {
@@ -703,11 +687,9 @@ function buildSculptureFromLineart(lineart) {
     { start: 103.00, end: 103.40, gases: ['cyan', 'magenta'] },
     { start: 103.38, end: 103.72, gases: ['violet', 'gold'] },
 
-    // Phase 2: Grand Pullback Out of the Mountain (`103.72s – 106.72s`) — Restrained rhythmic flickers (keeps portrait unspoiled!)
-    { start: 103.72, end: 104.58, gases: ['cyan', 'violet', 'magenta', 'indigo'] },            // 104.20s audit: 4 flickering beams pulling back
-    { start: 104.56, end: 105.12, gases: ['gold', 'rose', 'violet', 'cyan', 'indigo'] },
-    { start: 105.08, end: 105.96, gases: ['magenta', 'cyan', 'violet', 'rose', 'gold', 'indigo'] }, // 105.60s audit: 6 dynamic pullback sparks
-    { start: 105.94, end: 106.58, gases: ['violet', 'indigo', 'cyan', 'rose'] },               // Cooling down gracefully as camera locks at 106.85s!
+    // Phase 2 Launch (`103.72s – 104.70s`): Brief pullback spark handoff before the moving outer silhouette takes over at `104.60s`!
+    { start: 103.72, end: 104.58, gases: ['cyan', 'violet', 'magenta', 'indigo'] },
+    { start: 104.30, end: 104.72, gases: ['violet', 'indigo'] },
   ];
 
   const recentUsed = new Map();
@@ -882,17 +864,17 @@ function computeAllTubeStates(t, beat, sculpture) {
 
   const tailFade = 1 - smoothstep(110.82, 111.05, t);
   const compSurge =
-    (t >= 108.32 && t < 108.85 ? Math.exp(-(t - 108.32) / 0.24) * 0.12 : 0) +
-    (t >= 108.92 && t < 109.60 ? Math.exp(-(t - 108.92) / 0.28) * 0.20 : 0) +
-    (t >= 109.72 && t < 110.30 ? Math.exp(-(t - 109.72) / 0.22) * 0.12 : 0);
+    (t >= 107.85 && t < 108.45 ? Math.exp(-(t - 107.85) / 0.24) * 0.26 : 0) +
+    (t >= 108.32 && t < 108.95 ? Math.exp(-(t - 108.32) / 0.26) * 0.18 : 0) +
+    (t >= 109.72 && t < 110.30 ? Math.exp(-(t - 109.72) / 0.22) * 0.14 : 0);
 
   for (let i = 0; i < tubes.length; i++) {
     const tube = tubes[i];
     const hum = 0.965 + 0.035 * Math.sin(t * 242.0 + i * 1.13);
     let best = { glow: 0, sweep: 1, spark: 0, afterglow: 0, active: false };
 
-    // Phase 1 & 2 (`96.25s – 106.85s`): Trance giant lightning & restrained pullback flickers
-    if (t >= 96.25 && t < 106.95) {
+    // Phase 1 & Early Pullback (`96.25s – 105.10s`): Trance giant lightning & pullback launch handoff
+    if (t >= 96.25 && t < 105.15) {
       const cues = tubeTranceCues[i];
       for (let c = 0; c < cues.length; c++) {
         const cue = cues[c];
@@ -902,7 +884,7 @@ function computeAllTubeStates(t, beat, sculpture) {
       }
     }
 
-    // Phase 3 (`106.90s – 111.05s`): Deliberate 4-Stage Ordered Reveal AFTER Camera Locks at 0.0°!
+    // Phase 2B & 3 (`104.60s – 111.05s`): Moving Outer Silhouette Sweep -> Poised Pause -> 107.85s Instant Full-Detail Flash!
     if (t >= tube.revealStart) {
       const env = evalPulseEnvelope(t, tube.revealStart, 111.08, i * 3 + 7, hum, beat.pulse);
       if (env && env.glow >= best.glow) best = env;
@@ -913,12 +895,12 @@ function computeAllTubeStates(t, beat, sculpture) {
         tube.role === 'blush'
           ? 0.72
           : tube.role === 'eyeR'
-            ? (t >= 108.90 ? 0.94 : 1.0)
-            : t >= 108.30 && (tube.role === 'eyeL' || tube.role === 'star')
+            ? (t >= 107.85 ? 0.94 : 1.0)
+            : t >= 107.85 && (tube.role === 'eyeL' || tube.role === 'star')
               ? 1.12
               : 1.0;
       best.glow = clamp((best.glow + (best.active ? compSurge : 0)) * roleBoost * tailFade, 0, 1.38);
-      if (best.active && tailFade > 0.25) activeCount++;
+      if (best.active && best.glow > 0.05) activeCount++;
       totalGlow += best.glow;
     }
 
@@ -1134,7 +1116,8 @@ function drawMatrixFloorReflections(ctx, w, h, worldHorizonY, cam, tubes, tubeSt
         }
       }
 
-      if (litCount <= 12 || st.sweep < 0.99) {
+      const useReflBatching = litCount > 6;
+      if (!useReflBatching) {
         drawSingleLightningTube(
           rctx,
           tube,
@@ -1149,7 +1132,7 @@ function drawMatrixFloorReflections(ctx, w, h, worldHorizonY, cam, tubes, tubeSt
       }
     }
 
-    if (litCount > 12) {
+    if (litCount > 6) {
       for (const gk of GAS_KEYS) {
         const list = reflBatches[gk];
         if (list.length === 0) continue;
@@ -1237,9 +1220,10 @@ function drawPortraitIdentityStarGlints(ctx, cam, sculpture, tubeStates, t, beat
     if (r === 'star' && g > starGlow) starGlow = g;
   }
 
-  const starBurst = t >= 108.32 && t < 108.95 ? Math.exp(-(t - 108.32) / 0.22) * 1.1 : 0;
-  const eyeLBurst = t >= 108.62 && t < 109.25 ? Math.exp(-(t - 108.62) / 0.22) * 1.0 : 0;
-  const eyeRBurst = t >= 108.92 && t < 109.60 ? Math.exp(-(t - 108.92) / 0.24) * 0.9 : 0;
+  const flashBurst = t >= 107.85 && t < 108.55 ? Math.exp(-(t - 107.85) / 0.24) * 1.15 : 0;
+  const starBurst = flashBurst + (t >= 108.32 && t < 108.95 ? Math.exp(-(t - 108.32) / 0.22) * 0.7 : 0);
+  const eyeLBurst = flashBurst + (t >= 108.32 && t < 108.95 ? Math.exp(-(t - 108.32) / 0.22) * 0.65 : 0);
+  const eyeRBurst = flashBurst + (t >= 108.32 && t < 108.95 ? Math.exp(-(t - 108.32) / 0.24) * 0.60 : 0);
   const beatSpark = t >= 109.72 && t < 110.30 ? Math.exp(-(t - 109.72) / 0.22) * 0.65 : 0;
 
   ctx.save();
@@ -1336,7 +1320,7 @@ function drawMatrixHardwareTelemetry(ctx, w, h, t, camParams, activeCount, total
   const violetCol = '#C49BFF';
 
   const isLocked = camParams.isLocked;
-  const isFull = activeCount >= totalTubes - 1 && t >= 108.92;
+  const isFull = activeCount >= totalTubes - 1 && t >= 107.85;
   const loadMa = clamp((activeCount / Math.max(1, totalTubes)) * 28.5 + clamp(totalGlow * 0.08, 0, 3.5), 0, 32.0);
   const loadFrac = clamp(loadMa / 32.0, 0, 1);
 
@@ -1520,22 +1504,37 @@ export function renderNeonAnamorphicCatScene(ctx, state, options = {}) {
   activeProjected.sort((a, b) => b.clipped.avgZ - a.clipped.avgZ);
 
   // 5. Render Giant Blazing Lightning Bolts & Batched Razor-Crisp Locked Anime Portrait!
+  // CRITICAL PERF INVARIANT: Always batch by gas color whenever `activeProjected.length > 6`
+  // (NEVER key off `activeCount` or `st.sweep`, otherwise 143 simultaneous fade-out / flash tubes
+  // fall out of batching into 715 full-canvas shadowBlur passes and freeze the browser for 5–10s!)
   const steadyBatches = { indigo: [], violet: [], rose: [], cyan: [], magenta: [], gold: [] };
   const steadyGlowSums = { indigo: 0, violet: 0, rose: 0, cyan: 0, magenta: 0, gold: 0 };
-  const useBatching = activeCount > 12;
+  const useBatching = activeProjected.length > 6;
 
-  for (let i = 0; i < activeProjected.length; i++) {
-    const { tube, st, clipped } = activeProjected[i];
-    if (!useBatching || st.sweep < 0.99 || st.afterglow > 0.15 || st.spark > 0.10) {
+  if (!useBatching) {
+    for (let i = 0; i < activeProjected.length; i++) {
+      const { tube, st, clipped } = activeProjected[i];
       drawSingleLightningTube(ctx, tube, clipped, st, cam, { isReflection: false, lockFrac, closeBoost });
-    } else {
+    }
+  } else {
+    let tipSparksDrawn = 0;
+    for (let i = 0; i < activeProjected.length; i++) {
+      const { tube, st, clipped } = activeProjected[i];
       const gk = tube.gas;
       steadyBatches[gk].push(clipped.runs);
       steadyGlowSums[gk] += st.glow;
-    }
-  }
 
-  if (useBatching) {
+      if (tipSparksDrawn < 12 && clipped.tip && st.sweep > 0.05 && st.sweep < 0.98) {
+        tipSparksDrawn++;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const sR = clamp(clipped.tip.scale, 0.75, 1.3);
+        stampGlow(ctx, clipped.tip.x, clipped.tip.y, 16 * sR, tube.palette.core, 0.86 * st.glow * masterVis, true);
+        drawStarSpark(ctx, clipped.tip.x, clipped.tip.y, 13 * sR, tube.palette.core, 0.76 * st.glow * masterVis, 0.4);
+        ctx.restore();
+      }
+    }
+
     for (const gk of GAS_KEYS) {
       const list = steadyBatches[gk];
       if (list.length === 0) continue;
