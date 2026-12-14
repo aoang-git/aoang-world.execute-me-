@@ -322,72 +322,43 @@ function drawCrossLayerNeuralLinks(ctx, activeLayers, centers, rotArgs, projArgs
 }
 
 /**
- * Trace the graceful, full-bodied Google Gemini four-pointed star (`✦`) — ZERO skinny needle tails!
- * Control points flare subtly (`flare = 0.085 * R`) off-axis so all 4 lobes sweep smoothly
- * and cleanly to confident, sculptural points rather than thin spiky antennae.
- */
-function traceGracefulGeminiStar(ctx, cx, cy, R) {
-  const pull = R * 0.50;
-  const flare = R * 0.085;
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - R);
-  ctx.bezierCurveTo(cx + flare, cy - pull, cx + pull, cy - flare, cx + R, cy);
-  ctx.bezierCurveTo(cx + pull, cy + flare, cx + flare, cy + pull, cx, cy + R);
-  ctx.bezierCurveTo(cx - flare, cy + pull, cx - pull, cy + flare, cx - R, cy);
-  ctx.bezierCurveTo(cx - pull, cy - flare, cx - flare, cy - pull, cx, cy - R);
-  ctx.closePath();
-}
-
-/**
- * Phase 4 (`130.40s – 133.20s`, BAR 70 tail -> BAR 71):
- * Pure Optical Starlight Focus-In Reveal ("奇点聚光 → 强光对焦显影") — ZERO hard vector borders,
- * ZERO pasted inner cutout stars, ZERO rigid target circles!
+ * Phase 4 (`130.40s – 131.65s`, BAR 70 tail -> handoff to 3D Gemini Deep-Space Cosmos):
+ * Pure Optical Magenta Starlight Condensation — flat Gemini logo REMOVED.
  *
- * 1. `130.40–131.30s` (Singularity Condensation): Fine residual stardust condenses inward, igniting
- *    a pure, razor-bright optical starlight point with delicate cross-diffraction (matching Image 3).
- * 2. `131.30–132.25s` (Optical Overexposure -> Focus-In): Anamorphic light rays bloom gently along
- *    horizontal & vertical axes as a soft white-gold/magenta flash settles into focus, revealing the
- *    borderless, soft-feathered luminous Gemini star emerging organically out of pure light.
- * 3. `132.25–133.20s` (Luminous Hold & Breath): Softly breathes on the real `132.54s` audio surge
- *    with delicate stardust motes drifting gracefully outward along the 4 star axes.
+ * 1. `130.40–131.35s`: Fine residual stardust condenses inward into a single razor-bright
+ *    magenta optical cross-star pinpoint dead-center at `(w * 0.5, h * 0.49)`.
+ * 2. `131.35–131.65s`: Smoothly crossfades pixel-for-pixel into `geminiCosmos3D.js` where
+ *    this exact stationary magenta star holds luminous before pulling back as `μ Tejat (232 ly)`.
  */
 function drawOpticalGeminiStarReveal(ctx, w, h, t, beat) {
-  if (t < 130.38 || t >= 133.22) return;
+  if (t < 130.38 || t >= 131.72) return;
 
   const cx = w * 0.5;
   const cy = h * 0.49;
   const bassDrive = beat.bass ?? beat.pulse ?? 0;
 
   const pointIgnite = smoothstep(130.42, 131.28, t);
-  // Soft focus-in emergence (star appears as the blinding core flash settles, NOT a PowerPoint zoom!)
-  const focusProgress = easeInOutCubic(smoothstep(131.22, 132.25, t));
-  // Gentle optical flash peak right at `131.55s` as light transitions from point -> sculpted star
-  const flashPeak =
-    smoothstep(131.15, 131.58, t) * (1 - smoothstep(131.60, 132.35, t));
-  const holdOut = 1 - smoothstep(132.94, 133.20, t);
-  const master = pointIgnite * holdOut;
+  // Exact complementary linear crossfade handoff to `geminiCosmos3D.js` across `131.35–131.65s`
+  const handoffOut = 1 - clamp((t - 131.35) / 0.30, 0, 1);
+  const master = pointIgnite * handoffOut;
   if (master <= 0.005) return;
 
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
 
-  // 1. Condensing -> gently radiating stardust motes (unifies star with the 7-layer particle world!)
+  // 1. Condensing stardust motes pulled inward into the magenta singularity
   const moteCount = 68;
   for (let i = 0; i < moteCount; i++) {
     const s1 = hash1D(i * 19 + 3, 1301);
     const s2 = hash1D(i * 29 + 7, 1307);
-    // Bias half the motes gently near the 4 cardinal star axes for natural optical cohesion
     const axisBias = i % 2 === 0 ? Math.floor(s1 * 4) * (Math.PI * 0.5) + (s2 - 0.5) * 0.55 : s1 * TAU;
     const ang = axisBias + (t - 130.4) * (0.06 + (i % 4) * 0.02) * (i % 3 === 0 ? 1 : -1);
     const baseR = 65 + s2 * 260;
 
-    const radialMul =
-      t < 131.35
-        ? lerp(1.32, 0.24, easeInOutCubic(smoothstep(130.45, 131.35, t)))
-        : lerp(0.42, 1.18, easeOutCubic(smoothstep(131.35, 133.10, t)));
+    const radialMul = lerp(1.32, 0.24, easeInOutCubic(smoothstep(130.45, 131.35, t)));
     const r = baseR * radialMul;
     const ex = cx + Math.cos(ang) * r;
-    const ey = cy + Math.sin(ang) * r * (t < 131.35 ? 0.72 : 0.92);
+    const ey = cy + Math.sin(ang) * r * 0.78;
 
     const col =
       i % 4 === 0
@@ -402,111 +373,25 @@ function drawOpticalGeminiStarReveal(ctx, w, h, t, beat) {
     stampGlow(ctx, ex, ey, 1.35 + (i % 3) * 0.7, col, mAlpha, false);
   }
 
-  // 2. Cinema-lens atmospheric halation bloom (soft wide color cloud behind the star)
-  const bloomScale = lerp(0.55, 1.15, focusProgress) * (1 + bassDrive * 0.12 + flashPeak * 0.35);
-  stampGlow(ctx, cx - 28 * focusProgress, cy - 24 * focusProgress, 240 * bloomScale, PALETTE.starBlue, 0.20 * focusProgress * master, true);
-  stampGlow(ctx, cx - 36 * focusProgress, cy - 18 * focusProgress, 175 * bloomScale, PALETTE.phosphorCyan, 0.14 * focusProgress * master, true);
-  stampGlow(ctx, cx + 32 * focusProgress, cy + 24 * focusProgress, 225 * bloomScale, PALETTE.eyeMagenta, (0.20 + 0.10 * focusProgress) * master, true);
-  stampGlow(ctx, cx + 12 * focusProgress, cy + 8 * focusProgress, 155 * bloomScale, PALETTE.eyeGold, (0.16 + 0.14 * flashPeak) * master, true);
+  // 2. Soft cinema-lens magenta/rose halation bloom around the pinpoint
+  const bloomScale = 0.62 + bassDrive * 0.12;
+  stampGlow(ctx, cx, cy, 195 * bloomScale, PALETTE.eyeMagenta, 0.22 * master, true);
+  stampGlow(ctx, cx, cy, 98 * bloomScale, PALETTE.eyeGold, 0.12 * master, true);
 
-  // 3. Pure optical starlight pinpoint & delicate anamorphic flares during ignition (`130.4–131.85s`)
-  const pointPresence = pointIgnite * (1 - smoothstep(131.55, 132.25, t) * 0.85);
-  if (pointPresence > 0.02) {
-    const sparkR = lerp(34, 118, smoothstep(130.45, 131.60, t)) + bassDrive * 16;
-    drawStarSpark(ctx, cx, cy, sparkR, GEMINI_MAGENTA, 0.72 * pointPresence * holdOut, 0);
-    drawStarSpark(ctx, cx, cy, sparkR * 0.62, PALETTE.silverWhite, 0.88 * pointPresence * holdOut, 0);
-  }
-
-  // 4. Borderless, Soft-Feathered Optical Gemini Star (`✦`) emerging out of the focus-in light
-  if (focusProgress > 0.01) {
-    // Radius opens gently from a soft luminous core (~88px -> 146px) as optical clarity sharpens
-    const R = lerp(92, 146, easeOutCubic(focusProgress)) * (1 + bassDrive * 0.04);
-    const starVis = smoothstep(0.0, 0.75, focusProgress) * holdOut;
-
-    // 4a. 6 feathered soft outer glow passes (NO hard vector stroke! Genuine optical edge bloom!)
-    const featherSteps = [
-      { mul: 1.34, a: 0.035 },
-      { mul: 1.24, a: 0.055 },
-      { mul: 1.16, a: 0.085 },
-      { mul: 1.10, a: 0.125 },
-      { mul: 1.05, a: 0.175 },
-      { mul: 1.015, a: 0.24 },
-    ];
-    for (let k = 0; k < featherSteps.length; k++) {
-      const f = featherSteps[k];
-      const Rf = R * f.mul;
-      traceGracefulGeminiStar(ctx, cx, cy, Rf);
-      const haloGrad = ctx.createLinearGradient(cx - Rf * 0.72, cy - Rf * 0.72, cx + Rf * 0.72, cy + Rf * 0.72);
-      haloGrad.addColorStop(0.0, rgba(NEON_CYAN, f.a * starVis));
-      haloGrad.addColorStop(0.36, rgba(GEMINI_BLUE, f.a * starVis));
-      haloGrad.addColorStop(0.68, rgba(GEMINI_VIOLET, f.a * starVis));
-      haloGrad.addColorStop(1.0, rgba(GEMINI_MAGENTA, f.a * starVis));
-      ctx.fillStyle = haloGrad;
-      ctx.fill();
-    }
-
-    // 4b. Seamless translucent optical star body (single continuous multi-stop gradient — ZERO border!)
-    ctx.globalCompositeOperation = 'source-over';
-    traceGracefulGeminiStar(ctx, cx, cy, R);
-    const bodyGrad = ctx.createLinearGradient(cx - R * 0.72, cy - R * 0.72, cx + R * 0.72, cy + R * 0.72);
-    bodyGrad.addColorStop(0.0, rgba('#7CEBFF', 0.92 * starVis));
-    bodyGrad.addColorStop(0.28, rgba(GEMINI_BLUE, 0.94 * starVis));
-    bodyGrad.addColorStop(0.58, rgba(GEMINI_VIOLET, 0.94 * starVis));
-    bodyGrad.addColorStop(0.84, rgba(GEMINI_MAGENTA, 0.95 * starVis));
-    bodyGrad.addColorStop(1.0, rgba('#FF9AC8', 0.95 * starVis));
-    ctx.fillStyle = bodyGrad;
-    ctx.fill();
-
-    // 4c. Ultra-smooth radial incandescent heart fading seamlessly across the whole star (ZERO white disk clip!)
-    ctx.globalCompositeOperation = 'lighter';
-    traceGracefulGeminiStar(ctx, cx, cy, R);
-    const heartGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 0.86);
-    heartGrad.addColorStop(0.0, `rgba(255, 255, 255, ${(0.68 * starVis).toFixed(3)})`);
-    heartGrad.addColorStop(0.24, `rgba(248, 240, 255, ${(0.36 * starVis).toFixed(3)})`);
-    heartGrad.addColorStop(0.54, `rgba(232, 212, 255, ${(0.14 * starVis).toFixed(3)})`);
-    heartGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = heartGrad;
-    ctx.fill();
-
-    // 4d. Whisper-soft optical cross-glint (very delicate, never hard grey needles!)
-    const drawSoftRay = (len, thick, a, rot) => {
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(rot);
-      const rg = ctx.createLinearGradient(-len, 0, len, 0);
-      rg.addColorStop(0.0, 'rgba(255, 255, 255, 0)');
-      rg.addColorStop(0.36, rgba('#D8E6FF', a * 0.22));
-      rg.addColorStop(0.50, rgba('#FFFFFF', a));
-      rg.addColorStop(0.64, rgba('#FFD6EC', a * 0.22));
-      rg.addColorStop(1.0, 'rgba(255, 255, 255, 0)');
-      ctx.fillStyle = rg;
-      ctx.beginPath();
-      ctx.moveTo(-len, 0);
-      ctx.quadraticCurveTo(0, -thick, len, 0);
-      ctx.quadraticCurveTo(0, thick, -len, 0);
-      ctx.fill();
-      ctx.restore();
-    };
-    const rayAlpha = (0.34 + 0.36 * flashPeak + 0.10 * bassDrive) * starVis;
-    drawSoftRay(R * 1.95, 2.2 + flashPeak * 3.5, rayAlpha, 0);
-    drawSoftRay(R * 1.95, 2.2 + flashPeak * 3.5, rayAlpha, Math.PI * 0.5);
-  }
-
-  // 5. Soft optical overexposure focus-flash veil peaking at `131.58s` then settling cleanly into star
-  if (flashPeak > 0.01) {
-    stampGlow(ctx, cx, cy, 195 + flashPeak * 95, PALETTE.silverWhite, 0.52 * flashPeak * holdOut, true);
-    stampGlow(ctx, cx, cy, 92 + flashPeak * 45, PALETTE.silverWhite, 0.68 * flashPeak * holdOut, false);
-  }
+  // 3. Pure optical magenta starlight pinpoint & delicate cross-diffraction spikes (exact match to 02:11.4!)
+  const sparkR = lerp(34, 128, smoothstep(130.45, 131.35, t)) + bassDrive * 16;
+  drawStarSpark(ctx, cx, cy, sparkR, GEMINI_MAGENTA, 0.76 * master, 0);
+  drawStarSpark(ctx, cx, cy, sparkR * 0.60, PALETTE.silverWhite, 0.90 * master, 0);
 
   ctx.restore();
 }
 
 /**
- * Main V5.0 Scene 6A renderer (`118.36s – 133.20s`).
+ * Main V5.0 Scene 6A renderer (`118.36s – 131.72s`, seamlessly handing off to 3D Gemini Cosmos).
  */
 export function renderVectorLatentSpaceScene(ctx, state) {
   const { w, h, t, beat } = state;
-  if (t < 118.36 || t >= 133.25) return;
+  if (t < 118.36 || t >= 131.72) return;
 
   const localT = t - 118.36;
   const cx = w * 0.5;

@@ -39,6 +39,7 @@ import { renderNeonGenderSwitchScene } from '../kit/neonGenderSwitch.js';
 import { renderNeonAnamorphicCatScene } from '../kit/neonAnamorphicCat.js';
 import { renderNeonWarpIsolationScene } from '../kit/neonWarpIsolation.js';
 import { renderVectorLatentSpaceScene } from '../kit/vectorLatentSpace.js';
+import { renderGeminiCosmosScene } from '../kit/geminiCosmos3D.js';
 
 /**
  * 共享：检查当前时刻是否处于 Act V / VI 的语域 B 瞬闪版画窗口
@@ -1017,20 +1018,13 @@ export function renderAct6KinematicRecompile(ctx, state) {
     return;
   }
 
-  // V5.0 Scene 6A (`118.36s – 133.20s`): 1 -> 3 -> 5 -> 7 Vector Latent Space -> Blazing Core -> Monumental Gemini `✦`
-  if (t < 133.25) {
+  // V5.3 Scene 6A (`118.36s – 131.72s`): 1 -> 3 -> 5 -> 7 Vector Latent Space -> Pure Magenta Optical Pinpoint
+  if (t < 131.72) {
     renderVectorLatentSpaceScene(ctx, state);
   }
 
-  const gaitShowcaseReveal = smoothstep(133.10, 133.60, t) * (1 - smoothstep(147.2, 147.66, t));
-  drawRlConvergenceShowcase(ctx, w, h, t, beat, gaitShowcaseReveal);
-
-  // 147.50s – 147.66s：干净 0.16s 渐隐至纯黑 #020308，无缝移交 LiDAR 传感器暗室
-  if (t >= 147.50) {
-    const blackFade = smoothstep(147.50, 147.66, t);
-    ctx.save();
-    ctx.fillStyle = `rgba(2, 3, 8, ${blackFade.toFixed(3)})`;
-    ctx.fillRect(0, 0, w, h);
-    ctx.restore();
+  // V5.0 Scene 6A-Solo (`131.35s – 147.66s`): Pure 3D Gemini Deep-Space Cosmos (ZERO labels, ZERO lines, ZERO rig3d!)
+  if (t >= 131.35 && t < 147.66) {
+    renderGeminiCosmosScene(ctx, state);
   }
 }

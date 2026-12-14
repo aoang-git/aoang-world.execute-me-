@@ -26,9 +26,10 @@ export function drawMinimalDarkroomHeader(ctx, w, act, beat, state = null) {
   if (t >= 147.66 && t < 163.48) {
     return;
   }
-  // 0.00s ~ 1.25s 冷启黑屏态、207.8s 后终局 CRT 合闸态、Act II 全屏鱼眼 CRT 高潮态 (58.65–66.65s) 及语域 B 全屏三墨冲击板帧隐藏顶栏，保持纯粹电影感
+  // 0.00s ~ 1.25s 冷启黑屏态、207.8s 后终局 CRT 合闸态、Act II 全屏鱼眼 CRT 高潮态 (58.65–66.65s)、Act VI 纯享星空双子宇宙段 (133.15–147.66s) 及语域 B 全屏三墨冲击板帧隐藏顶栏，保持纯粹电影感
   const fisheyeDim = act.id === 'act2_crt_mirror' ? clamp((59.10 - t) / 0.45, 0, 1) : 1;
-  const headerReveal = clamp((t - 1.22) / 0.35, 0, 1) * clamp((208.0 - t) / 0.8, 0, 1) * fisheyeDim;
+  const cosmosPureDim = t >= 132.75 && t < 147.66 ? clamp((133.25 - t) / 0.50, 0, 1) : 1;
+  const headerReveal = clamp((t - 1.22) / 0.35, 0, 1) * clamp((208.0 - t) / 0.8, 0, 1) * fisheyeDim * cosmosPureDim;
   if (headerReveal <= 0.01) return;
   if (isAnyPrintPlateActive(t)) {
     return;

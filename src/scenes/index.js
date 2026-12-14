@@ -35,6 +35,7 @@ export function renderMasterFrame(ctx, state) {
 
   // 1. 80% 深空光学暗场（Act I、Act II、Act V Scene 5A+5B 暗室霓虹及 Act VI LiDAR 高潮拥有专属纯黑暗场，跳过通用暗室基底）
   const isLidarClimax = t >= 147.66 && t < 163.48;
+  const isGeminiCosmosSolo = t >= 131.35 && t < 147.66;
   const isNeonDarkroomAct5 = t >= 88.82 && t < 111.05;
   const dawnAmount = act.id === 'act8_embodied_horizon' ? smoothstep(193.5, 204.5, t) : 0;
   if (act.id !== 'act1_silicon_genesis' && act.id !== 'act2_crt_mirror' && !isLidarClimax && !isNeonDarkroomAct5) {
@@ -53,24 +54,20 @@ export function renderMasterFrame(ctx, state) {
 
   // 5. 统一深空暗室光学后处理（科研相机暗电流微噪点 + 暗角 + 高潮失锁裂隙 + 终幕 CRT 缩点）
   let glitchIntensity = 0;
-  if (isLidarClimax || isNeonDarkroomAct5) {
+  if (isLidarClimax || isNeonDarkroomAct5 || isGeminiCosmosSolo) {
     glitchIntensity = 0;
   } else if (act.id === 'act5_polarity_timeout') {
     glitchIntensity = smoothstep(111.5, 118.2, t) * (0.12 + beat.pulse * 0.18);
   } else if (act.id === 'act6_kinematic_recompile') {
-    if (t < 133.20) {
-      // Scene 6A (`118.36–133.20s`): zero 60Hz post-FX strobe; unstable light lines are smoothly controlled inside `vectorLatentSpace.js`
-      glitchIntensity = 0;
-    } else {
-      glitchIntensity = 0.18 + beat.pulse * 0.42 + smoothstep(158.8, 162.6, t) * 0.45;
-    }
+    // Scene 6A (`118.36–131.35s`) & Scene 6A-Solo (`131.35–147.66s`): zero 60Hz post-FX strobe
+    glitchIntensity = 0;
   }
 
   const crtCollapse = t >= 208.8 ? smoothstep(208.8, 211.2, t) : 0;
 
   drawOpticalPostFx(ctx, w, h, frame, t, {
-    grainAlpha: isLidarClimax ? 0.018 : isNeonDarkroomAct5 ? 0.020 : 0.03,
-    vignetteStrength: isLidarClimax ? 0.22 : isNeonDarkroomAct5 ? 0.24 : act.id === 'act8_embodied_horizon' ? 0.36 : 0.48,
+    grainAlpha: isLidarClimax ? 0.018 : isGeminiCosmosSolo ? 0.015 : isNeonDarkroomAct5 ? 0.020 : 0.03,
+    vignetteStrength: isLidarClimax ? 0.22 : isGeminiCosmosSolo ? 0.0 : isNeonDarkroomAct5 ? 0.24 : act.id === 'act8_embodied_horizon' ? 0.36 : 0.48,
     glitchIntensity,
     crtCollapse,
   });
