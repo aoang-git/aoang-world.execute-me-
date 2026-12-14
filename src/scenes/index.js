@@ -65,7 +65,7 @@ export function renderMasterFrame(ctx, state) {
 
   const crtCollapse = t >= 208.8 ? smoothstep(208.8, 211.2, t) : 0;
 
-  const lidarVignette = isLidarClimax ? 0.22 * (1 - smoothstep(171.5, 175.2, t)) : 0;
+  const lidarVignette = isLidarClimax ? 0.22 * (1 - smoothstep(170.5, 173.3, t)) : 0;
 
   drawOpticalPostFx(ctx, w, h, frame, t, {
     grainAlpha: isLidarClimax ? 0.016 : isGeminiCosmosSolo ? 0.015 : isNeonDarkroomAct5 ? 0.020 : 0.03,

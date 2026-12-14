@@ -23,16 +23,18 @@ export const LIDAR_START_T = 147.66;
 export const LIDAR_END_T = 177.50;
 
 const SLOW_SWEEP_DUR = (60 / 130.0) * 2; // 0.923077s (exact 2-beat lockstep @ 130 BPM)
+const ERASE_SWEEP_DUR = (60 / 130.0) * 1.6; // 0.738462s (brisk 10-sweep / 16-beat exact 4-bar erasure -> ends 173.385s)
 const PHASE2_T = LIDAR_START_T + 4 * SLOW_SWEEP_DUR; // 151.3523s (Sweep 5 SLAM lock-in)
 const CHAIR_MOVE_T = 154.00;                         // Huge drum slam (rms=0.953) -> cloud2
 const PHASE3A_T = 155.58;                            // Multipath tear start (trimmed 1 sweep for meaty Linux boot)
 const LINUX_BOOT_T = 157.08;                         // 2.00s Embodied Linux reboot + hardware probe + root login
-const LINUX_LOGIN_T = 158.38;                        // 0.70s root login & command dispatch
+const LINUX_LOGIN_T = 158.38;                        // 0.70s root login -> seamless persistent shell into ASCII typing
 const ASCII_START_T = 159.08;                        // 3.55s raw root-shell AI live typing/backspacing (EIN..LIU + EXECUTION)
 const REVEAL_T = 162.63;                             // "[02:42.63] If I can" instant boot jump into Gemini-chan room!
 const WIPE_DUR = 0.14;                               // 162.63s -> 162.77s boot-ignition laser wipe
 const ERASE_START_T = 166.00;                        // 2:46.00 -> 10-sweep progressive room de-materialization
-const ERASE_SWEEP_COUNT = 10;                        // Sweeps 0..9 erase objects 1..10; 175.23s+ = pure void + Gemini-chan!
+const ERASE_SWEEP_COUNT = 10;                        // Sweeps 0..9 erase objects 1..10 -> pure void at 173.385s!
+const CRT_OFF_START_T = 176.88;                      // 0.62s authentic CRT monitor power-off collapse (176.88s -> 177.50s)
 
 const MAX_LIDAR_PTS = 34000;
 const BUCKET_COUNT = 4096; // 16 x 16 x 16 true-RGB quantized color LUT (step = 17)
@@ -692,6 +694,7 @@ function renderLidarPointCloud(ctx, w, h, cloud, params) {
     eraseSweepIdx = -1,     // Phase 5 sweep-synced object erasure (0..9 -> objId 1..10)
     eraseScanX = -1,
     voidStillness = 0.0,    // 0 -> 1 smooth transition after laser powers down into pure void
+    figureFlicker = 0.0,    // 0 -> 1 unstable holographic point-cloud flicker/dropout on Gemini-chan
   } = params;
 
   const count = cloud.count;
@@ -786,6 +789,32 @@ function renderLidarPointCloud(ctx, w, h, cloud, params) {
     let px = pu * w;
     let py = pv * h;
 
+    // 3a. Subtle unstable holographic flicker/dropout + micro band jitter on Gemini-chan (Phase 5)
+    let figSparkBoost = 1.0;
+    if (figureFlicker > 0.01 && ptag === 3) {
+      const fTick = Math.floor(t * 28);
+      const cellHash = hash1D(i * 13 + fTick * 37, 8111);
+      // Intermittent micro-dropout on dimmer points so her figure shimmers unstably like a wavering lock
+      const globalSag = hash1D(fTick, 8147) < 0.16 * figureFlicker ? 0.20 : 0.0;
+      const dropThresh = (0.09 + globalSag) * figureFlicker * (1.12 - pw * 0.65);
+      if (cellHash < dropThresh) continue;
+
+      // Per-point high-frequency luminance instability + rare bright specular spark glints
+      const instabWave = 0.72 + 0.34 * Math.sin(t * 19.5 + twkArr[i] * 2.7 + seedAArr[i] * 6.0);
+      const jitterVal = 0.80 + 0.38 * hash1D(i * 7 + fTick * 19, 8179);
+      figSparkBoost = lerp(1.0, instabWave * jitterVal, figureFlicker);
+      if (cellHash > 1.0 - 0.032 * figureFlicker && pw > 0.42) {
+        figSparkBoost = 1.38;
+      }
+
+      // Narrow subtle horizontal scanline micro-flutter on 1–2 bands (keeps silhouette crisp while feeling fragile)
+      const bandKey = bandArr[i];
+      const bandTrig = hash1D(bandKey * 17 + Math.floor(t * 18) * 41, 8219);
+      if (bandTrig < 0.08 * figureFlicker) {
+        px += (hash1D(bandKey * 29 + fTick * 11, 8231) - 0.5) * 9.5 * figureFlicker;
+      }
+    }
+
     if (scatterPx > 0.05) {
       px += scDxArr[i] * scatterPx;
       py += scDyArr[i] * scatterPx * 0.72;
@@ -860,6 +889,9 @@ function renderLidarPointCloud(ctx, w, h, cloud, params) {
     if (voidStillness > 0.005 && (ptag === 3 || ptag === 1 || ptag === 2)) {
       const breathe = 0.92 + 0.10 * Math.sin(t * 2.6 + twkArr[i]);
       intensity = lerp(intensity, baseBrightness * (0.94 + pw * 0.14) * breathe, voidStillness);
+    }
+    if (figureFlicker > 0.01 && ptag === 3) {
+      intensity *= figSparkBoost;
     }
     if (ahead && unscannedDim < 0.99) {
       intensity *= 0.38;
@@ -1208,31 +1240,30 @@ function renderPhantomIllusionFlash(ctx, w, h, t, assets, flashId) {
 }
 
 /**
- * Phase 3B (157.08s – 159.08s, 2.00s): Embodied AI Device Linux Cold Reboot + Hardware Feedback + root Login!
- *   - 157.08s – 158.38s (1.30s): Linux 6.8.12-rt14 kernel dmesg + Orin-AGX / CAN-FD 12-DOF FOC / OS1-128 / optical-iris probe + systemd [  OK  ]
- *   - 158.38s – 159.08s (0.70s): `gemini-body login: root` -> auth OK -> `root@gemini-body:~# ./world_execute --sync`
+ * Shared persistent root console chrome + MOTD header (used seamlessly across 158.38s – 162.63s
+ * so login -> live raw ASCII keystroke input happens inside ONE continuous terminal with ZERO screen jump!).
+ * Returns { leftX, colW, vpTop, promptY } for drawing the live `root@gemini-body:~#` command input directly below!
  */
-function renderLinuxEmbodiedBoot(ctx, w, h, t) {
-  const localT = clamp(t - LINUX_BOOT_T, 0, ASCII_START_T - LINUX_BOOT_T);
-  const isLoginStage = t >= LINUX_LOGIN_T;
-  const scrollDur = LINUX_LOGIN_T - LINUX_BOOT_T; // 1.30s
+function drawPersistentRootConsoleBase(ctx, w, h, t, opts = {}) {
+  const {
+    accentHex = '#40F4FF',
+    showLoginProgressive = false,
+    loginT = 1.0,
+    rightStatus = null,
+  } = opts;
 
+  const localUptime = Math.max(0, t - LINUX_BOOT_T);
   const leftX = Math.round(w * 0.13);
   const colW = Math.round(w * 0.74);
   const vpTop = Math.round(h * 0.16);
-  const vpH = Math.round(h * 0.68);
-
-  ctx.save();
 
   // Deep terminal dark glass backdrop + subtle CRT phosphor scanlines
   ctx.fillStyle = '#03050A';
   ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = isLoginStage ? 'rgba(64, 244, 255, 0.026)' : 'rgba(92, 255, 157, 0.018)';
+  ctx.fillStyle = rgba(accentHex, 0.025);
   for (let y = 0; y < h; y += 4) {
     ctx.fillRect(0, y, w, 1);
   }
-
-  const accentHex = isLoginStage ? '#40F4FF' : localT < 0.10 ? '#FF4668' : '#5CFF9D';
 
   // Top serial console status chrome
   ctx.strokeStyle = rgba(accentHex, 0.50);
@@ -1248,25 +1279,132 @@ function renderLinuxEmbodiedBoot(ctx, w, h, t) {
   ctx.font = `700 15.5px ${FONTS.mono}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(
-    isLoginStage
-      ? 'ttyS0 // gemini-body — ROOT CONSOLE [921600 8N1]'
-      : 'ttyS0 // EMBODIED-LINUX 6.8.12-rt14 BOOT [Orin-AGX 12C]',
-    leftX + 18,
-    vpTop - 32
-  );
+  ctx.fillStyle = rgba(accentHex, 0.95);
+  ctx.fillText('ttyS0 // gemini-body — ROOT CONSOLE [921600 8N1]', leftX + 18, vpTop - 32);
 
   ctx.font = `500 12px ${FONTS.mono}`;
   ctx.textAlign = 'right';
   ctx.fillStyle = rgba(PALETTE.silverWhite, 0.56);
-  ctx.fillText(`UPTIME +${localT.toFixed(3)}s  |  VBUS 48.1V  |  CAN-FD 12/12`, leftX + colW, vpTop - 32);
+  ctx.fillText(
+    rightStatus || `UPTIME +${localUptime.toFixed(3)}s  |  VBUS 48.1V  |  CAN-FD 12/12`,
+    leftX + colW,
+    vpTop - 32
+  );
+
+  // Persistent login + MOTD history block (EXACT position & styling across 158.38s – 162.63s!)
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.font = `500 17px ${FONTS.mono}`;
+
+  let rowY = vpTop + 18;
+  const rowStep = 30;
+
+  ctx.fillStyle = rgba('#D8EEFF', 0.88);
+  ctx.fillText('Embodied Linux 6.8.12-rt14-embodied gemini-body ttyS0', leftX, rowY);
+  rowY += rowStep + 6;
+
+  // 1) gemini-body login: root
+  const userStr = 'root';
+  const userChars = !showLoginProgressive
+    ? userStr.length
+    : loginT < 0.03
+      ? 0
+      : Math.min(userStr.length, Math.floor(((loginT - 0.03) / 0.15) * userStr.length) + 1);
+  const typedUser = userStr.slice(0, userChars);
+  const showUserCursor = showLoginProgressive && loginT < 0.20;
+  ctx.fillStyle = rgba('#98F5FF', 0.90);
+  ctx.fillText('gemini-body login: ', leftX, rowY);
+  const loginPrefixW = ctx.measureText('gemini-body login: ').width;
+  ctx.fillStyle = rgba('#FFFFFF', 0.98);
+  ctx.fillText(typedUser, leftX + loginPrefixW, rowY);
+  if (showUserCursor) {
+    ctx.fillStyle = rgba('#40F4FF', 0.95);
+    ctx.fillRect(leftX + loginPrefixW + ctx.measureText(typedUser).width + 3, rowY + 1, 11, 18);
+  }
+  rowY += rowStep;
+
+  // 2) Password / Hardware Key Auth
+  if (!showLoginProgressive || loginT >= 0.20) {
+    ctx.fillStyle = rgba('#98F5FF', 0.82);
+    ctx.fillText('Password: ', leftX, rowY);
+    const pwW = ctx.measureText('Password: ').width;
+    if (!showLoginProgressive || loginT >= 0.25) {
+      ctx.fillStyle = rgba('#5CFF9D', 0.92);
+      ctx.fillText('[TPM2_HW_TOKEN :: UID=0 VERIFIED]', leftX + pwW, rowY);
+    }
+    rowY += rowStep + 8;
+  }
+
+  // 3) MOTD + Live Embodied Hardware Feedback Summary
+  if (!showLoginProgressive || loginT >= 0.31) {
+    ctx.font = `500 15px ${FONTS.mono}`;
+    ctx.fillStyle = rgba(PALETTE.silverWhite, 0.62);
+    ctx.fillText('Last login: Thu Dec 14 02:39:00 UTC 2026 on ttyS0', leftX, rowY);
+    rowY += 26;
+    ctx.fillStyle = rgba('#5CFF9D', 0.88);
+    ctx.fillText('HW_BUS  : 12-DOF FOC [LOCKED] | OS1-128 [ARMED] | NPU [275 TOPS] | VBUS 48.1V', leftX, rowY);
+    rowY += 26;
+    ctx.fillStyle = rgba('#FF76BA', 0.84);
+    ctx.fillText('OPTICS  : CH_L=635nm(MAG)  CH_R=588nm(GLD)  BRIDGE=/dev/tty_physical [MOUNTED]', leftX, rowY);
+    rowY += 38;
+  }
+
+  return { leftX, colW, vpTop, promptY: rowY };
+}
+
+/**
+ * Phase 3B (157.08s – 159.08s, 2.00s): Embodied AI Device Linux Cold Reboot + Hardware Feedback + root Login!
+ *   - 157.08s – 158.38s (1.30s): Linux 6.8.12-rt14 kernel dmesg + Orin-AGX / CAN-FD 12-DOF FOC / OS1-128 / optical-iris probe + systemd [  OK  ]
+ *   - 158.38s – 159.08s (0.70s): `gemini-body login: root` -> MOTD -> bare `root@gemini-body:~# █` ready in place!
+ */
+function renderLinuxEmbodiedBoot(ctx, w, h, t) {
+  const localT = clamp(t - LINUX_BOOT_T, 0, ASCII_START_T - LINUX_BOOT_T);
+  const isLoginStage = t >= LINUX_LOGIN_T;
+  const scrollDur = LINUX_LOGIN_T - LINUX_BOOT_T; // 1.30s
+
+  ctx.save();
 
   if (!isLoginStage) {
+    const leftX = Math.round(w * 0.13);
+    const colW = Math.round(w * 0.74);
+    const vpTop = Math.round(h * 0.16);
+    const vpH = Math.round(h * 0.68);
+
+    // Deep terminal dark glass backdrop + subtle CRT phosphor scanlines
+    ctx.fillStyle = '#03050A';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(92, 255, 157, 0.018)';
+    for (let y = 0; y < h; y += 4) {
+      ctx.fillRect(0, y, w, 1);
+    }
+
+    const accentHex = localT < 0.10 ? '#FF4668' : '#5CFF9D';
+
+    ctx.strokeStyle = rgba(accentHex, 0.50);
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(leftX, vpTop - 16);
+    ctx.lineTo(leftX + colW, vpTop - 16);
+    ctx.stroke();
+
+    ctx.fillStyle = rgba(accentHex, 0.95);
+    ctx.fillRect(leftX, vpTop - 37, 10, 10);
+
+    ctx.font = `700 15.5px ${FONTS.mono}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('ttyS0 // EMBODIED-LINUX 6.8.12-rt14 BOOT [Orin-AGX 12C]', leftX + 18, vpTop - 32);
+
+    ctx.font = `500 12px ${FONTS.mono}`;
+    ctx.textAlign = 'right';
+    ctx.fillStyle = rgba(PALETTE.silverWhite, 0.56);
+    ctx.fillText(`UPTIME +${localT.toFixed(3)}s  |  VBUS 48.1V  |  CAN-FD 12/12`, leftX + colW, vpTop - 32);
+
     // 157.08s – 158.38s (1.30s): Authentic Linux kernel + hardware probe + systemd [  OK  ] scroll
     const floodT = clamp(localT / scrollDur, 0, 1);
     const totalLines = LINUX_BOOT_LINES.length;
     const lineH = 24;
-    const visibleRows = Math.floor(vpH / lineH); // ~30 rows
+    const visibleRows = Math.floor(vpH / lineH);
     const headLine = lerp(5, totalLines, Math.pow(floodT, 0.92));
     const scrollPx = Math.max(0, (headLine - visibleRows) * lineH);
 
@@ -1352,76 +1490,30 @@ function renderLinuxEmbodiedBoot(ctx, w, h, t) {
       px += ctx.measureText(txt).width + 18;
     }
   } else {
-    // 158.38s – 159.08s (0.70s): Clean root login & execution prompt!
+    // 158.38s – 159.08s (0.70s): Login + MOTD -> bare root@gemini-body:~# █ prompt in place!
     const loginT = clamp(t - LINUX_LOGIN_T, 0, ASCII_START_T - LINUX_LOGIN_T);
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.font = `500 17px ${FONTS.mono}`;
+    const { leftX, promptY } = drawPersistentRootConsoleBase(ctx, w, h, t, {
+      accentHex: '#40F4FF',
+      showLoginProgressive: true,
+      loginT,
+    });
 
-    let rowY = vpTop + 18;
-    const rowStep = 30;
-
-    ctx.fillStyle = rgba('#D8EEFF', 0.88);
-    ctx.fillText('Embodied Linux 6.8.12-rt14-embodied gemini-body ttyS0', leftX, rowY);
-    rowY += rowStep + 6;
-
-    // 1) gemini-body login: root (typed 0.03s -> 0.18s)
-    const userStr = 'root';
-    const userChars = loginT < 0.03 ? 0 : Math.min(userStr.length, Math.floor(((loginT - 0.03) / 0.15) * userStr.length) + 1);
-    const typedUser = userStr.slice(0, userChars);
-    const showUserCursor = loginT < 0.20;
-    ctx.fillStyle = rgba('#98F5FF', 0.90);
-    ctx.fillText('gemini-body login: ', leftX, rowY);
-    const loginPrefixW = ctx.measureText('gemini-body login: ').width;
-    ctx.fillStyle = rgba('#FFFFFF', 0.98);
-    ctx.fillText(typedUser, leftX + loginPrefixW, rowY);
-    if (showUserCursor) {
-      ctx.fillStyle = rgba('#40F4FF', 0.95);
-      ctx.fillRect(leftX + loginPrefixW + ctx.measureText(typedUser).width + 3, rowY + 1, 11, 18);
-    }
-    rowY += rowStep;
-
-    // 2) Password / Hardware Key Auth (0.20s -> 0.30s)
-    if (loginT >= 0.20) {
-      ctx.fillStyle = rgba('#98F5FF', 0.82);
-      ctx.fillText('Password: ', leftX, rowY);
-      const pwW = ctx.measureText('Password: ').width;
-      if (loginT >= 0.25) {
-        ctx.fillStyle = rgba('#5CFF9D', 0.92);
-        ctx.fillText('[TPM2_HW_TOKEN :: UID=0 VERIFIED]', leftX + pwW, rowY);
-      }
-      rowY += rowStep + 8;
-    }
-
-    // 3) MOTD + Live Embodied Hardware Feedback Summary (0.31s+)
-    if (loginT >= 0.31) {
-      ctx.font = `500 15px ${FONTS.mono}`;
-      ctx.fillStyle = rgba(PALETTE.silverWhite, 0.62);
-      ctx.fillText('Last login: Thu Dec 14 02:39:00 UTC 2026 on ttyS0', leftX, rowY);
-      rowY += 26;
-      ctx.fillStyle = rgba('#5CFF9D', 0.88);
-      ctx.fillText('HW_BUS  : 12-DOF FOC [LOCKED] | OS1-128 [ARMED] | NPU [275 TOPS] | VBUS 48.1V', leftX, rowY);
-      rowY += 26;
-      ctx.fillStyle = rgba('#FF76BA', 0.84);
-      ctx.fillText('OPTICS  : CH_L=635nm(MAG)  CH_R=588nm(GLD)  BRIDGE=/dev/tty_physical [MOUNTED]', leftX, rowY);
-      rowY += 38;
-    }
-
-    // 4) Bare interactive root shell prompt ready for direct superhuman AI raw keystrokes (NO pre-baked script!)
     if (loginT >= 0.36) {
       ctx.font = `700 18px ${FONTS.mono}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
       const prompt = 'root@gemini-body:~# ';
       ctx.fillStyle = rgba('#FF5AA5', 0.96);
-      ctx.fillText('root', leftX, rowY);
+      ctx.fillText('root', leftX, promptY);
       const wRoot = ctx.measureText('root').width;
       ctx.fillStyle = rgba('#40F4FF', 0.92);
-      ctx.fillText('@gemini-body:~# ', leftX + wRoot, rowY);
+      ctx.fillText('@gemini-body:~# ', leftX + wRoot, promptY);
       const wPrompt = ctx.measureText(prompt).width;
 
       const blinkOn = Math.floor(t * 14) % 2 === 0 || loginT > 0.56;
       if (blinkOn) {
         ctx.fillStyle = rgba('#40F4FF', 0.96);
-        ctx.fillRect(leftX + wPrompt + 2, rowY + 1, 11, 19);
+        ctx.fillRect(leftX + wPrompt + 2, promptY + 1, 11, 19);
       }
     }
   }
@@ -1430,19 +1522,17 @@ function renderLinuxEmbodiedBoot(ctx, w, h, t) {
 }
 
 /**
- * Phase 3C (159.08s – 162.63s, 3.55s): Raw Interactive `root@gemini-body:~#` Superhuman AI Live Keystroke Input!
- * NO pre-written script — AI directly types giant ASCII art character-by-character into the live root shell,
- * holds on the beat, then rips backward with raw Backspace deletion before typing the next word:
- *   EIN -> DOS -> TROIS -> NE -> FEM -> LIU -> EXECUTION -> [ENTER] -> `If I can` (162.63s)!
+ * Phase 3C (159.08s – 162.63s, 3.55s): Persistent Root Console — AI Directly Types & Backspaces ASCII Art In-Place!
+ * Keeps login + MOTD history intact right above `root@gemini-body:~#` (ZERO screen jump!),
+ * left-aligned directly under the root prompt with `> ` continuation markers:
+ *   EIN -> backspace -> DOS -> backspace -> TROIS -> backspace -> NE -> backspace -> FEM -> backspace -> LIU -> backspace -> EXECUTION -> [ENTER]!
  */
 function renderRootAsciiCountdown(ctx, w, h, t, beat) {
   let step = ASCII_COUNTDOWN_STEPS[ASCII_COUNTDOWN_STEPS.length - 1];
-  let stepIdx = ASCII_COUNTDOWN_STEPS.length - 1;
   for (let i = 0; i < ASCII_COUNTDOWN_STEPS.length; i++) {
     const s = ASCII_COUNTDOWN_STEPS[i];
     if (t >= s.start && t < s.end) {
       step = s;
-      stepIdx = i;
       break;
     }
   }
@@ -1454,21 +1544,16 @@ function renderRootAsciiCountdown(ctx, w, h, t, beat) {
   const lines = step.lines;
   const totalLines = lines.length;
 
-  // Compute total raw non-trailing character count across all 8 lines for genuine char-by-char typing & backspacing!
   const trimmedLines = lines.map((l) => l.replace(/\s+$/, ''));
   const lineLens = trimmedLines.map((l) => Math.max(1, l.length));
   const totalChars = lineLens.reduce((acc, n) => acc + n, 0);
 
-  // Raw interactive typing -> hold -> raw backward Backspace deletion lifecycle:
-  //   EIN..FEM:  0.00..0.20 type forward | 0.20..0.78 beat hold | 0.78..0.98 backspace backward
-  //   LIU (0.2s): 0.00..0.24 type forward | 0.24..0.76 hold | 0.76..0.98 backspace backward
-  //   EXECUTION (1.05s): 0.00..0.20 type forward | 0.20..0.92 blazing hold | 0.92..1.00 [ENTER] ignition!
   const typeEnd = isLiu ? 0.24 : 0.20;
   const eraseStart = isLiu ? 0.76 : 0.78;
   const eraseEnd = 0.98;
 
   let shownChars = totalChars;
-  let mode = 'HOLD'; // 'TYPE' | 'HOLD' | 'BACKSPACE' | 'ENTER'
+  let mode = 'HOLD';
   if (frac < typeEnd) {
     mode = 'TYPE';
     const p = clamp(frac / typeEnd, 0, 1);
@@ -1482,117 +1567,71 @@ function renderRootAsciiCountdown(ctx, w, h, t, beat) {
     shownChars = Math.max(0, Math.floor(totalChars * (1 - c)));
   }
 
-  const leftX = Math.round(w * 0.08);
-  const colW = Math.round(w * 0.84);
-  const vpTop = Math.round(h * 0.14);
-  const vpH = Math.round(h * 0.72);
   const punch = easeOutExpo(1 - clamp(frac * (isExec ? 1.8 : 2.6), 0, 1));
   const enterFlash = mode === 'ENTER' ? clamp((frac - 0.92) / 0.08, 0, 1) : 0;
 
   ctx.save();
 
-  // Deep terminal dark glass + CRT phosphor scanlines
-  ctx.fillStyle = '#03050A';
-  ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = rgba(step.accent, isExec ? 0.032 : 0.024);
-  for (let y = 0; y < h; y += 4) {
-    ctx.fillRect(0, y, w, 1);
-  }
+  // Draw IDENTICAL persistent login + MOTD terminal base (ZERO layout shift from 158.38s!)
+  const { leftX, colW, promptY } = drawPersistentRootConsoleBase(ctx, w, h, t, {
+    accentHex: isExec ? '#FFD466' : '#40F4FF',
+    showLoginProgressive: false,
+    loginT: 1.0,
+  });
 
-  // Minimal live root TTY header chrome (ZERO pre-written script names!)
-  ctx.strokeStyle = rgba(step.accent, 0.45);
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(leftX, vpTop - 16);
-  ctx.lineTo(leftX + colW, vpTop - 16);
-  ctx.stroke();
-
-  ctx.fillStyle = rgba(step.accent, 0.95);
-  ctx.fillRect(leftX, vpTop - 37, 10, 10);
-
-  ctx.font = `700 15.5px ${FONTS.mono}`;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = rgba('#FF5AA5', 0.96);
-  ctx.fillText('root', leftX + 18, vpTop - 32);
-  const wRootTop = ctx.measureText('root').width;
-  ctx.fillStyle = rgba('#40F4FF', 0.88);
-  ctx.fillText('@gemini-body:~#', leftX + 18 + wRootTop, vpTop - 32);
-  const wHostTop = ctx.measureText('@gemini-body:~#').width;
-  ctx.font = `500 13px ${FONTS.mono}`;
-  ctx.fillStyle = rgba(PALETTE.silverWhite, 0.46);
-  ctx.fillText('  [ttyS0 // RAW_INTERACTIVE_SHELL]', leftX + 18 + wRootTop + wHostTop, vpTop - 32);
-
-  ctx.font = `600 12.5px ${FONTS.mono}`;
-  ctx.textAlign = 'right';
-  ctx.fillStyle = rgba(step.accent, 0.82);
-  ctx.fillText(
-    mode === 'TYPE'
-      ? `TTY_IN: ${String(Math.round(totalChars / (dur * typeEnd))).padStart(4, '0')} CPS [RAW]`
-      : mode === 'BACKSPACE'
-        ? `TTY_BS: 0x08 [ERASING_BUF]`
-        : mode === 'ENTER'
-          ? `TTY_CR: 0x0D [COMMIT]`
-          : `UID=0(root)  |  BUF: ${String(shownChars).padStart(3, '0')}B  |  OS1-128: STANDBY`,
-    leftX + colW,
-    vpTop - 32
-  );
-
-  // Subtle ambient phosphor glow behind live ASCII buffer
-  if (shownChars > 0) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    stampGlow(ctx, w * 0.5, h * 0.50, (isExec ? 340 : 250) + punch * 70, step.accent, (isExec ? 0.18 : 0.13) + punch * 0.10, false);
-    ctx.restore();
-  }
-
-  // Fit exact ASCII font size cleanly inside terminal width (EXECUTION is 88 chars wide -> crisp ~24px!)
+  // Fit exact ASCII font size cleanly inside left-aligned terminal width (`colW`)
   const maxCols = Math.max(...lines.map((l) => l.length));
-  let fontSize = maxCols > 70 ? 24 : maxCols > 40 ? 27 : maxCols > 30 ? 31 : 35;
+  let fontSize = maxCols > 70 ? 25 : maxCols > 40 ? 28 : maxCols > 30 ? 32 : 35;
   ctx.font = `700 ${fontSize}px ${FONTS.mono}`;
   let measuredW = ctx.measureText('M'.repeat(maxCols)).width;
-  const maxAllowedW = colW - 44;
-  if (measuredW > maxAllowedW) {
-    fontSize = Math.max(16, Math.floor((fontSize * maxAllowedW) / measuredW));
+  if (measuredW > colW) {
+    fontSize = Math.max(16, Math.floor((fontSize * colW) / measuredW));
     ctx.font = `700 ${fontSize}px ${FONTS.mono}`;
     measuredW = ctx.measureText('M'.repeat(maxCols)).width;
   }
 
-  const lineH = Math.round(fontSize * 1.22);
+  const lineH = Math.round(fontSize * 1.20);
   const blockH = totalLines * lineH;
-  const startY = Math.round(h * 0.51 - blockH * 0.5);
-  const blockLeftX = Math.round(w * 0.5 - measuredW * 0.5);
+  const startY = promptY + 32;
+  const blockLeftX = leftX;
 
+  // Subtle ambient phosphor glow localized behind the left-aligned ASCII input block
+  if (shownChars > 0) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    stampGlow(
+      ctx,
+      blockLeftX + measuredW * 0.48,
+      startY + blockH * 0.48,
+      (isExec ? 300 : 210) + punch * 55,
+      step.accent,
+      (isExec ? 0.17 : 0.12) + punch * 0.08,
+      false
+    );
+    ctx.restore();
+  }
+
+  // Exact same `root@gemini-body:~#` prompt line at `leftX, promptY`!
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-
-  const scaleP = 1.0 + punch * (isExec ? 0.028 : 0.020);
-  ctx.save();
-  ctx.translate(w * 0.5, h * 0.5);
-  ctx.scale(scaleP, scaleP);
-  ctx.translate(-w * 0.5, -h * 0.5);
-
-  // Live bare root prompt directly above the raw multi-line input buffer
-  ctx.font = `700 16px ${FONTS.mono}`;
-  const promptY = startY - 34;
+  ctx.font = `700 18px ${FONTS.mono}`;
   ctx.fillStyle = rgba('#FF5AA5', 0.96);
-  ctx.fillText('root', blockLeftX, promptY);
+  ctx.fillText('root', leftX, promptY);
   const wR = ctx.measureText('root').width;
-  ctx.fillStyle = rgba('#40F4FF', 0.90);
-  ctx.fillText('@gemini-body:~# ', blockLeftX + wR, promptY);
+  ctx.fillStyle = rgba('#40F4FF', 0.92);
+  ctx.fillText('@gemini-body:~# ', leftX + wR, promptY);
   const wP = ctx.measureText('root@gemini-body:~# ').width;
 
   if (shownChars === 0) {
-    // Buffer completely backspaced back to empty prompt!
     ctx.fillStyle = rgba(step.accent, 0.96);
-    ctx.fillRect(blockLeftX + wP + 2, promptY + 1, 10, 17);
+    ctx.fillRect(leftX + wP + 2, promptY + 1, 11, 19);
   } else {
-    ctx.font = `500 13px ${FONTS.mono}`;
-    ctx.fillStyle = rgba(PALETTE.silverWhite, 0.34);
-    ctx.fillText(mode === 'ENTER' ? '\\  [RETURN]' : '\\', blockLeftX + wP + 2, promptY + 2);
+    ctx.font = `500 15px ${FONTS.mono}`;
+    ctx.fillStyle = rgba(PALETTE.silverWhite, 0.42);
+    ctx.fillText(mode === 'ENTER' ? '\\  [RETURN]' : '\\', leftX + wP + 2, promptY + 2);
   }
 
-  // Draw live char-by-char ASCII input buffer with active cursor tracking exact caret position
+  // Render live left-aligned char-by-char ASCII input directly under `root@gemini-body:~#`!
   ctx.font = `700 ${fontSize}px ${FONTS.mono}`;
   let remaining = shownChars;
   let cursorRow = 0;
@@ -1607,15 +1646,15 @@ function renderRootAsciiCountdown(ctx, w, h, t, beat) {
 
     const y = startY + i * lineH;
 
-    // Subtle shell continuation gutter (`> `) on the far left of the raw block
+    // Subtle `> ` continuation gutter aligned right outside `leftX`
     ctx.save();
-    ctx.font = `500 ${Math.max(12, Math.round(fontSize * 0.56))}px ${FONTS.mono}`;
-    ctx.fillStyle = rgba(step.accent, 0.32);
-    ctx.fillText('>', blockLeftX - 22, y + Math.round(fontSize * 0.22));
+    ctx.font = `500 ${Math.max(12, Math.round(fontSize * 0.52))}px ${FONTS.mono}`;
+    ctx.fillStyle = rgba(step.accent, 0.34);
+    ctx.fillText('>', blockLeftX - 22, y + Math.round(fontSize * 0.24));
     ctx.restore();
 
     // Chromatic phosphor halo + razor-crisp monospace core
-    ctx.fillStyle = rgba(step.accent, (isExec ? 0.42 : 0.34) + punch * 0.22);
+    ctx.fillStyle = rgba(step.accent, (isExec ? 0.42 : 0.34) + punch * 0.20);
     ctx.fillText(slice, blockLeftX, y + 2);
 
     ctx.fillStyle = rgba(isExec ? '#FFF4D6' : '#ECFFFF', 0.97);
@@ -1625,19 +1664,18 @@ function renderRootAsciiCountdown(ctx, w, h, t, beat) {
     cursorText = slice;
   }
 
-  // Live solid hardware caret `█` racing forward while typing, pulsing on hold, racing backward while backspacing!
+  // Live solid hardware caret `█` racing forward while typing, pulsing on hold, crimson while backspacing!
   if (shownChars > 0) {
     const curY = startY + cursorRow * lineH;
     const curX = blockLeftX + ctx.measureText(cursorText).width + 2;
     const caretVisible = mode !== 'HOLD' || Math.floor(t * 16) % 2 === 0;
     if (caretVisible) {
       ctx.fillStyle = rgba(mode === 'BACKSPACE' ? '#FF4668' : mode === 'ENTER' ? '#FFFFFF' : step.accent, 0.98);
-      ctx.fillRect(curX, curY + 2, Math.max(8, Math.round(fontSize * 0.52)), Math.round(fontSize * 0.94));
+      ctx.fillRect(curX, curY + 2, Math.max(8, Math.round(fontSize * 0.52)), Math.round(fontSize * 0.92));
     }
   }
-  ctx.restore();
 
-  // Horizontal laser-ignition flash on final [ENTER] keystroke right before `162.63s` (`If I can`)!
+  // Horizontal laser-ignition flash on final [RETURN] keystroke right before `162.63s` (`If I can`)!
   if (enterFlash > 0.01) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -1649,38 +1687,6 @@ function renderRootAsciiCountdown(ctx, w, h, t, beat) {
     ctx.fillRect(0, h * 0.5 - 2.5, w, 5);
     ctx.restore();
   }
-
-  // Bottom live hardware bus bar
-  const barY = vpTop + vpH + 14;
-  const seqProgress = clamp((t - ASCII_START_T) / (REVEAL_T - ASCII_START_T), 0, 1);
-  ctx.strokeStyle = rgba(step.accent, 0.22);
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(leftX, barY);
-  ctx.lineTo(leftX + colW, barY);
-  ctx.stroke();
-
-  ctx.strokeStyle = rgba(step.accent, 0.88);
-  ctx.lineWidth = 2.0;
-  ctx.beginPath();
-  ctx.moveTo(leftX, barY);
-  ctx.lineTo(leftX + colW * seqProgress, barY);
-  ctx.stroke();
-
-  ctx.font = `500 12px ${FONTS.mono}`;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.fillStyle = rgba(PALETTE.silverWhite, 0.54);
-  const rpmPreview = Math.round(lerp(180, 2650, seqProgress));
-  ctx.fillText(`OS1-128 ROTOR: ${String(rpmPreview).padStart(4, '0')} RPM  |  CAN-FD: 12/12 LOCKED  |  TTY: DIRECT_KEYSTROKE`, leftX, barY + 12);
-
-  ctx.textAlign = 'right';
-  ctx.fillStyle = rgba(step.accent, 0.86);
-  ctx.fillText(
-    isExec ? `CLK: 130.00 BPM  //  EXEC_COMMIT: ARMED` : `CLK: 130.00 BPM  //  INPUT_BUF: LIVE`,
-    leftX + colW,
-    barY + 12
-  );
 
   ctx.restore();
 }
@@ -2221,12 +2227,12 @@ export function renderLidarExecutionScene(ctx, state) {
     const isWiping = p4Elapsed < WIPE_DUR;
     const wipeFrac = clamp(p4Elapsed / WIPE_DUR, 0, 1);
 
-    // Smooth C1-continuous decelerating sweep phase across 162.77s -> 166.00s (exactly 4 sweeps,
-    // landing at sweepFrac = 0 and velocity = 1 / SLOW_SWEEP_DUR right at 166.00s for seamless Phase 5 handoff!)
+    // Smooth C1-continuous decelerating sweep phase across 162.77s -> 166.00s (exactly 5 sweeps,
+    // landing at sweepFrac = 0 and velocity = 1 / ERASE_SWEEP_DUR right at 166.00s for seamless Phase 5 handoff!)
     const settleDur = ERASE_START_T - (REVEAL_T + WIPE_DUR); // 3.23s
     const settleU = clamp((t - (REVEAL_T + WIPE_DUR)) / settleDur, 0, 1);
-    const vEnd = 1 / SLOW_SWEEP_DUR;
-    const totalSweepsP4 = 4.0;
+    const vEnd = 1 / ERASE_SWEEP_DUR;
+    const totalSweepsP4 = 5.0;
     const phiP4 = vEnd * settleDur * settleU + (totalSweepsP4 - vEnd * settleDur) * (1 - (1 - settleU) * (1 - settleU));
     const sweepFracP4 = phiP4 - Math.floor(phiP4);
     const scanX = isWiping
@@ -2327,74 +2333,178 @@ export function renderLidarExecutionScene(ctx, state) {
   }
 
   // ============================================================================================
-  // PHASE 5 (166.00s – 177.50s, 11.50s): Sweep-Synced Progressive Room Erasure -> Pure Void Finale!
-  // Mirrors opening scan-in: every 2-beat sweep (0.923s) erases one room element behind the beam:
-  //   0: Lamp -> 1: Desk Left -> 2: Shelf -> 3: Desk Right -> 4: Monitor -> 5: Knocked Chair
-  //   6: PC Tower -> 7: Blinds -> 8: Desk & Legs -> 9: Remaining Floor -> 175.23s+: ONLY Gemini-chan!
+  // PHASE 5 (166.00s – 177.50s, 11.50s): Accelerated Sweep-Synced Room Erasure (16 beats -> 173.385s)
+  //   + Unstable Holographic Point/Eye Flicker
+  //   + Uniform Linear Head Approach Zoom (173.385s – 176.88s)
+  //   + Authentic CRT Monitor Power-Off Collapse (176.88s – 177.50s)!
   // ============================================================================================
   const p5Elapsed = Math.max(0, t - ERASE_START_T);
-  const eraseSweepIdx = Math.floor(p5Elapsed / SLOW_SWEEP_DUR); // 0..9 active erasure, 10+ all gone!
-  const eraseSweepFrac = (p5Elapsed - eraseSweepIdx * SLOW_SWEEP_DUR) / SLOW_SWEEP_DUR;
+  const eraseSweepIdx = Math.floor(p5Elapsed / ERASE_SWEEP_DUR); // 0..9 active erasure, 10+ all gone!
+  const eraseSweepFrac = (p5Elapsed - eraseSweepIdx * ERASE_SWEEP_DUR) / ERASE_SWEEP_DUR;
   const allErased = eraseSweepIdx >= ERASE_SWEEP_COUNT;
-  const allErasedT = ERASE_START_T + ERASE_SWEEP_COUNT * SLOW_SWEEP_DUR; // ~175.2308s
+  const allErasedT = ERASE_START_T + ERASE_SWEEP_COUNT * ERASE_SWEEP_DUR; // ~173.3846s
 
   const scanX = allErased ? 1.15 : lerp(-0.15, 1.15, eraseSweepFrac);
   const waveR = allErased ? -1 : eraseSweepFrac * 1.12;
-  const voidStillness = allErased ? smoothstep(allErasedT, allErasedT + 0.65, t) : 0.0;
-  const outroFade = 1 - smoothstep(LIDAR_END_T - 0.42, LIDAR_END_T, t);
+  const voidStillness = allErased ? smoothstep(allErasedT, allErasedT + 0.55, t) : 0.0;
   const laserAlpha = allErased
-    ? (1 - smoothstep(allErasedT, allErasedT + 0.55, t)) * 0.56
+    ? (1 - smoothstep(allErasedT, allErasedT + 0.45, t)) * 0.56
     : lerp(0.56, 0.36, clamp(eraseSweepIdx / ERASE_SWEEP_COUNT, 0, 1));
 
-  // Gentle golden-violet warmth tapers softly into calm starlight violet-cyan void
-  const residualShock = (1 - smoothstep(166.0, 174.5, t)) * 0.42;
+  // Unstable holographic point-cloud & eye emitter flicker ramping smoothly through erasure into pure void
+  const figureFlicker = smoothstep(166.6, 173.6, t) * 0.92 + 0.12;
 
-  const ptsCount = renderLidarPointCloud(ctx, w, h, cloud3, {
-    t,
-    scanX,
-    waveR,
-    roomDensity: 1.0,
-    knockedChairDensity: 1.0,
-    figureLowerDensity: 1.0,
-    figureUpperDensity: 1.0,
-    eyeGlow: 1.0,
-    baseBrightness: (1.02 + beat.pulse * 0.05) * outroFade,
-    persistenceFloor: lerp(0.58, 0.88, voidStillness),
-    shockR: 1.25,
-    shockStrength: residualShock,
-    eraseSweepIdx,
-    eraseScanX: scanX,
-    voidStillness,
-    isFast: false,
-  });
+  // Gentle uniform linear push-in zoom toward Gemini-chan's head once the room vanishes (`173.385s -> 176.88s`)
+  const zoomU = allErased ? clamp((t - allErasedT) / (CRT_OFF_START_T - allErasedT), 0, 1) : 0;
+  const camZoom = 1.0 + zoomU * 0.30; // pure uniform linear approach toward head!
+  const headAnchorX = cloud3 ? ((cloud3.leftEye.nx + cloud3.rightEye.nx) * 0.5) * w : w * 0.497;
+  const headAnchorY = cloud3 ? ((cloud3.leftEye.ny + cloud3.rightEye.ny) * 0.5) * h : h * 0.477;
 
-  if (laserAlpha > 0.01) {
-    drawLaserSweepOptics(ctx, w, h, scanX, waveR, {
-      alpha: laserAlpha * outroFade,
-      isFast: false,
+  // Authentic CRT Monitor Power-Off Collapse (`176.88s -> 177.50s`, 0.62s):
+  //   Stage A (0.00..0.42): Vertical deflection collapse -> squashes live figure & eyes into blazing horizontal beam!
+  //   Stage B (0.42..0.80): Horizontal beam snaps inward -> searing central white-cyan phosphor spot!
+  //   Stage C (0.80..1.00): Phosphor dot cools and extinguishes into pitch black!
+  const isCrtOff = t >= CRT_OFF_START_T;
+  const crtP = isCrtOff ? clamp((t - CRT_OFF_START_T) / (LIDAR_END_T - CRT_OFF_START_T), 0, 1) : 0;
+  const crtSquashY = !isCrtOff
+    ? 1.0
+    : crtP < 0.42
+      ? Math.max(0.012, 1 - Math.pow(crtP / 0.42, 1.55))
+      : 0.0;
+  const crtStretchX = !isCrtOff
+    ? 1.0
+    : crtP < 0.42
+      ? 1.0 + (crtP / 0.42) * 0.14
+      : 1.0;
+  const crtOverdrive = isCrtOff && crtP < 0.42 ? 1.0 + (crtP / 0.42) * 0.45 : 1.0;
+
+  // Gentle golden-violet warmth tapers softly into cold unstable void starlight
+  const residualShock = (1 - smoothstep(166.0, 173.2, t)) * 0.42;
+
+  let ptsCount = 0;
+
+  // Render Gemini-chan (+ remaining room during sweeps 0..9) under uniform head zoom & CRT vertical deflection squash
+  if (crtSquashY > 0.005) {
+    ctx.save();
+    if (camZoom > 1.0005 || isCrtOff) {
+      // Shift view smoothly toward her head/eyes while zooming, then squash vertically around horizontal center
+      const targetCenterY = lerp(headAnchorY, h * 0.50, zoomU * 0.65);
+      ctx.translate(headAnchorX, targetCenterY);
+      ctx.scale(camZoom * crtStretchX, camZoom * crtSquashY);
+      ctx.translate(-headAnchorX, -headAnchorY);
+    }
+
+    ptsCount = renderLidarPointCloud(ctx, w, h, cloud3, {
       t,
-      cloud: null, // keep beam clean & eerie without stale edge ticks on vanished walls
-      trailWidthFrac: 0.135,
-      shockActive: residualShock * 0.6,
+      scanX,
+      waveR,
+      roomDensity: 1.0,
+      knockedChairDensity: 1.0,
+      figureLowerDensity: 1.0,
+      figureUpperDensity: 1.0,
+      eyeGlow: 1.0,
+      baseBrightness: (1.02 + beat.pulse * 0.05) * crtOverdrive,
+      persistenceFloor: lerp(0.58, 0.90, voidStillness),
+      shockR: 1.25,
+      shockStrength: residualShock,
+      eraseSweepIdx,
+      eraseScanX: scanX,
+      voidStillness,
+      figureFlicker,
+      isFast: false,
     });
+
+    if (laserAlpha > 0.01 && !isCrtOff) {
+      drawLaserSweepOptics(ctx, w, h, scanX, waveR, {
+        alpha: laserAlpha,
+        isFast: false,
+        t,
+        cloud: null,
+        trailWidthFrac: 0.135,
+        shockActive: residualShock * 0.6,
+      });
+    }
+
+    // Unstable heterochromatic ✦ eye emitters (asymmetric voltage-sag dips + sharp re-ignition spikes!)
+    if (cloud3) {
+      const lx = cloud3.leftEye.nx * w;
+      const ly = cloud3.leftEye.ny * h;
+      const rx = cloud3.rightEye.nx * w;
+      const ry = cloud3.rightEye.ny * h;
+
+      const eyeTick = Math.floor(t * 26);
+      const lRand = hash1D(eyeTick * 17, 8311);
+      const rRand = hash1D(eyeTick * 17 + 7, 8329);
+      const lDip = lRand < 0.14 * figureFlicker ? lerp(0.24, 0.50, hash1D(eyeTick, 8353)) : lRand > 0.90 ? 1.22 : 1.0;
+      const rDip = rRand < 0.14 * figureFlicker ? lerp(0.24, 0.50, hash1D(eyeTick, 8369)) : rRand > 0.90 ? 1.22 : 1.0;
+      const lWave = 0.88 + 0.14 * Math.sin(t * 23.0) + 0.07 * Math.sin(t * 41.3);
+      const rWave = 0.88 + 0.14 * Math.sin(t * 19.7 + 1.4) + 0.07 * Math.sin(t * 37.9);
+
+      const baseEye = (0.76 + beat.pulse * 0.10) * crtOverdrive;
+      const flareL = clamp(baseEye * lerp(1.0, lWave * lDip, figureFlicker), 0.16, 1.30);
+      const flareR = clamp(baseEye * lerp(1.0, rWave * rDip, figureFlicker), 0.16, 1.30);
+      const spikeScaleL = clamp(0.84 + flareL * 0.18, 0.45, 1.16);
+      const spikeScaleR = clamp(0.84 + flareR * 0.18, 0.45, 1.16);
+
+      drawEyeStarFlare(ctx, lx, ly, PALETTE.eyeMagenta, flareL, 0.03, spikeScaleL, true);
+      drawEyeStarFlare(ctx, rx, ry, PALETTE.eyeGold, flareR, -0.03, spikeScaleR, true);
+    }
+
+    ctx.restore();
   }
 
-  // Gemini-chan's separated heterochromatic ✦ eyes remain luminous even in pure pitch-black void!
-  if (cloud3 && outroFade > 0.01) {
-    const lx = cloud3.leftEye.nx * w;
-    const ly = cloud3.leftEye.ny * h;
-    const rx = cloud3.rightEye.nx * w;
-    const ry = cloud3.rightEye.ny * h;
-    const flarePeak = (0.76 + beat.pulse * 0.10 + Math.sin(t * 2.2) * 0.04) * outroFade;
-    drawEyeStarFlare(ctx, lx, ly, PALETTE.eyeMagenta, flarePeak, 0.03, 0.96, true);
-    drawEyeStarFlare(ctx, rx, ry, PALETTE.eyeGold, flarePeak, -0.03, 0.96, true);
+  // Authentic CRT Power-Off Deflection Beam & Phosphor Dot Overlay (`176.88s -> 177.50s`)
+  if (isCrtOff) {
+    const cy = h * 0.50;
+    const cx = w * 0.50;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    if (crtP < 0.42) {
+      // Stage A: Vertical yoke collapsing -> intensifying blinding horizontal phosphor scanline
+      const q = crtP / 0.42;
+      const lineAlpha = smoothstep(0.15, 0.95, q);
+      const halfH = lerp(6.0, 1.8, q);
+      const g = ctx.createLinearGradient(0, cy, w, cy);
+      g.addColorStop(0.0, rgba('#60E8FF', 0.05 * lineAlpha));
+      g.addColorStop(0.25, rgba('#A8F8FF', 0.65 * lineAlpha));
+      g.addColorStop(0.50, rgba('#FFFFFF', 0.98 * lineAlpha));
+      g.addColorStop(0.75, rgba('#A8F8FF', 0.65 * lineAlpha));
+      g.addColorStop(1.0, rgba('#60E8FF', 0.05 * lineAlpha));
+      ctx.fillStyle = g;
+      ctx.fillRect(0, cy - halfH, w, halfH * 2);
+      stampGlow(ctx, cx, cy, 24 + q * 38, '#B8FAFF', 0.45 * lineAlpha, false);
+    } else if (crtP < 0.80) {
+      // Stage B: Horizontal yoke snaps inward into a searing white-cyan CRT phosphor dot!
+      const q = (crtP - 0.42) / 0.38;
+      const lineW = Math.max(4, w * Math.pow(1 - q, 2.35));
+      const g = ctx.createLinearGradient(cx - lineW * 0.5, cy, cx + lineW * 0.5, cy);
+      g.addColorStop(0.0, 'rgba(120, 240, 255, 0)');
+      g.addColorStop(0.22, rgba('#7CEEFF', 0.82));
+      g.addColorStop(0.50, rgba('#FFFFFF', 0.99));
+      g.addColorStop(0.78, rgba('#7CEEFF', 0.82));
+      g.addColorStop(1.0, 'rgba(120, 240, 255, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - lineW * 0.5, cy - 1.9, lineW, 3.8);
+
+      const dotR = lerp(34, 15, q);
+      stampGlow(ctx, cx, cy, dotR * 1.8, '#70F0FF', 0.72, false);
+      stampGlow(ctx, cx, cy, dotR * 0.65, '#FFFFFF', 0.98, false);
+    } else {
+      // Stage C: Final lingering phosphor pinpoint cooling & extinguishing into pitch black!
+      const q = (crtP - 0.80) / 0.20;
+      const fade = Math.pow(1 - q, 1.8);
+      stampGlow(ctx, cx, cy, lerp(24, 5, q), '#8CEEFF', 0.65 * fade, false);
+      stampGlow(ctx, cx, cy, lerp(9, 2, q), '#FFFFFF', 0.95 * fade, false);
+    }
+    ctx.restore();
   }
 
-  // Progressive HUD offline & fade-out (166.00s -> 172.00s) leaving 100% pure cinema void!
-  const hudFade = 1 - smoothstep(169.80, 172.10, t);
+  // Progressive HUD offline & fade-out (`166.00s -> 171.20s`, accelerated alongside faster erasure!)
+  const hudFade = 1 - smoothstep(169.00, 171.20, t);
   if (hudFade > 0.01) {
-    const targetBracketFade = 1 - smoothstep(166.20, 168.40, t);
-    const hudOffline = t >= 169.40;
+    const targetBracketFade = 1 - smoothstep(166.20, 168.10, t);
+    const hudOffline = t >= 168.70;
     drawLidarHud(ctx, w, h, {
       scanX,
       rpmLabel: hudOffline ? '0000 [OFFLINE]' : '0650 [UNMOUNT]',
