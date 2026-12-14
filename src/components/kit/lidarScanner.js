@@ -28,9 +28,9 @@ const CHAIR_MOVE_T = 154.00;                         // Huge drum slam (rms=0.95
 const PHASE3A_T = 155.58;                            // Multipath tear start (trimmed 1 sweep for meaty Linux boot)
 const LINUX_BOOT_T = 157.08;                         // 2.00s Embodied Linux reboot + hardware probe + root login
 const LINUX_LOGIN_T = 158.38;                        // 0.70s root login & command dispatch
-const ASCII_START_T = 159.08;                        // 2.50s 6-language ASCII countdown (EIN..LIU)
-const REVEAL_T = 161.58;                             // "[02:41.58] EXECUTION!" instant boot jump into Gemini-chan room!
-const WIPE_DUR = 0.14;                               // 161.58s -> 161.72s boot-ignition laser wipe
+const ASCII_START_T = 159.08;                        // 3.55s raw root-shell AI live typing/backspacing (EIN..LIU + EXECUTION)
+const REVEAL_T = 162.63;                             // "[02:42.63] If I can" instant boot jump into Gemini-chan room!
+const WIPE_DUR = 0.14;                               // 162.63s -> 162.77s boot-ignition laser wipe
 const ERASE_START_T = 166.00;                        // 2:46.00 -> 10-sweep progressive room de-materialization
 const ERASE_SWEEP_COUNT = 10;                        // Sweeps 0..9 erase objects 1..10; 175.23s+ = pure void + Gemini-chan!
 
@@ -177,8 +177,8 @@ const ASCII_COUNTDOWN_STEPS = [
     start: 161.38,
     end: 161.58,
     label: 'LIU',
-    idxTag: '06/06',
-    accent: '#FF5AA5',
+    idxTag: '06/07',
+    accent: '#FF6CB0',
     lines: [
       ' /$$       /$$$$$$ /$$   /$$',
       '| $$      |_  $$_/| $$  | $$',
@@ -188,6 +188,24 @@ const ASCII_COUNTDOWN_STEPS = [
       '| $$        | $$  | $$  | $$',
       '| $$$$$$$$ /$$$$$$|  $$$$$$/',
       '|________/|______/ \\______/ ',
+    ],
+  },
+  {
+    start: 161.58,
+    end: 162.63,
+    label: 'EXECUTION',
+    idxTag: '07/07',
+    accent: '#FFD466',
+    isExec: true,
+    lines: [
+      ' /$$$$$$$$ /$$   /$$ /$$$$$$$$  /$$$$$$  /$$   /$$ /$$$$$$$$ /$$$$$$  /$$$$$$  /$$   /$$',
+      '| $$_____/| $$  / $$| $$_____/ /$$__  $$| $$  | $$|__  $$__/|_  $$_/ /$$__  $$| $$$ | $$',
+      '| $$      |  $$/ $$/| $$      | $$  \\__/| $$  | $$   | $$     | $$  | $$  \\ $$| $$$$| $$',
+      '| $$$$$    \\  $$$$/ | $$$$$   | $$      | $$  | $$   | $$     | $$  | $$  | $$| $$ $$ $$',
+      '| $$__/     >$$  $$ | $$__/   | $$      | $$  | $$   | $$     | $$  | $$  | $$| $$  $$$$',
+      '| $$       /$$/\\  $$| $$      | $$    $$| $$  | $$   | $$     | $$  | $$  | $$| $$\\  $$$',
+      '| $$$$$$$$| $$  \\ $$| $$$$$$$$|  $$$$$$/|  $$$$$$/   | $$    /$$$$$$|  $$$$$$/| $$ \\  $$',
+      '|________/|__/  |__/|________/ \\______/  \\______/    |__/   |______/ \\______/ |__/  \\__/',
     ],
   },
 ];
@@ -1389,7 +1407,7 @@ function renderLinuxEmbodiedBoot(ctx, w, h, t) {
       rowY += 38;
     }
 
-    // 4) root@gemini-body:~# ./world_execute --sync (typed 0.36s -> 0.64s, executed 0.65s+)
+    // 4) Bare interactive root shell prompt ready for direct superhuman AI raw keystrokes (NO pre-baked script!)
     if (loginT >= 0.36) {
       ctx.font = `700 18px ${FONTS.mono}`;
       const prompt = 'root@gemini-body:~# ';
@@ -1400,21 +1418,10 @@ function renderLinuxEmbodiedBoot(ctx, w, h, t) {
       ctx.fillText('@gemini-body:~# ', leftX + wRoot, rowY);
       const wPrompt = ctx.measureText(prompt).width;
 
-      const cmd = './world_execute --sync';
-      const cmdP = clamp((loginT - 0.37) / 0.26, 0, 1);
-      const typedCmd = cmd.slice(0, Math.ceil(cmd.length * cmdP));
-      ctx.fillStyle = rgba('#ECFFFF', 0.98);
-      ctx.fillText(typedCmd, leftX + wPrompt, rowY);
-
-      const curX = leftX + wPrompt + ctx.measureText(typedCmd).width + 4;
-      ctx.fillStyle = rgba(loginT >= 0.64 ? '#5CFF9D' : '#40F4FF', 0.96);
-      ctx.fillRect(curX, rowY + 1, 11, 19);
-
-      if (loginT >= 0.64) {
-        rowY += 32;
-        ctx.font = `600 15px ${FONTS.mono}`;
-        ctx.fillStyle = rgba('#40F4FF', 0.92);
-        ctx.fillText('> SYNC_LOCK: 130.00 BPM // COUNTDOWN_SEQ ARMED...', leftX, rowY);
+      const blinkOn = Math.floor(t * 14) % 2 === 0 || loginT > 0.56;
+      if (blinkOn) {
+        ctx.fillStyle = rgba('#40F4FF', 0.96);
+        ctx.fillRect(leftX + wPrompt + 2, rowY + 1, 11, 19);
       }
     }
   }
@@ -1423,8 +1430,10 @@ function renderLinuxEmbodiedBoot(ctx, w, h, t) {
 }
 
 /**
- * Phase 3C (159.08s – 161.58s, 2.50s): `root@gemini-body:~#` 6-Language Giant ASCII Art Output -> Delete -> Replace!
- * Strictly aligned to EIN / DOS / TROIS / NE / FEM / LIU vocals.
+ * Phase 3C (159.08s – 162.63s, 3.55s): Raw Interactive `root@gemini-body:~#` Superhuman AI Live Keystroke Input!
+ * NO pre-written script — AI directly types giant ASCII art character-by-character into the live root shell,
+ * holds on the beat, then rips backward with raw Backspace deletion before typing the next word:
+ *   EIN -> DOS -> TROIS -> NE -> FEM -> LIU -> EXECUTION -> [ENTER] -> `If I can` (162.63s)!
  */
 function renderRootAsciiCountdown(ctx, w, h, t, beat) {
   let step = ASCII_COUNTDOWN_STEPS[ASCII_COUNTDOWN_STEPS.length - 1];
@@ -1440,50 +1449,57 @@ function renderRootAsciiCountdown(ctx, w, h, t, beat) {
 
   const dur = Math.max(0.18, step.end - step.start);
   const frac = clamp((t - step.start) / dur, 0, 1);
-  const isLast = stepIdx === ASCII_COUNTDOWN_STEPS.length - 1;
+  const isExec = Boolean(step.isExec);
+  const isLiu = step.label === 'LIU';
   const lines = step.lines;
   const totalLines = lines.length;
 
-  // Output -> Hold -> Delete lifecycle per beat!
-  //   0.00..0.14: ultra-fast stdout burst (rows print top-to-bottom)
-  //   0.14..0.82: razor-sharp hold with subtle beat punch
-  //   0.82..1.00: rapid terminal erase/clear (rows wipe bottom-to-top, except LIU holds into hard cut)
-  let visibleLines = totalLines;
-  let partialChars = -1;
-  let isClearing = false;
-  let isPrinting = false;
+  // Compute total raw non-trailing character count across all 8 lines for genuine char-by-char typing & backspacing!
+  const trimmedLines = lines.map((l) => l.replace(/\s+$/, ''));
+  const lineLens = trimmedLines.map((l) => Math.max(1, l.length));
+  const totalChars = lineLens.reduce((acc, n) => acc + n, 0);
 
-  if (frac < 0.14) {
-    isPrinting = true;
-    const p = clamp(frac / 0.14, 0, 1);
-    const exact = p * totalLines;
-    visibleLines = Math.min(totalLines, Math.floor(exact) + 1);
-    const rem = exact - Math.floor(exact);
-    const activeLine = lines[Math.min(totalLines - 1, visibleLines - 1)];
-    partialChars = Math.max(1, Math.ceil(activeLine.length * rem));
-  } else if (!isLast && frac > 0.82) {
-    isClearing = true;
-    const c = clamp((frac - 0.82) / 0.16, 0, 1);
-    visibleLines = Math.max(0, Math.ceil(totalLines * (1 - c)));
+  // Raw interactive typing -> hold -> raw backward Backspace deletion lifecycle:
+  //   EIN..FEM:  0.00..0.20 type forward | 0.20..0.78 beat hold | 0.78..0.98 backspace backward
+  //   LIU (0.2s): 0.00..0.24 type forward | 0.24..0.76 hold | 0.76..0.98 backspace backward
+  //   EXECUTION (1.05s): 0.00..0.20 type forward | 0.20..0.92 blazing hold | 0.92..1.00 [ENTER] ignition!
+  const typeEnd = isLiu ? 0.24 : 0.20;
+  const eraseStart = isLiu ? 0.76 : 0.78;
+  const eraseEnd = 0.98;
+
+  let shownChars = totalChars;
+  let mode = 'HOLD'; // 'TYPE' | 'HOLD' | 'BACKSPACE' | 'ENTER'
+  if (frac < typeEnd) {
+    mode = 'TYPE';
+    const p = clamp(frac / typeEnd, 0, 1);
+    shownChars = Math.max(1, Math.ceil(totalChars * p));
+  } else if (isExec && frac >= 0.92) {
+    mode = 'ENTER';
+    shownChars = totalChars;
+  } else if (!isExec && frac >= eraseStart) {
+    mode = 'BACKSPACE';
+    const c = clamp((frac - eraseStart) / (eraseEnd - eraseStart), 0, 1);
+    shownChars = Math.max(0, Math.floor(totalChars * (1 - c)));
   }
 
-  const leftX = Math.round(w * 0.13);
-  const colW = Math.round(w * 0.74);
-  const vpTop = Math.round(h * 0.16);
-  const vpH = Math.round(h * 0.68);
-  const punch = easeOutExpo(1 - clamp(frac * 2.6, 0, 1));
+  const leftX = Math.round(w * 0.08);
+  const colW = Math.round(w * 0.84);
+  const vpTop = Math.round(h * 0.14);
+  const vpH = Math.round(h * 0.72);
+  const punch = easeOutExpo(1 - clamp(frac * (isExec ? 1.8 : 2.6), 0, 1));
+  const enterFlash = mode === 'ENTER' ? clamp((frac - 0.92) / 0.08, 0, 1) : 0;
 
   ctx.save();
 
   // Deep terminal dark glass + CRT phosphor scanlines
   ctx.fillStyle = '#03050A';
   ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = rgba(step.accent, 0.025);
+  ctx.fillStyle = rgba(step.accent, isExec ? 0.032 : 0.024);
   for (let y = 0; y < h; y += 4) {
     ctx.fillRect(0, y, w, 1);
   }
 
-  // Persistent root shell header chrome
+  // Minimal live root TTY header chrome (ZERO pre-written script names!)
   ctx.strokeStyle = rgba(step.accent, 0.45);
   ctx.lineWidth = 1.2;
   ctx.beginPath();
@@ -1491,96 +1507,150 @@ function renderRootAsciiCountdown(ctx, w, h, t, beat) {
   ctx.lineTo(leftX + colW, vpTop - 16);
   ctx.stroke();
 
-  ctx.font = `700 16px ${FONTS.mono}`;
+  ctx.fillStyle = rgba(step.accent, 0.95);
+  ctx.fillRect(leftX, vpTop - 37, 10, 10);
+
+  ctx.font = `700 15.5px ${FONTS.mono}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = rgba('#FF5AA5', 0.95);
-  ctx.fillText('root', leftX, vpTop - 32);
-  const wRoot = ctx.measureText('root').width;
+  ctx.fillStyle = rgba('#FF5AA5', 0.96);
+  ctx.fillText('root', leftX + 18, vpTop - 32);
+  const wRootTop = ctx.measureText('root').width;
   ctx.fillStyle = rgba('#40F4FF', 0.88);
-  ctx.fillText('@gemini-body:~# ', leftX + wRoot, vpTop - 32);
-  const wPrompt = ctx.measureText('root@gemini-body:~# ').width;
-  ctx.fillStyle = rgba('#ECFFFF', 0.92);
-  ctx.fillText(`./world_execute --sync --seq=${step.idxTag}`, leftX + wPrompt, vpTop - 32);
+  ctx.fillText('@gemini-body:~#', leftX + 18 + wRootTop, vpTop - 32);
+  const wHostTop = ctx.measureText('@gemini-body:~#').width;
+  ctx.font = `500 13px ${FONTS.mono}`;
+  ctx.fillStyle = rgba(PALETTE.silverWhite, 0.46);
+  ctx.fillText('  [ttyS0 // RAW_INTERACTIVE_SHELL]', leftX + 18 + wRootTop + wHostTop, vpTop - 32);
 
   ctx.font = `600 12.5px ${FONTS.mono}`;
   ctx.textAlign = 'right';
-  ctx.fillStyle = rgba(step.accent, 0.78);
+  ctx.fillStyle = rgba(step.accent, 0.82);
   ctx.fillText(
-    isClearing
-      ? `TTY_CLR // ^L [ERASE]`
-      : `UID=0(root)  |  OS1-128: ARMED  |  SEQ ${step.idxTag}`,
+    mode === 'TYPE'
+      ? `TTY_IN: ${String(Math.round(totalChars / (dur * typeEnd))).padStart(4, '0')} CPS [RAW]`
+      : mode === 'BACKSPACE'
+        ? `TTY_BS: 0x08 [ERASING_BUF]`
+        : mode === 'ENTER'
+          ? `TTY_CR: 0x0D [COMMIT]`
+          : `UID=0(root)  |  BUF: ${String(shownChars).padStart(3, '0')}B  |  OS1-128: STANDBY`,
     leftX + colW,
     vpTop - 32
   );
 
-  // Subtle ambient phosphor glow behind ASCII art
-  if (visibleLines > 0) {
+  // Subtle ambient phosphor glow behind live ASCII buffer
+  if (shownChars > 0) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    stampGlow(ctx, w * 0.5, h * 0.50, 260 + punch * 65, step.accent, 0.14 + punch * 0.10, false);
+    stampGlow(ctx, w * 0.5, h * 0.50, (isExec ? 340 : 250) + punch * 70, step.accent, (isExec ? 0.18 : 0.13) + punch * 0.10, false);
     ctx.restore();
   }
 
-  // Render exact ASCII art centered cleanly inside terminal viewport
+  // Fit exact ASCII font size cleanly inside terminal width (EXECUTION is 88 chars wide -> crisp ~24px!)
   const maxCols = Math.max(...lines.map((l) => l.length));
-  const fontSize = maxCols > 40 ? 25 : maxCols > 30 ? 30 : 34;
-  const lineH = Math.round(fontSize * 1.18);
-  const blockH = totalLines * lineH;
-  const startY = Math.round(h * 0.50 - blockH * 0.5);
-
+  let fontSize = maxCols > 70 ? 24 : maxCols > 40 ? 27 : maxCols > 30 ? 31 : 35;
   ctx.font = `700 ${fontSize}px ${FONTS.mono}`;
-  const sampleW = ctx.measureText('M'.repeat(maxCols)).width;
-  const blockLeftX = Math.round(w * 0.5 - sampleW * 0.5);
+  let measuredW = ctx.measureText('M'.repeat(maxCols)).width;
+  const maxAllowedW = colW - 44;
+  if (measuredW > maxAllowedW) {
+    fontSize = Math.max(16, Math.floor((fontSize * maxAllowedW) / measuredW));
+    ctx.font = `700 ${fontSize}px ${FONTS.mono}`;
+    measuredW = ctx.measureText('M'.repeat(maxCols)).width;
+  }
+
+  const lineH = Math.round(fontSize * 1.22);
+  const blockH = totalLines * lineH;
+  const startY = Math.round(h * 0.51 - blockH * 0.5);
+  const blockLeftX = Math.round(w * 0.5 - measuredW * 0.5);
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
 
-  const scaleP = 1.0 + punch * 0.022;
+  const scaleP = 1.0 + punch * (isExec ? 0.028 : 0.020);
   ctx.save();
   ctx.translate(w * 0.5, h * 0.5);
   ctx.scale(scaleP, scaleP);
   ctx.translate(-w * 0.5, -h * 0.5);
 
-  for (let i = 0; i < visibleLines; i++) {
-    const rawLine = lines[i];
-    const isActiveWrite = isPrinting && i === visibleLines - 1 && partialChars > 0;
-    const textToDraw = isActiveWrite ? rawLine.slice(0, partialChars) : rawLine;
-    const y = startY + i * lineH;
+  // Live bare root prompt directly above the raw multi-line input buffer
+  ctx.font = `700 16px ${FONTS.mono}`;
+  const promptY = startY - 34;
+  ctx.fillStyle = rgba('#FF5AA5', 0.96);
+  ctx.fillText('root', blockLeftX, promptY);
+  const wR = ctx.measureText('root').width;
+  ctx.fillStyle = rgba('#40F4FF', 0.90);
+  ctx.fillText('@gemini-body:~# ', blockLeftX + wR, promptY);
+  const wP = ctx.measureText('root@gemini-body:~# ').width;
 
-    // Crisp chromatic phosphor halo
-    ctx.fillStyle = rgba(step.accent, 0.34 + punch * 0.20);
-    ctx.fillText(textToDraw, blockLeftX, y + 2);
-
-    // Bright razor-crisp monospace core
-    ctx.fillStyle = rgba(isLast ? '#FFF0F7' : '#ECFFFF', 0.96);
-    ctx.fillText(textToDraw, blockLeftX, y);
-
-    if (isActiveWrite || (isClearing && i === visibleLines - 1)) {
-      const curX = blockLeftX + ctx.measureText(textToDraw).width + 2;
-      ctx.fillStyle = rgba(step.accent, 0.98);
-      ctx.fillRect(curX, y + 2, Math.round(fontSize * 0.52), Math.round(fontSize * 0.92));
-    }
+  if (shownChars === 0) {
+    // Buffer completely backspaced back to empty prompt!
+    ctx.fillStyle = rgba(step.accent, 0.96);
+    ctx.fillRect(blockLeftX + wP + 2, promptY + 1, 10, 17);
+  } else {
+    ctx.font = `500 13px ${FONTS.mono}`;
+    ctx.fillStyle = rgba(PALETTE.silverWhite, 0.34);
+    ctx.fillText(mode === 'ENTER' ? '\\  [RETURN]' : '\\', blockLeftX + wP + 2, promptY + 2);
   }
 
-  // Resting terminal prompt cursor right beneath the ASCII art when held or cleared
-  if (!isPrinting) {
-    const promptY = startY + blockH + 26;
-    ctx.font = `600 15px ${FONTS.mono}`;
-    ctx.fillStyle = rgba(step.accent, 0.72);
-    const footCmd = isClearing
-      ? 'root@gemini-body:~# clear'
-      : `root@gemini-body:~# echo "${step.label}" > /dev/tty_physical`;
-    ctx.fillText(footCmd, leftX, promptY);
-    const curX = leftX + ctx.measureText(footCmd).width + 6;
-    if (Math.floor(t * 20) % 2 === 0 || isClearing) {
-      ctx.fillStyle = rgba(step.accent, 0.95);
-      ctx.fillRect(curX, promptY + 1, 9, 16);
+  // Draw live char-by-char ASCII input buffer with active cursor tracking exact caret position
+  ctx.font = `700 ${fontSize}px ${FONTS.mono}`;
+  let remaining = shownChars;
+  let cursorRow = 0;
+  let cursorText = '';
+
+  for (let i = 0; i < totalLines; i++) {
+    if (remaining <= 0) break;
+    const lineStr = trimmedLines[i];
+    const take = Math.min(lineStr.length, remaining);
+    const slice = lineStr.slice(0, take);
+    remaining -= take;
+
+    const y = startY + i * lineH;
+
+    // Subtle shell continuation gutter (`> `) on the far left of the raw block
+    ctx.save();
+    ctx.font = `500 ${Math.max(12, Math.round(fontSize * 0.56))}px ${FONTS.mono}`;
+    ctx.fillStyle = rgba(step.accent, 0.32);
+    ctx.fillText('>', blockLeftX - 22, y + Math.round(fontSize * 0.22));
+    ctx.restore();
+
+    // Chromatic phosphor halo + razor-crisp monospace core
+    ctx.fillStyle = rgba(step.accent, (isExec ? 0.42 : 0.34) + punch * 0.22);
+    ctx.fillText(slice, blockLeftX, y + 2);
+
+    ctx.fillStyle = rgba(isExec ? '#FFF4D6' : '#ECFFFF', 0.97);
+    ctx.fillText(slice, blockLeftX, y);
+
+    cursorRow = i;
+    cursorText = slice;
+  }
+
+  // Live solid hardware caret `█` racing forward while typing, pulsing on hold, racing backward while backspacing!
+  if (shownChars > 0) {
+    const curY = startY + cursorRow * lineH;
+    const curX = blockLeftX + ctx.measureText(cursorText).width + 2;
+    const caretVisible = mode !== 'HOLD' || Math.floor(t * 16) % 2 === 0;
+    if (caretVisible) {
+      ctx.fillStyle = rgba(mode === 'BACKSPACE' ? '#FF4668' : mode === 'ENTER' ? '#FFFFFF' : step.accent, 0.98);
+      ctx.fillRect(curX, curY + 2, Math.max(8, Math.round(fontSize * 0.52)), Math.round(fontSize * 0.94));
     }
   }
   ctx.restore();
 
-  // Bottom hardware bus strip (live spin-up readiness ticking up toward EXECUTION!)
+  // Horizontal laser-ignition flash on final [ENTER] keystroke right before `162.63s` (`If I can`)!
+  if (enterFlash > 0.01) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const grad = ctx.createLinearGradient(0, h * 0.5, w, h * 0.5);
+    grad.addColorStop(0.0, 'rgba(255, 212, 102, 0)');
+    grad.addColorStop(0.5, rgba('#FFF0C2', 0.85 * enterFlash));
+    grad.addColorStop(1.0, 'rgba(255, 212, 102, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, h * 0.5 - 2.5, w, 5);
+    ctx.restore();
+  }
+
+  // Bottom live hardware bus bar
   const barY = vpTop + vpH + 14;
   const seqProgress = clamp((t - ASCII_START_T) / (REVEAL_T - ASCII_START_T), 0, 1);
   ctx.strokeStyle = rgba(step.accent, 0.22);
@@ -1590,7 +1660,7 @@ function renderRootAsciiCountdown(ctx, w, h, t, beat) {
   ctx.lineTo(leftX + colW, barY);
   ctx.stroke();
 
-  ctx.strokeStyle = rgba(step.accent, 0.85);
+  ctx.strokeStyle = rgba(step.accent, 0.88);
   ctx.lineWidth = 2.0;
   ctx.beginPath();
   ctx.moveTo(leftX, barY);
@@ -1602,11 +1672,15 @@ function renderRootAsciiCountdown(ctx, w, h, t, beat) {
   ctx.textBaseline = 'top';
   ctx.fillStyle = rgba(PALETTE.silverWhite, 0.54);
   const rpmPreview = Math.round(lerp(180, 2650, seqProgress));
-  ctx.fillText(`OS1-128 ROTOR: ${String(rpmPreview).padStart(4, '0')} RPM  |  CAN-FD: 12/12 LOCKED  |  TARGET: /dev/tty_physical`, leftX, barY + 12);
+  ctx.fillText(`OS1-128 ROTOR: ${String(rpmPreview).padStart(4, '0')} RPM  |  CAN-FD: 12/12 LOCKED  |  TTY: DIRECT_KEYSTROKE`, leftX, barY + 12);
 
   ctx.textAlign = 'right';
-  ctx.fillStyle = rgba(step.accent, 0.82);
-  ctx.fillText(`CLK: 130.00 BPM  //  EXEC_GATE: ${isLast ? 'OPEN' : 'ARMED'}`, leftX + colW, barY + 12);
+  ctx.fillStyle = rgba(step.accent, 0.86);
+  ctx.fillText(
+    isExec ? `CLK: 130.00 BPM  //  EXEC_COMMIT: ARMED` : `CLK: 130.00 BPM  //  INPUT_BUF: LIVE`,
+    leftX + colW,
+    barY + 12
+  );
 
   ctx.restore();
 }
@@ -2129,8 +2203,8 @@ export function renderLidarExecutionScene(ctx, state) {
   }
 
   // ============================================================================================
-  // PHASE 3C (159.08s – 161.58s, 2.50s): `root@gemini-body:~#` 6-Language ASCII Art Output -> Clear -> Replace
-  // Strictly beat-synced to EIN / DOS / TROIS / NE / FEM / LIU!
+  // PHASE 3C (159.08s – 162.63s, 3.55s): Raw Interactive `root@gemini-body:~#` Superhuman AI Live Typing!
+  // Directly typed & backspaced char-by-char: EIN / DOS / TROIS / NE / FEM / LIU / EXECUTION -> [ENTER]!
   // ============================================================================================
   if (t < REVEAL_T) {
     renderRootAsciiCountdown(ctx, w, h, t, beat);
@@ -2139,7 +2213,7 @@ export function renderLidarExecutionScene(ctx, state) {
   }
 
   // ============================================================================================
-  // PHASE 4 (161.58s – 166.00s, 4.42s): Instant Boot Jump on `EXECUTION!` into Full LiDAR Room + Gemini-chan!
+  // PHASE 4 (162.63s – 166.00s, 3.37s): Instant Boot Jump on `If I can` into Full LiDAR Room + Gemini-chan!
   // Extended hold through `If I can` (162.63s) and `If I can give them all the EXECUTION` to 2:46 (`166.00s`).
   // ============================================================================================
   if (t < ERASE_START_T) {
@@ -2147,34 +2221,25 @@ export function renderLidarExecutionScene(ctx, state) {
     const isWiping = p4Elapsed < WIPE_DUR;
     const wipeFrac = clamp(p4Elapsed / WIPE_DUR, 0, 1);
 
-    // Smooth C1-continuous decelerating sweep phase across 161.72s -> 166.00s (exactly 6 sweeps,
+    // Smooth C1-continuous decelerating sweep phase across 162.77s -> 166.00s (exactly 4 sweeps,
     // landing at sweepFrac = 0 and velocity = 1 / SLOW_SWEEP_DUR right at 166.00s for seamless Phase 5 handoff!)
-    const settleDur = ERASE_START_T - (REVEAL_T + WIPE_DUR); // 4.28s
+    const settleDur = ERASE_START_T - (REVEAL_T + WIPE_DUR); // 3.23s
     const settleU = clamp((t - (REVEAL_T + WIPE_DUR)) / settleDur, 0, 1);
     const vEnd = 1 / SLOW_SWEEP_DUR;
-    const totalSweepsP4 = 6.0;
+    const totalSweepsP4 = 4.0;
     const phiP4 = vEnd * settleDur * settleU + (totalSweepsP4 - vEnd * settleDur) * (1 - (1 - settleU) * (1 - settleU));
     const sweepFracP4 = phiP4 - Math.floor(phiP4);
     const scanX = isWiping
       ? lerp(-0.05, 1.15, wipeFrac)
       : lerp(-0.15, 1.15, sweepFracP4);
 
-    // Golden-violet stardust resonance wave triggered on `EXECUTION!` wipe & pulsed on `If I can` (162.63s)
-    const shock1P = clamp((p4Elapsed - 0.04) / 1.15, 0, 1);
-    const shock2P = t >= 162.63 ? clamp((t - 162.63) / 1.35, 0, 1) : 0;
-    let shockR = -1;
-    let shockStrength = 0;
-    if (shock2P > 0 && shock2P < 1) {
-      shockR = lerp(0.06, 1.25, Math.pow(shock2P, 0.78));
-      shockStrength = smoothstep(0.0, 0.08, shock2P) * (1 - smoothstep(0.62, 1.0, shock2P) * 0.45);
-    } else if (shock1P > 0) {
-      shockR = lerp(0.08, 1.25, Math.pow(shock1P, 0.80));
-      shockStrength = smoothstep(0.0, 0.08, shock1P) * (1 - smoothstep(0.75, 1.0, shock1P) * 0.30);
-    }
-    // Keep subtle golden-violet stardust warmth alive across the extended hold
-    if (t >= 163.98) {
+    // Golden-violet stardust resonance wave radiating out on `162.63s` (`If I can`) & pulsing gently across hold
+    const shockP = clamp((p4Elapsed - 0.04) / 1.35, 0, 1);
+    let shockR = shockP > 0 ? lerp(0.06, 1.25, Math.pow(shockP, 0.78)) : -1;
+    let shockStrength = shockP > 0 ? smoothstep(0.0, 0.08, shockP) * (1 - smoothstep(0.68, 1.0, shockP) * 0.42) : 0;
+    if (t >= 164.02) {
       shockR = 1.25;
-      shockStrength = 0.55 + beat.pulse * 0.14;
+      shockStrength = 0.56 + beat.pulse * 0.14;
     }
 
     const ptsCount = renderLidarPointCloud(ctx, w, h, cloud3, {
@@ -2229,12 +2294,12 @@ export function renderLidarExecutionScene(ctx, state) {
       shockActive: shockStrength,
     });
 
-    // Upper-center ceiling typography locked to vocals (EXECUTION! -> If I can -> If I can give them all the EXECUTION)
-    let stampText = 'EXECUTION!';
+    // Upper-center ceiling typography locked to vocals (`If I can` -> `If I can give them all the EXECUTION`)
+    let stampText = 'If I can';
     let stampSub = 'SIM_TO_REAL // 30,000 PTS LOCKED';
-    let stampSize = 60;
+    let stampSize = 62;
     let stampElapsed = p4Elapsed;
-    let stampAlpha = 0.96;
+    let stampAlpha = 0.98;
 
     if (t >= 163.50) {
       stampText = 'If I can give them all the EXECUTION';
@@ -2242,12 +2307,6 @@ export function renderLidarExecutionScene(ctx, state) {
       stampSize = 36;
       stampElapsed = t - 163.50;
       stampAlpha = 0.92 * (1 - smoothstep(165.45, 166.00, t));
-    } else if (t >= 162.63) {
-      stampText = 'If I can';
-      stampSub = 'SIM_TO_REAL // 30,000 PTS LOCKED';
-      stampSize = 62;
-      stampElapsed = t - 162.63;
-      stampAlpha = 0.98;
     }
 
     if (stampAlpha > 0.01) {
