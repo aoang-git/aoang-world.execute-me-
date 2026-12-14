@@ -37,6 +37,8 @@ import { drawInvertedImpactPlate } from '../kit/printPlate.js';
 import { renderLidarExecutionScene } from '../kit/lidarScanner.js';
 import { renderNeonGenderSwitchScene } from '../kit/neonGenderSwitch.js';
 import { renderNeonAnamorphicCatScene } from '../kit/neonAnamorphicCat.js';
+import { renderNeonWarpIsolationScene } from '../kit/neonWarpIsolation.js';
+import { renderVectorLatentSpaceScene } from '../kit/vectorLatentSpace.js';
 
 /**
  * 共享：检查当前时刻是否处于 Act V / VI 的语域 B 瞬闪版画窗口
@@ -365,21 +367,8 @@ export function renderAct5PolarityTimeout(ctx, state) {
     return;
   }
 
-  const membraneReveal = smoothstep(111.05, 111.65, t) * (1 - smoothstep(117.7, 118.0, t));
-  const isolationStage = smoothstep(111.05, 117.9, t);
-
-  if (membraneReveal > 0.01) {
-    drawImuGyroRings(
-      ctx,
-      cx,
-      cy - 20,
-      t,
-      410,
-      0.14 * membraneReveal * (1 - isolationStage * 0.5),
-      0.7 + isolationStage * 2.1
-    );
-    drawPiezoTactileMembrane(ctx, w, h, t, beat, membraneReveal, isolationStage);
-  }
+  // V5.0 Scene 5C (`111.05s – 118.36s`): Neon Warp Speedlines × Sweep Wipe × Empty Octagonal Glass Cage (ZERO rig3d!)
+  renderNeonWarpIsolationScene(ctx, state);
 }
 
 /**
@@ -1028,10 +1017,12 @@ export function renderAct6KinematicRecompile(ctx, state) {
     return;
   }
 
-  const purgeIntensity = smoothstep(118.36, 119.5, t) * (1 - smoothstep(132.4, 133.5, t));
-  const gaitShowcaseReveal = smoothstep(132.8, 134.0, t) * (1 - smoothstep(147.2, 147.66, t));
+  // V5.0 Scene 6A (`118.36s – 133.20s`): 1 -> 3 -> 5 -> 7 Vector Latent Space -> Blazing Core -> Monumental Gemini `✦`
+  if (t < 133.25) {
+    renderVectorLatentSpaceScene(ctx, state);
+  }
 
-  drawPurgeAndCrackingCage(ctx, w, h, t, beat, purgeIntensity);
+  const gaitShowcaseReveal = smoothstep(133.10, 133.60, t) * (1 - smoothstep(147.2, 147.66, t));
   drawRlConvergenceShowcase(ctx, w, h, t, beat, gaitShowcaseReveal);
 
   // 147.50s – 147.66s：干净 0.16s 渐隐至纯黑 #020308，无缝移交 LiDAR 传感器暗室
