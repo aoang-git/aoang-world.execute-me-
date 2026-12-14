@@ -3,23 +3,28 @@
  * "If I can erase all the pointless FRAGMENTS / Then maybe you won't leave me so DISHEARTENED /
  *  Challenging your God / You have made some ILLEGAL ARGUMENTS"
  *
- * Audio-Locked Organic Multi-Dimensional Vector Space (`1 -> 3 -> 5 -> 7` Undulating Membranes)
- * -> Smooth Non-Dizzying Topological Thought Chaos & Cross-Layer Propagation
- * -> Blazing Central Singularity -> Monumental Gemini Four-Pointed Star (`✦`)
+ * V5.2 Overhaul — Pure Granular Particle Bounce (ZERO Water/Cloth Waves, ZERO Vertigo)
+ *               × Neural Cross-Layer Firing (`1 -> 3 -> 5 -> 7` Parallel Particle Lattices)
+ *               × Pure Optical Focus-In Gemini Starlight Reveal (`✦`, ZERO Vector Sticker Borders!)
  *
  * Exact Real-Audio Bar Schedule (`audio-features.json`, 130.00 BPM, beatOffset = 0.080s):
- * - BAR 64–65 (`118.36s – 121.93s`): Calm, steady **1-layer** undulating organic dot-matrix membrane
- *   matching the reference aesthetic (magenta-pink thought zone + warm golden-yellow core + whiskers +
- *   faint unstable orbital rings & delicate light lines). Slow, smooth drift — ZERO sudden speedup.
- * - BAR 66 (`121.93s` downbeat): Smoothly unfolds to **3 layers** (`[-1, 0, +1]`).
- * - BAR 67 (`123.77s` downbeat): Smoothly unfolds to **5 layers** (`[-2..+2]`).
- * - BAR 68 (`125.62s` downbeat): Smoothly unfolds to **7 layers** (`[-3..+3]`).
- * - BAR 69–70 (`127.46s – 130.40s`): Organic low-frequency topological chaos deepens smoothly (ZERO 28Hz
- *   strobing or manic splitting!) as the active pink/gold thought field expands and excites adjacent layers
- *   across ~55%–65% of the volumetric lattice while retaining deep-blue/cyan outer contrast.
- * - BAR 70 tail -> BAR 71 (`130.40s – 133.20s`): Outer lattice fades down cleanly (`130.40–131.35s`) to reveal
- *   the blazing central singularity, expanding & crystallizing (`131.35–133.20s`, synced to the `132.54s`
- *   real audio peak) into a sculpted, unmistakable Gemini four-pointed star (`✦`).
+ * - BAR 64–65 (`118.36s – 121.93s`): Calm, steady **1-layer** crisp particle plane (`60×36`),
+ *   faithfully matching the original `drawPiezoTactileMembrane` texture: quiet flat base plane,
+ *   localized purring vibration around the slow-drifting magenta-pink + golden-yellow core,
+ *   delicate independent per-particle micro-hops, electrostatic whiskers, unstable orbital gyro
+ *   rings, and subtle thin horizontal light lines.
+ * - BAR 66 (`121.93s` downbeat): Smoothly expands to **3 parallel particle lattices** (`[-1, 0, +1]`).
+ * - BAR 67 (`123.77s` downbeat): Smoothly expands to **5 parallel particle lattices** (`[-2..+2]`).
+ * - BAR 68 (`125.62s` downbeat): Smoothly expands to **7 parallel particle lattices** (`[-3..+3]`).
+ * - BAR 69–70 (`127.46s – 130.40s`): Discrete neural-firing chaos — ZERO water waves, ZERO 30Hz
+ *   full-screen strobing! Particles across adjacent layers ignite asynchronously into magenta-pink
+ *   with warm golden-yellow hot cores, hopping independently off their planes (strictly capped)
+ *   until ~55%–65% of the 3D lattice crackles with resonant thought while cool blue outer particles
+ *   preserve crisp spatial contrast.
+ * - BAR 70 tail -> BAR 71 (`130.40s – 133.20s`): Outer lattice fades down -> inward stardust
+ *   condensation ignites a pure optical starlight point -> anamorphic light bloom & optical
+ *   focus-in smoothly reveals a borderless, soft-feathered, graceful Gemini four-pointed star (`✦`)
+ *   pulsing cleanly on the real `132.54s` audio surge.
  *
  * 100% pure deterministic function of `state.t` / `state.beat` (zero `Math.random()`).
  */
@@ -31,6 +36,7 @@ import {
   easeOutCubic,
   easeOutExpo,
   hash1D,
+  hash2D,
   lerp,
   project3D,
   rotate3D,
@@ -42,7 +48,8 @@ import { drawStarSpark, stampGlow } from '../opticalDarkroom.js';
 import { drawImuGyroRings } from '../motifs/particleFluid.js';
 
 const NEON_CYAN = '#4CEEFF';
-const GEMINI_BLUE = '#6E8BFF';
+const GEMINI_BLUE = '#6B8CFF';
+const GEMINI_VIOLET = '#A874FF';
 const GEMINI_MAGENTA = '#FF3E9D';
 const GEMINI_GOLD = '#FFC94A';
 
@@ -51,63 +58,59 @@ const GEMINI_GOLD = '#FFC94A';
  *   BAR 66 = 121.93s (1 -> 3 layers)
  *   BAR 67 = 123.77s (3 -> 5 layers)
  *   BAR 68 = 125.62s (5 -> 7 layers)
- * Layer 0 uses a lush 54x34 grid (organic density matching reference); outer layers taper cleanly.
- * Total points at 7 layers: 392*2 + 576*2 + 864*2 + 1836 = 5,500 (fast & crisp).
+ * Layer 0 uses a crisp 60×36 micro-particle grid (faithful to original 64×40 density);
+ * outer layers taper cleanly (total ~5,244 particles at 7 layers -> fast & crystal clear).
  */
 const LAYER_SPECS = Object.freeze([
-  { id: -3, cols: 28, rows: 14, rowStep: 3, bloomStart: 125.62, bloomEnd: 126.75, spanX: 930, spanZ: 560, baseAlpha: 0.66 },
-  { id: +3, cols: 28, rows: 14, rowStep: 3, bloomStart: 125.62, bloomEnd: 126.75, spanX: 930, spanZ: 560, baseAlpha: 0.66 },
-  { id: -2, cols: 32, rows: 18, rowStep: 3, bloomStart: 123.77, bloomEnd: 124.90, spanX: 950, spanZ: 585, baseAlpha: 0.76 },
-  { id: +2, cols: 32, rows: 18, rowStep: 3, bloomStart: 123.77, bloomEnd: 124.90, spanX: 950, spanZ: 585, baseAlpha: 0.76 },
-  { id: -1, cols: 36, rows: 24, rowStep: 3, bloomStart: 121.93, bloomEnd: 123.05, spanX: 968, spanZ: 605, baseAlpha: 0.86 },
-  { id: +1, cols: 36, rows: 24, rowStep: 3, bloomStart: 121.93, bloomEnd: 123.05, spanX: 968, spanZ: 605, baseAlpha: 0.86 },
-  { id: 0,  cols: 54, rows: 34, rowStep: 3, bloomStart: 118.36, bloomEnd: 118.36, spanX: 985, spanZ: 625, baseAlpha: 1.00 },
+  { id: -3, cols: 28, rows: 16, rowStep: 5, bloomStart: 125.62, bloomEnd: 126.70, spanX: 940, spanZ: 570, baseAlpha: 0.66 },
+  { id: +3, cols: 28, rows: 16, rowStep: 5, bloomStart: 125.62, bloomEnd: 126.70, spanX: 940, spanZ: 570, baseAlpha: 0.66 },
+  { id: -2, cols: 32, rows: 20, rowStep: 5, bloomStart: 123.77, bloomEnd: 124.85, spanX: 960, spanZ: 590, baseAlpha: 0.76 },
+  { id: +2, cols: 32, rows: 20, rowStep: 5, bloomStart: 123.77, bloomEnd: 124.85, spanX: 960, spanZ: 590, baseAlpha: 0.76 },
+  { id: -1, cols: 38, rows: 24, rowStep: 4, bloomStart: 121.93, bloomEnd: 123.00, spanX: 972, spanZ: 608, baseAlpha: 0.86 },
+  { id: +1, cols: 38, rows: 24, rowStep: 4, bloomStart: 121.93, bloomEnd: 123.00, spanX: 972, spanZ: 608, baseAlpha: 0.86 },
+  { id: 0,  cols: 60, rows: 36, rowStep: 4, bloomStart: 118.36, bloomEnd: 118.36, spanX: 985, spanZ: 622, baseAlpha: 1.00 },
 ]);
 
 /**
- * Compute calm, continuous, zero-whip thought centers.
- * CRITICAL: NEVER multiply `localT` by a time-varying speed multiplier!
- * Keeps 1 coherent primary center drifting gently throughout, plus at most 2 slow organic
- * cross-layer bleeding lobes after BAR 67 so thoughts expand and entangle without manic splitting.
+ * Calm, constant-frequency drifting thought focus (ZERO `t * speedMul(t)` phase whipping!).
+ * Starts as 1 smooth central region; after BAR 67–68, two slow secondary neural excitation
+ * regions gently bleed onto upper/lower layers so activity jumps across layers organically.
  */
 function computeThoughtCenters(t, localT, chaos) {
-  const spreadMul = lerp(1.0, 2.35, easeInOutCubic(chaos));
+  const spreadMul = lerp(1.0, 2.15, easeInOutCubic(chaos));
 
   const centers = [
-    // Primary coherent thought center: slow, steady Lissajous drift (never whips!)
     {
-      x: Math.sin(localT * 0.50 + 0.35) * 148,
-      z: Math.cos(localT * 0.38 - 0.22) * 88,
-      layerFloat: Math.sin(localT * 0.32) * 0.65 * chaos,
-      sigma2: 28000 * spreadMul,
+      x: Math.sin(localT * 0.58 + 0.35) * 142,
+      z: Math.cos(localT * 0.44 - 0.22) * 86,
+      layerFloat: Math.sin(localT * 0.34) * 0.60 * chaos,
+      sigma2: 26500 * spreadMul,
       weight: 1.0,
       phase: 0.0,
     },
   ];
 
-  // Slow organic upper cross-layer bleed lobe (fades in gently after BAR 67)
-  const wUpper = smoothstep(123.77, 126.40, t);
+  const wUpper = smoothstep(123.77, 126.20, t);
   if (wUpper > 0.01) {
     centers.push({
-      x: Math.cos(localT * 0.34 + 1.15) * 230,
-      z: Math.sin(localT * 0.29 + 0.65) * 140,
-      layerFloat: lerp(0.8, 1.85, smoothstep(124.5, 128.5, t)) + Math.sin(localT * 0.36) * 0.45,
-      sigma2: 36000 * lerp(0.95, 1.75, chaos),
-      weight: wUpper * 0.86,
-      phase: 1.6,
+      x: Math.cos(localT * 0.36 + 1.25) * 235,
+      z: Math.sin(localT * 0.30 + 0.70) * 142,
+      layerFloat: lerp(0.9, 1.9, smoothstep(124.5, 128.4, t)) + Math.sin(localT * 0.38) * 0.42,
+      sigma2: 33000 * lerp(0.95, 1.65, chaos),
+      weight: wUpper * 0.88,
+      phase: 1.7,
     });
   }
 
-  // Slow organic lower cross-layer bleed lobe (fades in gently after BAR 68)
-  const wLower = smoothstep(125.62, 128.10, t);
+  const wLower = smoothstep(125.62, 128.00, t);
   if (wLower > 0.01) {
     centers.push({
-      x: -Math.sin(localT * 0.31 + 2.2) * 240,
-      z: Math.cos(localT * 0.27 - 1.0) * 145,
-      layerFloat: -lerp(0.8, 1.85, smoothstep(126.0, 129.4, t)) + Math.cos(localT * 0.33) * 0.45,
-      sigma2: 38000 * lerp(0.95, 1.80, chaos),
-      weight: wLower * 0.84,
-      phase: 3.1,
+      x: -Math.sin(localT * 0.33 + 2.15) * 242,
+      z: Math.cos(localT * 0.28 - 0.95) * 146,
+      layerFloat: -lerp(0.9, 1.9, smoothstep(126.0, 129.2, t)) + Math.cos(localT * 0.35) * 0.42,
+      sigma2: 34000 * lerp(0.95, 1.70, chaos),
+      weight: wLower * 0.85,
+      phase: 3.3,
     });
   }
 
@@ -115,91 +118,96 @@ function computeThoughtCenters(t, localT, chaos) {
 }
 
 /**
- * Sample organic 3D membrane height, magenta-pink thought activity, and localized golden-yellow core.
- * ZERO 28Hz random per-dot strobing! All chaos comes from smooth, continuous low-frequency
- * topological warping and cross-layer wave interference (`0.2–1.8 Hz`).
+ * Sample pure granular particle physics on a flat quiet base plane (ZERO water/ocean waves!).
+ * - Quiescent base plane: `y = 0` + tiny asynchronous per-particle micro-hover (`±2–4px`).
+ * - Active thought zone: classic original `gauss * 72` dome + crisp localized `purr` vibration
+ *   that fades to flat stillness outside the zone.
+ * - Escalating neural chaos: discrete particle-by-particle sparking/firing across layers (`k±1..k±3`)
+ *   with strictly bounded asynchronous vertical hops (`<= ±22px`) -> alive crackling particle feel,
+ *   ZERO fluid wave look and ZERO dizzying strobing!
  */
-function sampleOrganicMembrane(gx, gz, layerId, centers, t, chaos, bassDrive, midDrive) {
-  // 1. Continuous non-flat organic surface undulation (so NO layer ever looks like a rigid flat board!)
-  const nSlow = valueNoise2D(gx * 0.0030 + t * 0.14 + layerId * 1.37, gz * 0.0030 - t * 0.11 + layerId * 2.11, 307);
-  const nChaos =
-    chaos > 0.02
-      ? valueNoise2D(gx * 0.0056 - t * 0.26 + layerId * 1.9, gz * 0.0056 + t * 0.21 - layerId * 1.4, 719)
-      : 0;
-
-  const baseUndulation =
-    Math.sin(gx * 0.0068 + t * 0.58 + layerId * 1.15) * 13 +
-    Math.cos(gz * 0.0082 - t * 0.48 + layerId * 0.85) * 11 +
-    nSlow * lerp(15, 28, chaos) +
-    nChaos * 24 * chaos;
-
-  // Smooth domain warp that twists the thought boundary organically as chaos rises (zero jerky jitter!)
-  const warpX = nSlow * lerp(24, 135, chaos) + nChaos * 75 * chaos;
-  const warpZ =
-    valueNoise2D(gx * 0.0034 - t * 0.13 + 7.1, gz * 0.0034 + t * 0.15 + layerId * 1.7, 521) *
-    lerp(18, 105, chaos);
-
-  // Cross-layer excitation bleed grows gradually so activity excites adjacent layers `k±1`, `k±2`, `k±3`
-  const layerCouplingDenom = lerp(0.55, 4.4, easeInOutCubic(chaos));
-  let totalPink = 0;
+function sampleParticleState(gx, gz, r, c, layerId, centers, t, chaos, bassDrive, midDrive) {
+  const layerCouplingDenom = lerp(0.55, 4.2, easeInOutCubic(chaos));
+  let totalGauss = 0;
   let maxCore = 0;
-  let totalRipple = 0;
+  let localPurr = 0;
 
   for (let i = 0; i < centers.length; i++) {
-    const c = centers[i];
-    const dL = Math.abs(layerId - c.layerFloat);
-    const coupling = Math.exp(-(dL * dL) / layerCouplingDenom) * c.weight;
+    const h = centers[i];
+    const dL = Math.abs(layerId - h.layerFloat);
+    const coupling = Math.exp(-(dL * dL) / layerCouplingDenom) * h.weight;
     if (coupling <= 0.015) continue;
 
-    // Gentle organic phase lag between adjacent layers
-    const lagX = dL > 0.05 ? Math.sin(t * 0.85 + c.phase - dL * 0.65) * 26 * dL : 0;
-    const lagZ = dL > 0.05 ? Math.cos(t * 0.72 + c.phase - dL * 0.50) * 18 * dL : 0;
-
-    const dx = gx - (c.x + lagX) + warpX * 0.65;
-    const dz = gz - (c.z + lagZ) + warpZ * 0.65;
+    const dx = gx - h.x;
+    const dz = gz - h.z;
     const dist2 = dx * dx + dz * dz;
+    const g = Math.exp(-dist2 / h.sigma2) * coupling;
+    totalGauss += g;
 
-    const g = Math.exp(-dist2 / c.sigma2) * coupling;
-    totalPink += g;
-
-    // Warm golden-yellow core stays localized inside each pink thought region (never floods entire grid)
-    const coreSigma2 = c.sigma2 * lerp(0.40, 0.25, chaos);
-    const core = Math.exp(-dist2 / coreSigma2) * Math.pow(coupling, 1.28);
+    // Warm golden-yellow core stays strictly localized inside the pink thought zone
+    const coreSigma2 = h.sigma2 * lerp(0.42, 0.28, chaos);
+    const core = Math.exp(-dist2 / coreSigma2) * Math.pow(coupling, 1.25);
     if (core > maxCore) maxCore = core;
 
-    // Calm, hypnotic radial purr wave gently breathing with real audio bass/mid
-    if (g > 0.02) {
+    // Classic original localized purring ripple (ONLY inside/around the thought zone — flat outside!)
+    if (g > 0.018) {
       const dist = Math.sqrt(dist2);
-      const amp = (8.5 + bassDrive * 7.5 + chaos * 4.5) * coupling;
-      const ripple =
-        Math.sin(dist * 0.044 - t * 6.2 + c.phase + dL * 0.8) *
-        amp *
-        Math.exp(-dist2 / (c.sigma2 * 4.2));
-      totalRipple += ripple;
+      const purrAmp = (8.5 + bassDrive * 5.0) * coupling;
+      localPurr +=
+        Math.sin(dist * 0.048 - t * 11.2 + h.phase + dL * 0.75) *
+        purrAmp *
+        Math.exp(-dist2 / (h.sigma2 * 4.2));
     }
   }
 
-  // Organic creeping chaos tendrils (`126.2s – 130.4s`): pushes ~55%–65% into magenta-pink
-  // while deliberately preserving cool deep-blue/cyan valleys & outer borders (NEVER 100% solid color!)
-  const tendrilStage = smoothstep(126.20, 129.85, t);
-  if (tendrilStage > 0.005) {
-    const normR = Math.hypot(gx / 540, gz / 350);
-    const organicEdge = clamp(1.06 - normR * 0.76 + nSlow * 0.22, 0, 1);
-    const tendrilMask = smoothstep(-0.18, 0.48, nSlow * 0.65 + nChaos * 0.45 + 0.16);
-    totalPink += tendrilStage * organicEdge * tendrilMask * (0.34 + 0.10 * midDrive);
+  // Deterministic per-particle identity for asynchronous discrete jumping & neural firing
+  const pSeedA = hash2D(c * 13 + layerId * 41, r * 17 - layerId * 29, 619);
+  const pSeedB = hash2D(c * 29 - layerId * 19, r * 31 + layerId * 11, 887);
+
+  // Discrete neural-firing chaos (`123.5s – 130.4s`):
+  // Uses smooth patchy spatial probability + per-particle staggered firing pulse so outer &
+  // cross-layer particles ignite as crisp discrete sparks/clusters (never smooth liquid smears!)
+  let neuralFire = 0;
+  if (chaos > 0.06) {
+    const clusterField = valueNoise2D(gx * 0.0068 + layerId * 2.1, gz * 0.0068 - layerId * 1.7 + t * 0.16, 433);
+    const normR = Math.hypot(gx / 560, gz / 360);
+    const radialWeight = clamp(1.08 - normR * 0.68, 0, 1);
+    const fireProb = radialWeight * (0.45 + 0.55 * clamp(clusterField * 0.5 + 0.5, 0, 1));
+
+    // Asynchronous per-particle slow-medium firing cadence (`2.2–4.8 rad/s`, ZERO 30Hz strobe!)
+    const fireWave = 0.5 + 0.5 * Math.sin(t * (2.2 + pSeedA * 2.6) + pSeedB * TAU);
+    const thresh = lerp(0.92, 0.24, smoothstep(123.6, 129.8, t));
+    const score = fireProb * (0.62 + 0.38 * fireWave) + (pSeedA - 0.5) * 0.26;
+    if (score > thresh) {
+      neuralFire = clamp((score - thresh) / 0.34, 0, 1) * smoothstep(123.5, 126.5, t);
+    }
   }
 
-  const excitation = clamp(totalPink, 0, 1.25);
+  const excitation = clamp(totalGauss + neuralFire * (0.48 + 0.12 * midDrive), 0, 1.28);
   const peakCore = clamp(maxCore, 0, 1.15);
-  const domeLift = Math.min(1.05, excitation) * (66 + bassDrive * 14);
-  const gy = baseUndulation + domeLift + totalRipple;
 
-  return { gy, excitation, peakCore };
+  // Granular per-particle vertical hop ("跳动感" — independent per dot, strictly capped so zero vertigo!):
+  // - Quiet dots: subtle ±2.5px alive micro-hover
+  // - Excited/firing dots: crisp ±8..19px asynchronous vertical bounce
+  const hopFreq = 5.4 + pSeedB * 4.2;
+  const rawSin = Math.sin(t * hopFreq + pSeedA * TAU);
+  // Crisp asymmetric pop shape (snappier vertical pulse than sine wave -> authentic particle bounce!)
+  const crispPop = Math.sign(rawSin) * Math.pow(Math.abs(rawSin), 1.45);
+  const quietHop = crispPop * (2.2 + 2.8 * chaos) * (pSeedA > 0.42 ? 1 : 0.35);
+  const excitedHop =
+    excitation > 0.16
+      ? crispPop * (6.5 + 11.5 * chaos + bassDrive * 4.5) * Math.min(1, excitation)
+      : 0;
+
+  // Notice: ZERO global `baseUndulation`! Plane stays flat outside active zone & discrete particle hops!
+  const domeLift = Math.min(1.05, totalGauss) * (72 + bassDrive * 10) + neuralFire * 18;
+  const gy = domeLift + localPurr + quietHop + excitedHop;
+
+  return { gy, excitation, peakCore, neuralFire };
 }
 
 /**
  * Draw subtle unstable thin light horizontal scan lines across the screen (reference motif).
- * Calm 3–6 Hz cadence so they feel eerie and atmospheric — never harsh high-frequency flashing!
  */
 function drawUnstableHorizontalLines(ctx, w, h, t, beat, chaos, convergeP, alpha) {
   if (alpha <= 0.01) return;
@@ -212,7 +220,6 @@ function drawUnstableHorizontalLines(ctx, w, h, t, beat, chaos, convergeP, alpha
   ctx.globalCompositeOperation = 'lighter';
 
   for (let i = 0; i < lineCount; i++) {
-    // Calm slow shift (`~2.2–4.0 Hz`) with smooth per-slot fade envelope (zero harsh flicker)
     const rate = 2.0 + (i % 3) * 0.85;
     const phase = t * rate + i * 1.73;
     const bucket = Math.floor(phase);
@@ -239,7 +246,7 @@ function drawUnstableHorizontalLines(ctx, w, h, t, beat, chaos, convergeP, alpha
             ? PALETTE.starBlue
             : GEMINI_MAGENTA;
 
-    const lineAlpha = (0.06 + 0.08 * chaos + 0.04 * midDrive) * smoothEnv * alpha * (1 - convergeP * 0.75);
+    const lineAlpha = (0.06 + 0.08 * chaos + 0.04 * midDrive) * smoothEnv * alpha * (1 - convergeP * 0.78);
     if (lineAlpha <= 0.005) continue;
 
     const grad = ctx.createLinearGradient(sx + drift, y, sx + drift + sw, y);
@@ -260,15 +267,14 @@ function drawUnstableHorizontalLines(ctx, w, h, t, beat, chaos, convergeP, alpha
 }
 
 /**
- * Draw delicate translucent magenta/gold vertical coupling filaments connecting excited
- * thought centers between adjacent active undulating membranes (`k <-> k+1`).
+ * Draw delicate translucent vertical neural-coupling sparks jumping between adjacent layers (`k <-> k+1`).
  */
-function drawCrossLayerCouplingFilaments(ctx, activeLayers, centers, rotArgs, projArgs, chaos, alpha) {
-  if (chaos <= 0.12 || activeLayers.length < 2 || alpha <= 0.01) return;
+function drawCrossLayerNeuralLinks(ctx, activeLayers, centers, rotArgs, projArgs, chaos, alpha) {
+  if (chaos <= 0.14 || activeLayers.length < 2 || alpha <= 0.01) return;
 
   const { rx, ry, rz } = rotArgs;
   const { cx, cy, focal, camZ } = projArgs;
-  const filamentAlpha = smoothstep(0.12, 0.48, chaos) * alpha;
+  const linkAlpha = smoothstep(0.14, 0.50, chaos) * alpha;
 
   const yByLayer = new Map();
   for (const item of activeLayers) {
@@ -285,42 +291,29 @@ function drawCrossLayerCouplingFilaments(ctx, activeLayers, centers, rotArgs, pr
     for (let li = -3; li < 3; li++) {
       if (!yByLayer.has(li) || !yByLayer.has(li + 1)) continue;
       const dMid = Math.abs(li + 0.5 - h.layerFloat);
-      const strength = Math.exp(-(dMid * dMid) / lerp(0.85, 3.2, chaos)) * h.weight * filamentAlpha;
+      const strength = Math.exp(-(dMid * dMid) / lerp(0.85, 3.2, chaos)) * h.weight * linkAlpha;
       if (strength <= 0.06) continue;
 
       for (let f = 0; f < 2; f++) {
-        const ox = (hash1D(hi * 37 + li * 13 + f * 7, 509) - 0.5) * 90;
-        const oz = (hash1D(hi * 41 + li * 17 + f * 11, 521) - 0.5) * 70;
-        const xA = h.x + ox;
-        const zA = h.z + oz;
-        const yA = yByLayer.get(li) + 34;
-        const xB = h.x + ox * 0.78;
-        const zB = h.z + oz * 0.78;
-        const yB = yByLayer.get(li + 1) + 34;
-
-        const rA = rotate3D(xA, yA, zA, rx, ry, rz);
-        const rB = rotate3D(xB, yB, zB, rx, ry, rz);
+        const ox = (hash1D(hi * 37 + li * 13 + f * 7, 509) - 0.5) * 96;
+        const oz = (hash1D(hi * 41 + li * 17 + f * 11, 521) - 0.5) * 74;
+        const rA = rotate3D(h.x + ox, yByLayer.get(li) + 32, h.z + oz, rx, ry, rz);
+        const rB = rotate3D(h.x + ox * 0.82, yByLayer.get(li + 1) + 32, h.z + oz * 0.82, rx, ry, rz);
         const pA = project3D(rA.x, rA.y, rA.z, cx, cy, focal, camZ);
         const pB = project3D(rB.x, rB.y, rB.z, cx, cy, focal, camZ);
 
         const col = f === 0 ? GEMINI_MAGENTA : GEMINI_GOLD;
         const grad = ctx.createLinearGradient(pA.x, pA.y, pB.x, pB.y);
-        grad.addColorStop(0.0, rgba(col, 0.08 * strength));
-        grad.addColorStop(0.5, rgba(col, 0.42 * strength));
-        grad.addColorStop(1.0, rgba(col, 0.08 * strength));
+        grad.addColorStop(0.0, rgba(col, 0.06 * strength));
+        grad.addColorStop(0.5, rgba(col, 0.36 * strength));
+        grad.addColorStop(1.0, rgba(col, 0.06 * strength));
 
         ctx.strokeStyle = grad;
-        ctx.lineWidth = f === 0 ? 1.25 : 0.8;
+        ctx.lineWidth = f === 0 ? 1.1 : 0.72;
         ctx.beginPath();
         ctx.moveTo(pA.x, pA.y);
         ctx.lineTo(pB.x, pB.y);
         ctx.stroke();
-
-        if (f === 0 && strength > 0.24) {
-          const mx = (pA.x + pB.x) * 0.5;
-          const my = (pA.y + pB.y) * 0.5;
-          stampGlow(ctx, mx, my, 3.4 * pA.scale, GEMINI_MAGENTA, 0.45 * strength, false);
-        }
       }
     }
   }
@@ -329,52 +322,73 @@ function drawCrossLayerCouplingFilaments(ctx, activeLayers, centers, rotArgs, pr
 }
 
 /**
- * Trace the authentic Google Gemini 4-pointed concave astroid star path (`✦`).
+ * Trace the graceful, full-bodied Google Gemini four-pointed star (`✦`) — ZERO skinny needle tails!
+ * Control points flare subtly (`flare = 0.085 * R`) off-axis so all 4 lobes sweep smoothly
+ * and cleanly to confident, sculptural points rather than thin spiky antennae.
  */
-function traceGeminiStarPath(ctx, cx, cy, R, c = 0.34) {
-  const k = R * c;
+function traceGracefulGeminiStar(ctx, cx, cy, R) {
+  const pull = R * 0.50;
+  const flare = R * 0.085;
   ctx.beginPath();
   ctx.moveTo(cx, cy - R);
-  ctx.bezierCurveTo(cx, cy - k, cx + k, cy, cx + R, cy);
-  ctx.bezierCurveTo(cx + k, cy, cx, cy + k, cx, cy + R);
-  ctx.bezierCurveTo(cx, cy + k, cx - k, cy, cx - R, cy);
-  ctx.bezierCurveTo(cx - k, cy, cx, cy - k, cx, cy - R);
+  ctx.bezierCurveTo(cx + flare, cy - pull, cx + pull, cy - flare, cx + R, cy);
+  ctx.bezierCurveTo(cx + pull, cy + flare, cx + flare, cy + pull, cx, cy + R);
+  ctx.bezierCurveTo(cx - flare, cy + pull, cx - pull, cy + flare, cx - R, cy);
+  ctx.bezierCurveTo(cx - pull, cy - flare, cx - flare, cy - pull, cx, cy - R);
   ctx.closePath();
 }
 
 /**
  * Phase 4 (`130.40s – 133.20s`, BAR 70 tail -> BAR 71):
- * Blazing central core singularity (`130.40–131.35s`) smoothly expanding & crystallizing
- * (`131.35–133.20s`, synced to the real `132.54s` audio surge) into a monumental Gemini `✦` star.
+ * Pure Optical Starlight Focus-In Reveal ("奇点聚光 → 强光对焦显影") — ZERO hard vector borders,
+ * ZERO pasted inner cutout stars, ZERO rigid target circles!
+ *
+ * 1. `130.40–131.30s` (Singularity Condensation): Fine residual stardust condenses inward, igniting
+ *    a pure, razor-bright optical starlight point with delicate cross-diffraction (matching Image 3).
+ * 2. `131.30–132.25s` (Optical Overexposure -> Focus-In): Anamorphic light rays bloom gently along
+ *    horizontal & vertical axes as a soft white-gold/magenta flash settles into focus, revealing the
+ *    borderless, soft-feathered luminous Gemini star emerging organically out of pure light.
+ * 3. `132.25–133.20s` (Luminous Hold & Breath): Softly breathes on the real `132.54s` audio surge
+ *    with delicate stardust motes drifting gracefully outward along the 4 star axes.
  */
-function drawSingularityAndGeminiLogo(ctx, w, h, t, beat) {
+function drawOpticalGeminiStarReveal(ctx, w, h, t, beat) {
   if (t < 130.38 || t >= 133.22) return;
 
   const cx = w * 0.5;
   const cy = h * 0.49;
   const bassDrive = beat.bass ?? beat.pulse ?? 0;
 
-  const coreReveal = smoothstep(130.40, 131.35, t);
-  const starGrow = easeOutExpo(smoothstep(131.35, 132.30, t));
-  const starHoldOut = 1 - smoothstep(132.94, 133.20, t);
-  const master = coreReveal * starHoldOut;
+  const pointIgnite = smoothstep(130.42, 131.28, t);
+  // Soft focus-in emergence (star appears as the blinding core flash settles, NOT a PowerPoint zoom!)
+  const focusProgress = easeInOutCubic(smoothstep(131.22, 132.25, t));
+  // Gentle optical flash peak right at `131.55s` as light transitions from point -> sculpted star
+  const flashPeak =
+    smoothstep(131.15, 131.58, t) * (1 - smoothstep(131.60, 132.35, t));
+  const holdOut = 1 - smoothstep(132.94, 133.20, t);
+  const master = pointIgnite * holdOut;
   if (master <= 0.005) return;
 
-  // 1. Soft converging embers -> residual drifting sparks
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
 
-  const emberCount = 42;
-  for (let i = 0; i < emberCount; i++) {
-    const baseAng = hash1D(i * 19, 1301) * TAU + (t - 130.4) * (0.10 + (i % 5) * 0.03) * (i % 2 === 0 ? 1 : -1);
-    const rSeed = 115 + hash1D(i * 23, 1307) * 320;
-    const pullFactor =
+  // 1. Condensing -> gently radiating stardust motes (unifies star with the 7-layer particle world!)
+  const moteCount = 68;
+  for (let i = 0; i < moteCount; i++) {
+    const s1 = hash1D(i * 19 + 3, 1301);
+    const s2 = hash1D(i * 29 + 7, 1307);
+    // Bias half the motes gently near the 4 cardinal star axes for natural optical cohesion
+    const axisBias = i % 2 === 0 ? Math.floor(s1 * 4) * (Math.PI * 0.5) + (s2 - 0.5) * 0.55 : s1 * TAU;
+    const ang = axisBias + (t - 130.4) * (0.06 + (i % 4) * 0.02) * (i % 3 === 0 ? 1 : -1);
+    const baseR = 65 + s2 * 260;
+
+    const radialMul =
       t < 131.35
-        ? lerp(1.30, 0.36, easeInOutCubic(smoothstep(130.42, 131.35, t)))
-        : lerp(0.55, 1.22, easeOutCubic(smoothstep(131.35, 133.10, t)));
-    const r = rSeed * pullFactor;
-    const ex = cx + Math.cos(baseAng) * r;
-    const ey = cy + Math.sin(baseAng) * r * 0.72;
+        ? lerp(1.32, 0.24, easeInOutCubic(smoothstep(130.45, 131.35, t)))
+        : lerp(0.42, 1.18, easeOutCubic(smoothstep(131.35, 133.10, t)));
+    const r = baseR * radialMul;
+    const ex = cx + Math.cos(ang) * r;
+    const ey = cy + Math.sin(ang) * r * (t < 131.35 ? 0.72 : 0.92);
+
     const col =
       i % 4 === 0
         ? PALETTE.eyeGold
@@ -383,92 +397,108 @@ function drawSingularityAndGeminiLogo(ctx, w, h, t, beat) {
           : i % 4 === 2
             ? PALETTE.phosphorCyan
             : PALETTE.silverWhite;
-    const twinkle = 0.62 + 0.38 * Math.sin(t * 4.5 + i * 1.9);
-    stampGlow(ctx, ex, ey, 1.7 + (i % 3) * 0.85, col, 0.52 * twinkle * master, false);
+    const twinkle = 0.55 + 0.45 * Math.sin(t * 4.2 + i * 2.1);
+    const mAlpha = (0.34 + 0.34 * twinkle) * master;
+    stampGlow(ctx, ex, ey, 1.35 + (i % 3) * 0.7, col, mAlpha, false);
   }
 
-  // 2. Sculpted iridescent halo behind the star
-  const haloBoost = lerp(1.0, 1.46, starGrow) * (1 + bassDrive * 0.14);
-  stampGlow(ctx, cx, cy, 260 * haloBoost, PALETTE.starBlue, 0.18 * starGrow * master, true);
-  stampGlow(ctx, cx - 34 * starGrow, cy - 28 * starGrow, 185 * haloBoost, PALETTE.phosphorCyan, 0.18 * starGrow * master, true);
-  stampGlow(ctx, cx + 32 * starGrow, cy + 22 * starGrow, 195 * haloBoost, PALETTE.eyeMagenta, 0.26 * master, true);
-  stampGlow(ctx, cx + 18 * starGrow, cy - 16 * starGrow, 130 * haloBoost, PALETTE.eyeGold, 0.22 * master, true);
+  // 2. Cinema-lens atmospheric halation bloom (soft wide color cloud behind the star)
+  const bloomScale = lerp(0.55, 1.15, focusProgress) * (1 + bassDrive * 0.12 + flashPeak * 0.35);
+  stampGlow(ctx, cx - 28 * focusProgress, cy - 24 * focusProgress, 240 * bloomScale, PALETTE.starBlue, 0.20 * focusProgress * master, true);
+  stampGlow(ctx, cx - 36 * focusProgress, cy - 18 * focusProgress, 175 * bloomScale, PALETTE.phosphorCyan, 0.14 * focusProgress * master, true);
+  stampGlow(ctx, cx + 32 * focusProgress, cy + 24 * focusProgress, 225 * bloomScale, PALETTE.eyeMagenta, (0.20 + 0.10 * focusProgress) * master, true);
+  stampGlow(ctx, cx + 12 * focusProgress, cy + 8 * focusProgress, 155 * bloomScale, PALETTE.eyeGold, (0.16 + 0.14 * flashPeak) * master, true);
 
-  const singularityCoreR = lerp(42, 20, starGrow);
-  const singularityCoreA = lerp(0.92, 0.42, starGrow);
-  stampGlow(ctx, cx, cy, singularityCoreR, PALETTE.silverWhite, singularityCoreA * master, false);
-
-  // 3. Soft expanding harmonic shock-ripples aligned to real BAR 71 beats (`131.62s`, `132.08s`, `132.54s`)
-  const ringBeats = [131.62, 132.08, 132.54];
-  for (let b = 0; b < ringBeats.length; b++) {
-    const dt = t - ringBeats[b];
-    if (dt < 0 || dt > 0.92) continue;
-    const u = clamp(dt / 0.92, 0, 1);
-    const ringR = lerp(55, 380, easeOutCubic(u));
-    const ringA = Math.pow(1 - u, 2.4) * 0.16 * starHoldOut;
-    const ringCol = b === 0 ? GEMINI_MAGENTA : b === 1 ? NEON_CYAN : GEMINI_GOLD;
-    ctx.strokeStyle = rgba(ringCol, ringA);
-    ctx.lineWidth = lerp(1.5, 0.55, u);
-    ctx.beginPath();
-    ctx.arc(cx, cy, ringR, 0, TAU);
-    ctx.stroke();
+  // 3. Pure optical starlight pinpoint & delicate anamorphic flares during ignition (`130.4–131.85s`)
+  const pointPresence = pointIgnite * (1 - smoothstep(131.55, 132.25, t) * 0.85);
+  if (pointPresence > 0.02) {
+    const sparkR = lerp(34, 118, smoothstep(130.45, 131.60, t)) + bassDrive * 16;
+    drawStarSpark(ctx, cx, cy, sparkR, GEMINI_MAGENTA, 0.72 * pointPresence * holdOut, 0);
+    drawStarSpark(ctx, cx, cy, sparkR * 0.62, PALETTE.silverWhite, 0.88 * pointPresence * holdOut, 0);
   }
 
-  // Pre-crystallization blazing core needles
-  const preCoreNeedles = coreReveal * (1 - smoothstep(131.42, 131.95, t) * 0.72);
-  if (preCoreNeedles > 0.02) {
-    drawStarSpark(
-      ctx,
-      cx,
-      cy,
-      lerp(36, 96, coreReveal) + bassDrive * 22,
-      GEMINI_MAGENTA,
-      0.82 * preCoreNeedles * starHoldOut,
-      0
-    );
-  }
-  ctx.restore();
+  // 4. Borderless, Soft-Feathered Optical Gemini Star (`✦`) emerging out of the focus-in light
+  if (focusProgress > 0.01) {
+    // Radius opens gently from a soft luminous core (~88px -> 146px) as optical clarity sharpens
+    const R = lerp(92, 146, easeOutCubic(focusProgress)) * (1 + bassDrive * 0.04);
+    const starVis = smoothstep(0.0, 0.75, focusProgress) * holdOut;
 
-  // 4. Monumental Gemini Four-Pointed Star Logo (`✦`)
-  if (starGrow > 0.01) {
-    const R = lerp(14, 178, starGrow) * (1 + bassDrive * 0.055);
-    const curveC = 0.34;
+    // 4a. 6 feathered soft outer glow passes (NO hard vector stroke! Genuine optical edge bloom!)
+    const featherSteps = [
+      { mul: 1.34, a: 0.035 },
+      { mul: 1.24, a: 0.055 },
+      { mul: 1.16, a: 0.085 },
+      { mul: 1.10, a: 0.125 },
+      { mul: 1.05, a: 0.175 },
+      { mul: 1.015, a: 0.24 },
+    ];
+    for (let k = 0; k < featherSteps.length; k++) {
+      const f = featherSteps[k];
+      const Rf = R * f.mul;
+      traceGracefulGeminiStar(ctx, cx, cy, Rf);
+      const haloGrad = ctx.createLinearGradient(cx - Rf * 0.72, cy - Rf * 0.72, cx + Rf * 0.72, cy + Rf * 0.72);
+      haloGrad.addColorStop(0.0, rgba(NEON_CYAN, f.a * starVis));
+      haloGrad.addColorStop(0.36, rgba(GEMINI_BLUE, f.a * starVis));
+      haloGrad.addColorStop(0.68, rgba(GEMINI_VIOLET, f.a * starVis));
+      haloGrad.addColorStop(1.0, rgba(GEMINI_MAGENTA, f.a * starVis));
+      ctx.fillStyle = haloGrad;
+      ctx.fill();
+    }
 
-    ctx.save();
-    traceGeminiStarPath(ctx, cx, cy, R, curveC);
-    const diagGrad = ctx.createLinearGradient(cx - R * 0.78, cy - R * 0.78, cx + R * 0.78, cy + R * 0.78);
-    diagGrad.addColorStop(0.0, rgba(NEON_CYAN, 0.98 * master));
-    diagGrad.addColorStop(0.30, rgba(GEMINI_BLUE, 0.98 * master));
-    diagGrad.addColorStop(0.68, rgba(GEMINI_MAGENTA, 0.98 * master));
-    diagGrad.addColorStop(1.0, rgba(GEMINI_GOLD, 0.98 * master));
-    ctx.fillStyle = diagGrad;
+    // 4b. Seamless translucent optical star body (single continuous multi-stop gradient — ZERO border!)
+    ctx.globalCompositeOperation = 'source-over';
+    traceGracefulGeminiStar(ctx, cx, cy, R);
+    const bodyGrad = ctx.createLinearGradient(cx - R * 0.72, cy - R * 0.72, cx + R * 0.72, cy + R * 0.72);
+    bodyGrad.addColorStop(0.0, rgba('#7CEBFF', 0.92 * starVis));
+    bodyGrad.addColorStop(0.28, rgba(GEMINI_BLUE, 0.94 * starVis));
+    bodyGrad.addColorStop(0.58, rgba(GEMINI_VIOLET, 0.94 * starVis));
+    bodyGrad.addColorStop(0.84, rgba(GEMINI_MAGENTA, 0.95 * starVis));
+    bodyGrad.addColorStop(1.0, rgba('#FF9AC8', 0.95 * starVis));
+    ctx.fillStyle = bodyGrad;
     ctx.fill();
 
-    // Sculpted star-shaped incandescent heart (no flat white blob)
-    traceGeminiStarPath(ctx, cx, cy, R * 0.58, curveC - 0.02);
-    const coreGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 0.56);
-    coreGrad.addColorStop(0.0, `rgba(255, 255, 255, ${(0.94 * master).toFixed(3)})`);
-    coreGrad.addColorStop(0.45, `rgba(255, 245, 252, ${(0.58 * master).toFixed(3)})`);
-    coreGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = coreGrad;
-    ctx.fill();
-
-    traceGeminiStarPath(ctx, cx, cy, R, curveC);
-    ctx.strokeStyle = rgba(PALETTE.silverWhite, 0.78 * master);
-    ctx.lineWidth = 1.45;
-    ctx.stroke();
-
+    // 4c. Ultra-smooth radial incandescent heart fading seamlessly across the whole star (ZERO white disk clip!)
     ctx.globalCompositeOperation = 'lighter';
-    traceGeminiStarPath(ctx, cx, cy, R * 1.14, curveC);
-    ctx.strokeStyle = rgba(GEMINI_BLUE, 0.22 * starGrow * master);
-    ctx.lineWidth = 0.85;
-    ctx.stroke();
+    traceGracefulGeminiStar(ctx, cx, cy, R);
+    const heartGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 0.86);
+    heartGrad.addColorStop(0.0, `rgba(255, 255, 255, ${(0.68 * starVis).toFixed(3)})`);
+    heartGrad.addColorStop(0.24, `rgba(248, 240, 255, ${(0.36 * starVis).toFixed(3)})`);
+    heartGrad.addColorStop(0.54, `rgba(232, 212, 255, ${(0.14 * starVis).toFixed(3)})`);
+    heartGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = heartGrad;
+    ctx.fill();
 
-    drawStarSpark(ctx, cx, cy, R * 1.18, PALETTE.silverWhite, 0.44 * starGrow * master, 0);
-    drawStarSpark(ctx, cx, cy, R * 0.85, GEMINI_MAGENTA, 0.34 * starGrow * master, 0);
-
-    ctx.restore();
+    // 4d. Whisper-soft optical cross-glint (very delicate, never hard grey needles!)
+    const drawSoftRay = (len, thick, a, rot) => {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rot);
+      const rg = ctx.createLinearGradient(-len, 0, len, 0);
+      rg.addColorStop(0.0, 'rgba(255, 255, 255, 0)');
+      rg.addColorStop(0.36, rgba('#D8E6FF', a * 0.22));
+      rg.addColorStop(0.50, rgba('#FFFFFF', a));
+      rg.addColorStop(0.64, rgba('#FFD6EC', a * 0.22));
+      rg.addColorStop(1.0, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.moveTo(-len, 0);
+      ctx.quadraticCurveTo(0, -thick, len, 0);
+      ctx.quadraticCurveTo(0, thick, -len, 0);
+      ctx.fill();
+      ctx.restore();
+    };
+    const rayAlpha = (0.34 + 0.36 * flashPeak + 0.10 * bassDrive) * starVis;
+    drawSoftRay(R * 1.95, 2.2 + flashPeak * 3.5, rayAlpha, 0);
+    drawSoftRay(R * 1.95, 2.2 + flashPeak * 3.5, rayAlpha, Math.PI * 0.5);
   }
+
+  // 5. Soft optical overexposure focus-flash veil peaking at `131.58s` then settling cleanly into star
+  if (flashPeak > 0.01) {
+    stampGlow(ctx, cx, cy, 195 + flashPeak * 95, PALETTE.silverWhite, 0.52 * flashPeak * holdOut, true);
+    stampGlow(ctx, cx, cy, 92 + flashPeak * 45, PALETTE.silverWhite, 0.68 * flashPeak * holdOut, false);
+  }
+
+  ctx.restore();
 }
 
 /**
@@ -484,35 +514,34 @@ export function renderVectorLatentSpaceScene(ctx, state) {
   const midDrive = beat.mid ?? 0.5;
 
   const sceneFadeIn = smoothstep(118.36, 118.92, t);
-  const latticeFadeOut = 1 - smoothstep(130.40, 131.35, t);
+  const latticeFadeOut = 1 - smoothstep(130.40, 131.30, t);
   const latticeAlpha = sceneFadeIn * latticeFadeOut;
 
   // Real-bar dimensional expansion (`BAR 66: 121.93`, `BAR 67: 123.77`, `BAR 68: 125.62`)
   const stackExpand =
-    (smoothstep(121.93, 123.05, t) +
-      smoothstep(123.77, 124.90, t) +
-      smoothstep(125.62, 126.75, t)) /
+    (smoothstep(121.93, 123.00, t) +
+      smoothstep(123.77, 124.85, t) +
+      smoothstep(125.62, 126.70, t)) /
     3;
-  // Smooth gradual chaos rise ONLY starting gently after BAR 66 (keeps 118.36–121.93 calm & steady!)
   const chaos = smoothstep(121.50, 130.10, t);
-  const phase4Converge = smoothstep(130.40, 131.35, t);
+  const phase4Converge = smoothstep(130.40, 131.30, t);
 
-  // Smooth, steady 3D camera framing (gentle breathing, zero jarring acceleration)
+  // Rock-steady, comfortable 3D camera framing (gentle slow drift, ZERO dizzying sway)
   const cy = lerp(h * 0.52, h * 0.495, stackExpand);
   const focal = 980;
-  const camZ = lerp(820, 1265, stackExpand);
-  const rx = lerp(0.56, 0.28, stackExpand) + Math.cos(localT * 0.22) * 0.022 * stackExpand;
-  const ry = lerp(0.05, 0.22, stackExpand) + Math.sin(localT * 0.20) * lerp(0.09, 0.14, stackExpand);
-  const rz = Math.sin(localT * 0.16) * 0.018 * stackExpand;
-  const layerSpacing = 94;
+  const camZ = lerp(820, 1255, stackExpand);
+  const rx = lerp(0.56, 0.28, stackExpand) + Math.cos(localT * 0.20) * 0.018 * stackExpand;
+  const ry = lerp(0.04, 0.20, stackExpand) + Math.sin(localT * 0.22) * lerp(0.10, 0.13, stackExpand);
+  const rz = 0;
+  const layerSpacing = 92;
 
   // 1. Faint unstable orbital gyro rings (preserving reference frame silhouette!)
   const ringAlpha =
     lerp(0.14, 0.20, chaos) *
     sceneFadeIn *
-    (1 - smoothstep(130.55, 131.50, t));
+    (1 - smoothstep(130.50, 131.40, t));
   if (ringAlpha > 0.005) {
-    const ringRadius = lerp(410, 468, stackExpand) * lerp(1.0, 0.42, phase4Converge);
+    const ringRadius = lerp(410, 468, stackExpand) * lerp(1.0, 0.40, phase4Converge);
     drawImuGyroRings(
       ctx,
       cx,
@@ -520,17 +549,17 @@ export function renderVectorLatentSpaceScene(ctx, state) {
       t,
       ringRadius,
       ringAlpha,
-      0.58 + chaos * 0.62
+      0.55 + chaos * 0.55
     );
   }
 
   // 2. Calm, eerie unstable thin light horizontal scan lines
-  const linesAlpha = sceneFadeIn * (1 - smoothstep(130.75, 131.45, t));
+  const linesAlpha = sceneFadeIn * (1 - smoothstep(130.70, 131.35, t));
   if (linesAlpha > 0.005) {
     drawUnstableHorizontalLines(ctx, w, h, t, beat, chaos, phase4Converge, linesAlpha);
   }
 
-  // 3. Organic Multi-Layer Undulating Dot-Matrix Vector Space (`1 -> 3 -> 5 -> 7` layers)
+  // 3. Multi-Layer Granular Particle Vector Space (`1 -> 3 -> 5 -> 7` Parallel Particle Planes)
   if (latticeAlpha > 0.005) {
     const centers = computeThoughtCenters(t, localT, chaos);
 
@@ -543,12 +572,12 @@ export function renderVectorLatentSpaceScene(ctx, state) {
           : easeOutCubic(smoothstep(spec.bloomStart, spec.bloomEnd, t));
       if (presence <= 0.005) continue;
 
-      const yOffset = spec.id * layerSpacing * presence * lerp(1.0, 0.64, phase4Converge);
+      const yOffset = spec.id * layerSpacing * presence * lerp(1.0, 0.65, phase4Converge);
       activeLayers.push({ spec, presence, yOffset });
     }
 
-    // 3a. Cross-layer translucent synaptic coupling filaments
-    drawCrossLayerCouplingFilaments(
+    // 3a. Delicate cross-layer neural coupling filaments
+    drawCrossLayerNeuralLinks(
       ctx,
       activeLayers,
       centers,
@@ -558,7 +587,7 @@ export function renderVectorLatentSpaceScene(ctx, state) {
       latticeAlpha
     );
 
-    // 3b. Render each active organic undulating dot-matrix membrane (NO rigid CAD rectangles!)
+    // 3b. Render each active parallel particle lattice (ZERO global water waves, ZERO CAD boxes!)
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
@@ -569,21 +598,17 @@ export function renderVectorLatentSpaceScene(ctx, state) {
       if (layerAlpha <= 0.005) continue;
 
       const { cols, rows, rowStep, spanX, spanZ } = spec;
-      const birthPulse = layerId !== 0 ? Math.sin(presence * Math.PI) * 0.22 : 0;
+      const birthPulse = layerId !== 0 ? Math.sin(presence * Math.PI) * 0.20 : 0;
 
-      // Flowing wavy hairline row curves (gives every layer its organic soft-fabric 3D silhouette)
-      ctx.lineWidth = layerId === 0 ? 0.74 : 0.64;
+      // Sparse faint row guide lines (`stepLine = 4/5`, faithful to original micro-kinked skeleton!)
+      ctx.lineWidth = layerId === 0 ? 0.68 : 0.56;
       for (let r = 0; r < rows; r += rowStep) {
         const gz = (r / (rows - 1) - 0.5) * spanZ;
-        const rowCol =
-          chaos > 0.55 && (r + Math.abs(layerId)) % 3 === 0
-            ? GEMINI_MAGENTA
-            : PALETTE.starBlue;
-        ctx.strokeStyle = rgba(rowCol, (layerId === 0 ? 0.19 : 0.14 + birthPulse * 0.14) * layerAlpha);
+        ctx.strokeStyle = rgba(PALETTE.starBlue, (layerId === 0 ? 0.15 : 0.11 + birthPulse * 0.10) * layerAlpha);
         ctx.beginPath();
         for (let c = 0; c < cols; c += 2) {
           const gx = (c / (cols - 1) - 0.5) * spanX;
-          const { gy } = sampleOrganicMembrane(gx, gz, layerId, centers, t, chaos, bassDrive, midDrive);
+          const { gy } = sampleParticleState(gx, gz, r, c, layerId, centers, t, chaos, bassDrive, midDrive);
           const rot = rotate3D(gx, yOffset + gy, gz, rx, ry, rz);
           const p = project3D(rot.x, rot.y, rot.z, cx, cy, focal, camZ);
           if (c === 0) ctx.moveTo(p.x, p.y);
@@ -592,14 +617,16 @@ export function renderVectorLatentSpaceScene(ctx, state) {
         ctx.stroke();
       }
 
-      // Luminous dot-matrix nodes + delicate swaying electrostatic micro-whiskers
+      // Independent luminous micro-particles + crisp electrostatic whiskers (`微刺`)
       for (let r = 0; r < rows; r++) {
         const gz = (r / (rows - 1) - 0.5) * spanZ;
         for (let c = 0; c < cols; c++) {
           const gx = (c / (cols - 1) - 0.5) * spanX;
-          const { gy, excitation, peakCore } = sampleOrganicMembrane(
+          const { gy, excitation, peakCore, neuralFire } = sampleParticleState(
             gx,
             gz,
+            r,
+            c,
             layerId,
             centers,
             t,
@@ -612,37 +639,37 @@ export function renderVectorLatentSpaceScene(ctx, state) {
           const p = project3D(rot.x, rot.y, rot.z, cx, cy, focal, camZ);
           if (p.x < -20 || p.x > w + 20 || p.y < -20 || p.y > h + 20) continue;
 
-          // Color hierarchy faithful to reference frame:
-          //   - Quiescent outer lattice -> cool deep starBlue / sparse phosphorCyan
-          //   - Active thought region -> vibrant MAGENTA-PINK (#FF3E9D)
+          // Color hierarchy faithful to original reference:
+          //   - Quiet particle -> cool deep starBlue / sparse phosphorCyan
+          //   - Active thought / fired neuron -> vibrant MAGENTA-PINK (#FF3E9D)
           //   - Inner hot core -> warm GOLDEN-YELLOW (#FFC94A)
           let col = PALETTE.starBlue;
-          let dotAlpha = 0.42 + birthPulse * 0.24;
-          let rad = 2.0 * p.scale;
+          let dotAlpha = 0.42 + birthPulse * 0.22;
+          let rad = 1.95 * p.scale;
 
-          if (peakCore > 0.55) {
+          if (peakCore > 0.52) {
             col = GEMINI_GOLD;
-            dotAlpha = 0.72 + clamp((peakCore - 0.55) / 0.45, 0, 1) * 0.24;
-            rad = (2.7 + Math.min(1.0, peakCore) * 1.45) * p.scale;
-          } else if (excitation > 0.21) {
+            dotAlpha = 0.72 + clamp((peakCore - 0.52) / 0.48, 0, 1) * 0.25;
+            rad = (2.6 + Math.min(1.0, peakCore) * 1.45) * p.scale;
+          } else if (excitation > 0.20) {
             col = GEMINI_MAGENTA;
-            dotAlpha = 0.52 + clamp((excitation - 0.21) / 0.55, 0, 1) * 0.38;
-            rad = (2.35 + Math.min(1.05, excitation) * 1.45) * p.scale;
+            dotAlpha = 0.52 + clamp((excitation - 0.20) / 0.55, 0, 1) * 0.40;
+            rad = (2.25 + Math.min(1.05, excitation) * 1.35 + neuralFire * 0.35) * p.scale;
           } else if ((r + c + Math.abs(layerId)) % 7 === 0) {
             col = PALETTE.phosphorCyan;
-            dotAlpha = 0.46 + birthPulse * 0.18;
+            dotAlpha = 0.46 + birthPulse * 0.16;
           }
 
           stampGlow(ctx, p.x, p.y, rad, col, dotAlpha * layerAlpha, false);
 
-          // Gentle organic electrostatic whiskers (calm ~4–6 Hz sway, never frenetic buzzing!)
-          const whiskerMod = layerId === 0 ? 7 : 9;
-          if ((c + r * 3 + Math.abs(layerId)) % whiskerMod === 0 && excitation > 0.21) {
-            const whiskerLen = (Math.min(1.05, excitation) * 24 + bassDrive * 7) * p.scale;
-            const sway = Math.sin(t * 4.8 + c * 1.3 + r * 0.7 + layerId) * 2.2;
-            const wCol = peakCore > 0.55 ? PALETTE.warmDawnGold : GEMINI_MAGENTA;
+          // Upright electrostatic micro-whiskers (`微刺`) on active particles
+          const whiskerMod = layerId === 0 ? 8 : 10;
+          if ((c + r * 3 + Math.abs(layerId)) % whiskerMod === 0 && excitation > 0.20) {
+            const whiskerLen = (Math.min(1.05, excitation) * 23 + neuralFire * 8 + bassDrive * 5) * p.scale;
+            const sway = Math.sin(t * 7.5 + c * 1.3 + r * 0.7 + layerId) * 2.0;
+            const wCol = peakCore > 0.52 ? PALETTE.warmDawnGold : GEMINI_MAGENTA;
             ctx.strokeStyle = rgba(wCol, (0.40 + 0.22 * Math.min(1, excitation)) * layerAlpha);
-            ctx.lineWidth = 0.78;
+            ctx.lineWidth = 0.75;
             ctx.beginPath();
             ctx.moveTo(p.x, p.y);
             ctx.lineTo(p.x + sway, p.y - whiskerLen);
@@ -655,6 +682,6 @@ export function renderVectorLatentSpaceScene(ctx, state) {
     ctx.restore();
   }
 
-  // 4. Phase 4 (`130.40s – 133.20s`): Blazing Central Singularity -> Monumental Gemini Four-Pointed Star (`✦`)
-  drawSingularityAndGeminiLogo(ctx, w, h, t, beat);
+  // 4. Phase 4 (`130.40s – 133.20s`): Pure Optical Starlight Focus-In -> Borderless Gemini Star (`✦`)
+  drawOpticalGeminiStarReveal(ctx, w, h, t, beat);
 }
