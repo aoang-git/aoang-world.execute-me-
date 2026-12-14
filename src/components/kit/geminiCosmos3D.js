@@ -168,13 +168,11 @@ const SKY_STARS = Array.from({ length: SKY_STAR_COUNT }, (_, i) => {
 });
 
 /**
- * Smooth multi-stage 3D camera trajectory matching User's 7 reference keyframes:
- *   - 131.35–133.18s: Fixed stationary hold on `μ Tejat` dead-center (Image 1)
- *   - 133.18–135.20s: Pullback revealing `ε Mebsuta` & `ζ Mekbuda` (Images 2–3)
- *   - 135.20–137.40s: Oblique pullback revealing `α Castor` & `γ Alhena` (Image 4)
- *   - 137.40–140.38s: Full 34–1,168 ly expanse revealing `β Pollux` (Image 5)
- *   - 140.38–145.15s: Sweeping wide-string orbital arc back to Earth origin `Δθ → 0°` (Image 6)
- *   - 145.15–147.66s: Locked Earth-viewpoint Gemini formation + gentle push-in -> blackout (Image 7)
+ * Single continuous smooth 3D orbital camera curve (`131.35s – 147.66s`):
+ * ZERO piecewise stops or stutters — one unbroken weightless space-dolly sweep!
+ *   - 131.35–133.18s: Stationary hold on `μ Tejat` dead-center
+ *   - 133.18–147.66s: Immediate smooth glide outward + single continuous orbital arc (`73.0° → 0.0°`)
+ *     into the Earth-origin Gemini lock, ending in gentle inertial push-in through blackout.
  */
 function computeCosmosCamera(t) {
   if (t <= GEMINI_COSMOS_PULL_T) {
@@ -187,59 +185,30 @@ function computeCosmosCamera(t) {
       dist: 210,
     };
   }
-  if (t <= 135.25) {
-    const u = easeInOutCubic(smoothstep(GEMINI_COSMOS_PULL_T, 135.25, t));
-    return {
-      fx: lerp(MU_STAR.x, MU_STAR.x * 0.46, u),
-      fy: lerp(MU_STAR.y, MU_STAR.y * 0.44, u),
-      fz: lerp(MU_STAR.z, MU_STAR.z * 0.56, u),
-      yaw: lerp(73.0, 51.8, u) * DEG,
-      pitch: lerp(0.055, 0.045, u),
-      dist: lerp(210, 428, u),
-    };
-  }
-  if (t <= 137.55) {
-    const u = easeInOutCubic(smoothstep(135.25, 137.55, t));
-    return {
-      fx: lerp(MU_STAR.x * 0.46, MU_STAR.x * 0.14, u),
-      fy: lerp(MU_STAR.y * 0.44, MU_STAR.y * 0.12, u),
-      fz: lerp(MU_STAR.z * 0.56, 22, u),
-      yaw: lerp(51.8, 49.0, u) * DEG,
-      pitch: lerp(0.045, 0.036, u),
-      dist: lerp(428, 565, u),
-    };
-  }
-  if (t <= 140.38) {
-    const u = easeInOutCubic(smoothstep(137.55, 140.38, t));
-    return {
-      fx: lerp(MU_STAR.x * 0.14, 0, u),
-      fy: lerp(MU_STAR.y * 0.12, 0, u),
-      fz: lerp(22, 10, u),
-      yaw: lerp(49.0, 46.2, u) * DEG,
-      pitch: lerp(0.036, 0.024, u),
-      dist: lerp(565, 672, u),
-    };
-  }
-  if (t <= 145.15) {
-    const u = easeInOutCubic(smoothstep(140.38, 145.15, t));
-    return {
-      fx: 0,
-      fy: 0,
-      fz: lerp(10, 0, u),
-      yaw: lerp(46.2, 0.0, u) * DEG,
-      pitch: lerp(0.024, 0.0, u),
-      dist: lerp(672, 616, u),
-    };
-  }
-  const u = easeOutCubic(smoothstep(145.15, GEMINI_COSMOS_END_T, t));
-  return {
-    fx: 0,
-    fy: 0,
-    fz: 0,
-    yaw: 0,
-    pitch: 0,
-    dist: lerp(616, 578, u),
-  };
+
+  const s = clamp((t - GEMINI_COSMOS_PULL_T) / (GEMINI_COSMOS_END_T - GEMINI_COSMOS_PULL_T), 0, 1);
+
+  // Single continuous focus glide from μ Tejat -> constellation centroid (0, 0, 0)
+  const kFocus = smoothstep(0.0, 0.58, s);
+  const fx = lerp(MU_STAR.x, 0, kFocus);
+  const fy = lerp(MU_STAR.y, 0, kFocus);
+  const fz = lerp(MU_STAR.z, 0, kFocus);
+
+  // Single monotonic orbital yaw sweep 73.0° -> 0.0° (zero mid-flight pauses!)
+  const yawPhase = clamp(s / 0.88, 0, 1);
+  const kYaw = smoothstep(0.0, 1.0, Math.pow(yawPhase, 1.08));
+  const yaw = lerp(73.0, 0.0, kYaw) * DEG;
+
+  // Single continuous pitch leveling 0.055 -> 0.0
+  const kPitch = smoothstep(0.0, 0.88, s);
+  const pitch = lerp(0.055, 0.0, kPitch);
+
+  // Overlapping continuous pullback (210 -> 678) seamlessly flowing into gentle push-in (678 -> 578)
+  const pullOut = smoothstep(0.0, 0.58, s) * 468;
+  const pushIn = smoothstep(0.35, 1.0, s) * 100;
+  const dist = 210 + pullOut - pushIn;
+
+  return { fx, fy, fz, yaw, pitch, dist };
 }
 
 function projectPoint(wx, wy, wz, cam, cx, cy, fov) {
