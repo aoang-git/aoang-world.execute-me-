@@ -349,6 +349,11 @@ export function renderMotionCloud3D(ctx, motionBin, w, h, t, cam, prevCam, opts 
     trailGain = 1.0,
     sizeScale = 1.0,
     shockWave = null,      // { cx, cy, r, width, amp }
+    // 抽帧卡顿控制：'hard' (0ms 纯定格抽帧) | 'shimmer' (换帧瞬间 35ms 微粒子轻闪烁重排) | 'smooth'
+    stepMode = 'hard',
+    stepBlendSec = 0.036,
+    eyeGlowBoost = 1.0,
+    beat = { pulse: 0 },
   } = opts;
 
   if (alpha <= 0.005) return null;
@@ -360,15 +365,36 @@ export function renderMotionCloud3D(ctx, motionBin, w, h, t, cam, prevCam, opts 
   const u8 = motionBin.u8;
 
   const fExact = clamp(clipTime * fps, 0, F - 1.0001);
-  const f0 = Math.floor(fExact);
-  const f1 = Math.min(F - 1, f0 + 1);
-  const frac = fExact - f0;
+  const fCur = Math.floor(fExact);
+  const rawFrac = fExact - fCur;
+  const stepDur = 1 / Math.max(0.5, fps);
+
+  // 根据 stepMode 计算实际显示的帧对 (f0, f1) 与插值系数 frac：
+  // - 'hard'    : 整段 153.8ms 绝对定格在 fCur (frac = 0)，纯正抽帧顿挫感！
+  // - 'shimmer' : 换帧前 36ms 内由上一帧 (fCur-1) 轻闪烁跃迁至 fCur，后 118ms 刀锋定格！
+  let f0 = fCur;
+  let f1 = fCur;
+  let frac = 0;
+  let stepSpark = 0;
+  if (stepMode === 'shimmer' && fCur > 0) {
+    const blendFrac = clamp(stepBlendSec / stepDur, 0.05, 0.45);
+    if (rawFrac < blendFrac) {
+      f0 = fCur - 1;
+      f1 = fCur;
+      frac = easeInOutCubic(rawFrac / blendFrac);
+      stepSpark = Math.sin(frac * Math.PI);
+    }
+  } else if (stepMode === 'smooth') {
+    f0 = fCur;
+    f1 = Math.min(F - 1, fCur + 1);
+    frac = rawFrac;
+  }
 
   const dtTrail = 1 / 38;
   const fPrevExact = clamp((clipTime - dtTrail) * fps, 0, F - 1.0001);
   const pf0 = Math.floor(fPrevExact);
-  const pf1 = Math.min(F - 1, pf0 + 1);
-  const pFrac = fPrevExact - pf0;
+  const pf1 = stepMode === 'smooth' ? Math.min(F - 1, pf0 + 1) : pf0;
+  const pFrac = stepMode === 'smooth' ? fPrevExact - pf0 : 0;
 
   const baseI16_0 = f0 * P * 4;
   const baseI16_1 = f1 * P * 4;
@@ -391,55 +417,80 @@ export function renderMotionCloud3D(ctx, motionBin, w, h, t, cam, prevCam, opts 
 
   const invQ = 1 / 16000;
   const hasShock = Boolean(shockWave && shockWave.amp > 0.002);
+  const pulse = beat.pulse || 0;
+
+  // 统计洋红/暖金异色双瞳质心，叠加 stardust_chair 同款紧致宝石微光
+  let magSumX = 0;
+  let magSumY = 0;
+  let magCnt = 0;
+  let magZ = 3.0;
+  let goldSumX = 0;
+  let goldSumY = 0;
+  let goldCnt = 0;
+  let goldZ = 3.0;
 
   for (let i = 0; i < P; i++) {
     const o8_0 = baseU8_0 + i * 8;
     const o8_1 = baseU8_1 + i * 8;
     const a0 = u8[o8_0 + 7];
     const a1 = u8[o8_1 + 7];
-    if (a0 < 8 && a1 < 8) continue;
+    if (a0 < 4 && a1 < 4) continue;
 
     const o4_0 = baseI16_0 + i * 4;
     const o4_1 = baseI16_1 + i * 4;
     const x0 = i16[o4_0] * invQ;
     const y0 = i16[o4_0 + 1] * invQ;
-    const x1 = i16[o4_1] * invQ;
-    const y1 = i16[o4_1 + 1] * invQ;
 
-    // 检测粒子回收跳变：若单帧跳变 > 0.14 则不做跨身段拉线插值，直接按最近帧平稳淡入淡出！
-    const jumped = Math.abs(x1 - x0) > 0.14 || Math.abs(y1 - y0) > 0.14;
     let lx;
     let ly;
     let pr;
     let pg;
     let pb;
     let pa;
-    if (jumped) {
-      if (frac < 0.5) {
-        lx = x0;
-        ly = y0;
-        pr = u8[o8_0 + 4];
-        pg = u8[o8_0 + 5];
-        pb = u8[o8_0 + 6];
-        pa = (a0 / 255) * (1 - frac * 2);
-      } else {
-        lx = x1;
-        ly = y1;
-        pr = u8[o8_1 + 4];
-        pg = u8[o8_1 + 5];
-        pb = u8[o8_1 + 6];
-        pa = (a1 / 255) * ((frac - 0.5) * 2);
-      }
+    if (f0 === f1 || frac <= 0.001) {
+      lx = x0;
+      ly = y0;
+      pr = u8[o8_0 + 4];
+      pg = u8[o8_0 + 5];
+      pb = u8[o8_0 + 6];
+      pa = a0 / 255;
     } else {
-      lx = x0 + (x1 - x0) * frac;
-      ly = y0 + (y1 - y0) * frac;
-      pr = u8[o8_0 + 4] + (u8[o8_1 + 4] - u8[o8_0 + 4]) * frac;
-      pg = u8[o8_0 + 5] + (u8[o8_1 + 5] - u8[o8_0 + 5]) * frac;
-      pb = u8[o8_0 + 6] + (u8[o8_1 + 6] - u8[o8_0 + 6]) * frac;
-      pa = (a0 + (a1 - a0) * frac) / 255;
+      const x1 = i16[o4_1] * invQ;
+      const y1 = i16[o4_1 + 1] * invQ;
+      // 35ms 抽帧微跃迁：仅对近距离相邻粒子做丝滑短跳，跨身体远跳则以平滑淡入淡出过渡，外加轻微星尘闪耀！
+      const jumpDist = Math.abs(x1 - x0) + Math.abs(y1 - y0);
+      if (jumpDist > 0.22) {
+        if (frac < 0.5) {
+          lx = x0;
+          ly = y0;
+          pr = u8[o8_0 + 4];
+          pg = u8[o8_0 + 5];
+          pb = u8[o8_0 + 6];
+          pa = (a0 / 255) * (1 - frac * 2);
+        } else {
+          lx = x1;
+          ly = y1;
+          pr = u8[o8_1 + 4];
+          pg = u8[o8_1 + 5];
+          pb = u8[o8_1 + 6];
+          pa = (a1 / 255) * ((frac - 0.5) * 2);
+        }
+      } else {
+        lx = x0 + (x1 - x0) * frac;
+        ly = y0 + (y1 - y0) * frac;
+        // 换帧微跃迁瞬间沿切线轻轻扬起 0.014 单位星尘微颤
+        const sA = SEED_A[i];
+        const sB = SEED_B[i];
+        lx += (sA - 0.5) * stepSpark * 0.016;
+        ly += (sB - 0.5) * stepSpark * 0.016;
+        pr = u8[o8_0 + 4] + (u8[o8_1 + 4] - u8[o8_0 + 4]) * frac;
+        pg = u8[o8_0 + 5] + (u8[o8_1 + 5] - u8[o8_0 + 5]) * frac;
+        pb = u8[o8_0 + 6] + (u8[o8_1 + 6] - u8[o8_0 + 6]) * frac;
+        pa = (a0 + (a1 - a0) * frac) / 255;
+      }
     }
 
-    if (pa <= 0.04) continue;
+    if (pa <= 0.03) continue;
 
     const sA = SEED_A[i];
     const sB = SEED_B[i];
@@ -525,7 +576,7 @@ export function renderMotionCloud3D(ctx, motionBin, w, h, t, cam, prevCam, opts 
 
     const camDz = prevCam ? Math.abs(cam.z - prevCam.z) : 0;
     const isFastTransition = gCur < 0.95 || dCur > 0.04 || camDz > 0.042;
-    if (trailGain > 0.05 && prevCam && !jumped && isFastTransition) {
+    if (trailGain > 0.05 && prevCam && isFastTransition) {
       const po4_0 = pBaseI16_0 + i * 4;
       const po4_1 = pBaseI16_1 + i * 4;
       const px0 = i16[po4_0] * invQ;
@@ -580,22 +631,46 @@ export function renderMotionCloud3D(ctx, motionBin, w, h, t, cam, prevCam, opts 
       }
     }
 
-    // 宝石微闪与 4096 级分桶
+    // 识别高密异色双瞳点（位于前 460 槽且呈高饱和洋红/暖金）以累积瞳孔柔光质心
+    const isEyeMag = i < 230 && pr > 180 && pg < 185 && pb > 110;
+    const isEyeGold = i >= 230 && i < 460 && pr > 200 && pg > 135 && pb < 185;
+    if (isEyeMag) {
+      magSumX += sx;
+      magSumY += sy;
+      magZ = rz;
+      magCnt++;
+    } else if (isEyeGold) {
+      goldSumX += sx;
+      goldSumY += sy;
+      goldZ = rz;
+      goldCnt++;
+    }
+
+    // 对齐 stardustMorph.js 的保色相宝石饱和度提纯 (×1.48) 与比例亮度限幅！
+    const luma = 0.2126 * pr + 0.7152 * pg + 0.0722 * pb;
+    const satMult = isEyeMag || isEyeGold ? 1.38 : 1.48;
+    const cr = clamp(luma + (pr - luma) * satMult, 0, 255);
+    const cg = clamp(luma + (pg - luma) * satMult, 0, 255);
+    const cb = clamp(luma + (pb - luma) * satMult, 0, 255);
+
     const tw = 0.86 + 0.14 * Math.sin(t * TWINKLE_FREQ[i] + TWINKLE_PHASE[i]);
-    const boost = tw * (0.95 + pa * 0.24) * lensFade;
-    const fr = clamp(pr * boost, 0, 255);
-    const fg = clamp(pg * boost, 0, 255);
-    const fb = clamp(pb * boost, 0, 255);
+    const stepFlash = 1 + stepSpark * 0.18;
+    const targetLift = (pa > 0.58 ? 1.24 : 1.15) * tw * stepFlash * lensFade;
+    const maxCh = Math.max(cr, cg, cb, 1);
+    const propScale = maxCh * targetLift > 255 ? 255 / maxCh : targetLift;
+    const fr = cr * propScale;
+    const fg = cg * propScale;
+    const fb = cb * propScale;
 
     const qiR = Math.min(15, (fr + 8) >> 4);
     const qiG = Math.min(15, (fg + 8) >> 4);
     const qiB = Math.min(15, (fb + 8) >> 4);
     const bucket = (qiR << 8) | (qiG << 4) | qiB;
 
-    const perspSz = clamp(2.85 / rz, 0.72, 2.05);
-    const isBright = pa > 0.72 || tailAlpha > 0.45;
-    // 钻石微雕颗粒尺寸，与 stardust_chair.webp 1:1 统一细腻质感！
-    const sz = (isBright ? 1.18 : 0.78) * sizeScale * perspSz;
+    const perspSz = clamp(2.85 / rz, 0.72, 1.95);
+    const isBright = isEyeMag || isEyeGold || pa > 0.58 || tailAlpha > 0.45;
+    // 与 stardust_chair.webp 1:1 统一的极细钻石微雕颗粒尺寸！
+    const sz = (isBright ? 1.15 + pa * 0.42 : 0.72 + pa * 0.35) * sizeScale * perspSz;
 
     SCR_X[i] = sx - sz * 0.5;
     SCR_Y[i] = sy - sz * 0.5;
@@ -616,6 +691,31 @@ export function renderMotionCloud3D(ctx, motionBin, w, h, t, cam, prevCam, opts 
   }
 
   flushStarBuckets(ctx, alpha, activeDimCount, activeBrightCount, trailGain > 0.05);
+
+  // 为异色双瞳叠加 stardust_chair 同款紧致宝石光晕（暗芯衬托下双瞳瞬间成为绝对焦点！）
+  const eyeAlpha = clamp(alpha * eyeGlowBoost * (1 - dCur * 0.8), 0, 1.2);
+  if ((magCnt > 20 || goldCnt > 20) && eyeAlpha > 0.03) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    if (magCnt > 20) {
+      const lx = magSumX / magCnt;
+      const ly = magSumY / magCnt;
+      const rE = clamp(24 / Math.max(0.8, magZ), 8, 22);
+      stampGlow(ctx, lx, ly, rE * 1.35, PALETTE.eyeMagenta, 0.24 * eyeAlpha, true);
+      stampGlow(ctx, lx, ly, rE * 0.38, '#FF8AC8', 0.32 * eyeAlpha, false);
+      if (pulse > 0.45) drawCrispCrossFlare(ctx, lx, ly, rE * 0.75, PALETTE.eyeMagenta, 0.48 * eyeAlpha);
+    }
+    if (goldCnt > 20) {
+      const rx = goldSumX / goldCnt;
+      const ry = goldSumY / goldCnt;
+      const rE = clamp(24 / Math.max(0.8, goldZ), 8, 22);
+      stampGlow(ctx, rx, ry, rE * 1.35, PALETTE.eyeGold, 0.24 * eyeAlpha, true);
+      stampGlow(ctx, rx, ry, rE * 0.38, '#FFF0B8', 0.32 * eyeAlpha, false);
+      if (pulse > 0.45) drawCrispCrossFlare(ctx, rx, ry, rE * 0.75, PALETTE.eyeGold, 0.48 * eyeAlpha);
+    }
+    ctx.restore();
+  }
+
   return { activeDimCount, activeBrightCount };
 }
 
@@ -678,6 +778,7 @@ function compileStaticCorridorPose(asset) {
     leftEye: asset.features?.leftEye || null,
     rightEye: asset.features?.rightEye || null,
     fingerTip: asset.features?.fingerTip || null,
+    starPeaks: asset.features?.starPeaks || [],
   };
   STATIC_CACHE.set(asset, c);
   return c;
@@ -829,19 +930,29 @@ export function renderStaticCloud3D(ctx, asset, w, h, t, cam, prevCam, opts = {}
     const tw = 0.86 + 0.14 * Math.sin(t * TWINKLE_FREQ[i] + TWINKLE_PHASE[i]);
     const pw = pose.w[i];
     const isEye = pose.tag[i] === 1 || pose.tag[i] === 2;
-    const boost = tw * (isEye ? 1.25 : 1.08) * pFade;
-    const fr = clamp(pose.r[i] * boost, 0, 255);
-    const fg = clamp(pose.g[i] * boost, 0, 255);
-    const fb = clamp(pose.b[i] * boost, 0, 255);
+    const pr0 = pose.r[i];
+    const pg0 = pose.g[i];
+    const pb0 = pose.b[i];
+    const luma = 0.2126 * pr0 + 0.7152 * pg0 + 0.0722 * pb0;
+    const satMult = isEye ? 1.38 : 1.48;
+    const cr = clamp(luma + (pr0 - luma) * satMult, 0, 255);
+    const cg = clamp(luma + (pg0 - luma) * satMult, 0, 255);
+    const cb = clamp(luma + (pb0 - luma) * satMult, 0, 255);
+    const targetLift = (isEye ? 1.28 : pw > 0.56 ? 1.22 : 1.14) * tw * pFade;
+    const maxCh = Math.max(cr, cg, cb, 1);
+    const propScale = maxCh * targetLift > 255 ? 255 / maxCh : targetLift;
+    const fr = cr * propScale;
+    const fg = cg * propScale;
+    const fb = cb * propScale;
 
     const qiR = Math.min(15, (fr + 8) >> 4);
     const qiG = Math.min(15, (fg + 8) >> 4);
     const qiB = Math.min(15, (fb + 8) >> 4);
     const bucket = (qiR << 8) | (qiG << 4) | qiB;
 
-    const perspSz = clamp(2.85 / rz, 0.72, 2.00);
-    const isBright = isEye || pw > 0.68 || tailAlpha > 0.42;
-    const sz = (isBright ? 1.16 : 0.76) * sizeScale * perspSz;
+    const perspSz = clamp(2.85 / rz, 0.72, 1.92);
+    const isBright = isEye || pw > 0.58 || tailAlpha > 0.42;
+    const sz = (isBright ? 1.14 + pw * 0.40 : 0.72 + pw * 0.34) * sizeScale * perspSz;
 
     SCR_X[i] = sx - sz * 0.5;
     SCR_Y[i] = sy - sz * 0.5;
@@ -881,6 +992,18 @@ export function renderStaticCloud3D(ctx, asset, w, h, t, cam, prevCam, opts = {}
     }
     if (pose.fingerTip && projectWorldPoint(PROJ_CUR, worldX + pose.fingerTip.x * worldScale, worldY + pose.fingerTip.y * worldScale, worldZ - 0.04, cam, w, h)) {
       fingerScreen = { x: PROJ_CUR[0], y: PROJ_CUR[1], z: PROJ_CUR[2] };
+    }
+    // 复刻 stardust_chair.webp：在发夹星饰与轮廓高光顶点点缀极细 ✦ 钻石微星芒！
+    if (pose.starPeaks && pose.starPeaks.length > 0) {
+      const pkCnt = Math.min(pose.starPeaks.length, 10);
+      for (let k = 0; k < pkCnt; k++) {
+        const pk = pose.starPeaks[k];
+        if (!projectWorldPoint(PROJ_CUR, worldX + pk.x * worldScale, worldY + pk.y * worldScale, worldZ - 0.05, cam, w, h)) continue;
+        const twPk = 0.5 + 0.5 * Math.sin(t * (3.4 + (k % 4) * 1.1) + k * 2.1);
+        const rPk = (5.0 + twPk * 6.5 + pulse * 3.5) * (k < 2 ? 1.3 : 0.85);
+        const colPk = k % 3 === 0 ? '#FFE082' : k % 3 === 1 ? '#D6B8FF' : '#96F0FF';
+        drawCrispCrossFlare(ctx, PROJ_CUR[0], PROJ_CUR[1], rPk, colPk, (0.42 + twPk * 0.45) * settled);
+      }
     }
     ctx.restore();
   }

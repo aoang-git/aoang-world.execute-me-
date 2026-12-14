@@ -85,20 +85,20 @@
       "key": "scene1_walk_motion",
       "type": "motion_cloud_bin",
       "url": "/src/assets/extracted/scene1_walk_motion.bin",
-      "frameCount": 74,
-      "fps": 12,
-      "particleCount": 17000,
-      "bytes": 10064032,
+      "frameCount": 40,
+      "fps": 6.5,
+      "particleCount": 19000,
+      "bytes": 6080032,
       "source": "scene1_walk_lookback.mp4"
     },
     "scene1_squat_motion": {
       "key": "scene1_squat_motion",
       "type": "motion_cloud_bin",
       "url": "/src/assets/extracted/scene1_squat_motion.bin",
-      "frameCount": 84,
-      "fps": 12,
-      "particleCount": 17000,
-      "bytes": 11424032,
+      "frameCount": 46,
+      "fps": 6.5,
+      "particleCount": 19000,
+      "bytes": 6992032,
       "source": "scene1_squat_pickup.mp4"
     },
     "scene1_point_cloud": {

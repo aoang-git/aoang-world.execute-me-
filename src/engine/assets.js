@@ -95,7 +95,8 @@ function parseMotionCloudBin(arrayBuffer) {
     String.fromCharCode(view.getUint8(0), view.getUint8(1), view.getUint8(2), view.getUint8(3));
   if (magic !== 'SDMC') return null;
   const version = view.getUint16(4, true);
-  const fps = view.getUint16(6, true);
+  const rawFps = view.getUint16(6, true);
+  const fps = version >= 2 ? rawFps / 100 : rawFps;
   const frameCount = view.getUint16(8, true);
   const particleCount = view.getUint16(10, true);
   const aspect = view.getFloat32(12, true);

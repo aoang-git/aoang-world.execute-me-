@@ -413,6 +413,10 @@ export function renderAct1SiliconGenesis(ctx, state) {
       topMaskSoft: 0.58,
       trailGain: lerp(0.85, 1.35, passDisp),
       sizeScale: 1.0,
+      // 阶段 1 实测对比 A：纯 0ms 干脆定格抽帧 (6.5fps) × 60fps 丝滑 3D 机位！
+      stepMode: 'hard',
+      eyeGlowBoost: 1.15,
+      beat,
     });
 
     // 遥测轨：2.1s 全身显露后才温和浮现，避免破坏开场黑暗迈步氛围
@@ -509,6 +513,11 @@ export function renderAct1SiliconGenesis(ctx, state) {
       trailGain: 1.05 + preDropDisp * 1.2,
       sizeScale: 1.04,
       shockWave,
+      // 阶段 3 实测对比 B：6.5fps 抽帧 + 换帧瞬间 36ms 微粒子轻闪烁重排！
+      stepMode: 'shimmer',
+      stepBlendSec: 0.036,
+      eyeGlowBoost: 1.22,
+      beat,
     });
 
     const starFloorA = smoothstep(12.2, 13.2, t);
