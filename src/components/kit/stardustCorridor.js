@@ -815,17 +815,17 @@ export function renderSwarmCorridor3D(ctx, poseAssetA, poseAssetB, w, h, t, cam,
       // === V7.2 核心：三段式「风吹消融 -> 独立 3D 紫蓝银河星河 -> 有机凝结紫金星雕」===
       // 1) 离开站 A 的剥离因子（tunnel_sprint 提前并顺滑起飞，确保 100% 粒子在摄像机追近前稳步前涌！）
       const relStart = isTunnelSprint
-        ? clamp((1 - efA) * 0.08 + sA * 0.12, 0, 0.20)
+        ? clamp((1 - efA) * 0.06 + sA * 0.10, 0, 0.16)
         : clamp((1 - efA) * 0.16 + sA * 0.20, 0, 0.34);
-      const relSpan = isTunnelSprint ? 0.24 : 0.36;
+      const relSpan = isTunnelSprint ? 0.22 : 0.36;
       const relP = smoothstep(relStart, relStart + relSpan, uCur);
 
-      // 2) 凝结入站 B 的收拢因子：完全与站 A 独立打散的有机节奏（眼部粒子延迟随面部一起收拢，绝不抢先聚斑！）
+      // 2) 凝结入站 B 的收拢因子：tunnel_sprint 延长自由飞翔并拉宽收拢窗口 (capSpan=0.32)，让座椅回眸缓和柔美地成形！
       const efBCap = tgB === 1 || tgB === 2 ? 0.42 : efB;
       const capStart = isTunnelSprint
-        ? clamp(0.50 + efBCap * 0.14 + sB * 0.16, 0.50, 0.76)
+        ? clamp(0.52 + efBCap * 0.10 + sB * 0.14, 0.52, 0.72)
         : clamp(0.44 + efBCap * 0.14 + sB * 0.20, 0.44, 0.72);
-      const capSpan = isTunnelSprint ? 0.24 : 0.30;
+      const capSpan = isTunnelSprint ? 0.32 : 0.30;
       const capP = smoothstep(capStart, Math.min(1.0, capStart + capSpan), uCur);
 
       // 粒子在自由银河中的权重：0 -> 1 (完全化作自由流动的紫蓝银河!) -> 0 (柔和凝结成紫金站 B!)
