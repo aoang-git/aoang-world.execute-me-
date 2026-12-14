@@ -1,10 +1,14 @@
 /**
- * V6.0 Scene 1 — ACT I (`00:00.00 – 00:29.74`): 一镜到底 3D 星尘长廊 × 具身觉醒序曲 (Plan 1)
- * 全程采用统一双丸子头猫娘人设（视频光流暗芯点阵 + 暗芯星尘点云 + 终点 stardust_chair.webp）：
- *   - 阶段 1 (`00:00–07.25s`): 黑暗中一只脚迈入低机位镜头 -> 静止机位看她走入深空显露全身 -> 回眸微笑 -> 镜头加速前推越过她！
- *   - 阶段 2 (`07.25–11.40s`): 背后离散粒子云超车越过镜头 -> 在屏幕左侧凝聚成「向左上角看并伸手指星」动作 (scene1_point_cloud)
- *   - 阶段 3 (`11.40–15.98s`): 镜头继续向前 -> 粒子流横穿走廊于屏幕右侧凝聚成「蹲下轻拾地面落星」动态点阵 (scene1_squat_motion)
- *   - 阶段 4 (`16.00–29.74s`): 16.00s 摇滚炸点触发 3D 星尘隧道极速冲刺 -> 终点刹车惯性凝聚成 stardust_chair.webp（零反复碎裂！）-> 29.68s 坍缩为翠绿光点无缝衔接 Scene 2 示波器
+ * V7.0 Scene 1 — ACT I (`00:00.00 – 29.74s`): 单一 24,000 粒子团 × 3D 星尘雕塑长廊
+ * 全程唯一一团 24,000 颗同源暗芯星尘粒子（零淡出淡入割裂、零视频抽帧沸腾噪点）：
+ *   - 站 1 (`00:00–06.10s`, 中景 z=3.00): 黑暗中从靴底向上逐层凝结出「迈步背影闭眼回眸」(scene1_walk_cloud)，低机位缓慢抬升与微绕
+ *   - 飞行 1→2 (`06.10–08.45s`): 镜头前推越过站 1，同一团粒子从左右两侧超车擦过镜头、双瞳首次点亮洋红/暖金，惯性刹车至左侧！
+ *   - 站 2 (`08.45–10.75s`, 左侧 x=-0.82, z=8.85): 左侧停驻「向左上角指星」(scene1_point_cloud)，10.00s 重拍指尖星辰 ✦ 绽放
+ *   - 飞行 2→3 (`10.75–12.85s`): 同一团粒子从左侧横扫走廊画 3D S 形丝带飞向右前方，压低落入蹲姿！
+ *   - 站 3 (`12.85–15.98s`, 右侧 x=+0.76, z=13.85): 右侧停驻「蹲下轻拾落星」(scene1_squat_cloud)，15.10/15.55s 双军鼓触发指尖星波
+ *   - 15.98–16.15s: 16.00s 摇滚大落点语域 C 蓝图冲击闪切 (`SIMULATI✦N`)
+ *   - 飞行 3→4 (`16.15–18.25s`): 同一团粒子沿 3D 星尘隧道极速螺旋冲刺，终点急刹定格正中！
+ *   - 站 4 (`18.25–29.74s`, 正中 z=21.55): 终点定格 `stardust_chair.webp`，27.07s 起同一团粒子磁箍坍缩为 29.68s 翠绿示波光点无缝交接 Scene 2！
  */
 
 import { PALETTE, FONTS, rgba } from '../../engine/theme.js';
@@ -12,95 +16,118 @@ import { clamp, easeInOutCubic, easeOutCubic, lerp, smoothstep, TAU } from '../.
 import { drawStarSpark, stampGlow } from '../opticalDarkroom.js';
 import { drawStarGlyphWord } from '../kit/mocapStage.js';
 import { drawSimulationPhasePlate } from '../kit/printPlate.js';
-import { renderStardustMorph, drawCrispCrossFlare } from '../kit/stardustMorph.js';
+import { drawCrispCrossFlare } from '../kit/stardustMorph.js';
 import {
   buildCorridorCamera,
-  projectWorldPoint,
   renderCorridorEnvironment,
-  renderMotionCloud3D,
-  renderStaticCloud3D,
+  renderSwarmCorridor3D,
 } from '../kit/stardustCorridor.js';
 import { drawFocCanTelemetry } from '../kit/focTelemetry.js';
 
-const TMP_WORLD_PROJ = new Float32Array(3);
+// 四大 3D 走廊停驻坐标（地面统一 worldY = +1.0，靠不同左右与纵深站位营造强烈 3D 空间感！）
+const STATION_1 = { x: 0.0, y: 0.0, z: 3.00, scale: 1.00, rotY: 0.0 };
+const STATION_2 = { x: -0.82, y: 0.0, z: 8.85, scale: 1.00, rotY: 0.06 };
+const STATION_3 = { x: 0.76, y: 0.0, z: 13.85, scale: 1.06, rotY: -0.06 };
+const STATION_4 = { x: 0.0, y: 0.06, z: 21.55, scale: 1.04, rotY: 0.0 };
 
 /**
- * 连续一镜到底 3D 走廊摄像机轨迹（纯函数 f(t)，覆盖 0.00s – 29.74s 全程零跳变！）
+ * 连续一镜到底 3D 走廊摄像机轨迹（纯函数 f(t)，0.00s – 29.74s 全程零跳变！）
  */
 function evalCorridorCamera(t) {
   let x = 0;
-  let y = 0.08;
+  let y = 0.06;
   let z = 0;
   let yaw = 0;
   let pitch = 0;
 
-  if (t < 5.75) {
-    // 阶段 1 前半：摄像机静止原地 (z = 0)，开场低机位聚焦踏入的一只脚，随她走远平滑抬升至全身视平线
-    const liftP = easeInOutCubic(smoothstep(0.85, 3.15, t));
-    x = 0;
-    y = lerp(0.82, 0.08, liftP);
-    z = 0;
-    pitch = lerp(-0.045, 0.0, liftP);
-    yaw = Math.sin(t * 0.45) * 0.008;
-  } else if (t < 7.55) {
-    // 阶段 1 末：回眸微笑结束后，摄像机加速向前推进越过她 (z: 0 -> 5.20)，微微左偏擦肩而过！
-    const passP = easeInOutCubic(clamp((t - 5.75) / 1.80, 0, 1));
-    x = lerp(0, -0.16, Math.sin(passP * Math.PI * 0.65));
-    y = lerp(0.08, 0.06, passP);
-    z = lerp(0, 5.20, passP);
-    yaw = Math.sin(passP * Math.PI) * 0.035;
-    pitch = 0;
-  } else if (t < 10.60) {
-    // 阶段 2：摄像机平稳滑行，左侧呈现「向左上角指星」人像 (worldZ = 8.65)
-    const p2 = clamp((t - 7.55) / 3.05, 0, 1);
-    x = lerp(-0.16, -0.04, easeInOutCubic(p2));
-    y = 0.06 + Math.sin(p2 * Math.PI) * -0.02;
-    z = lerp(5.20, 6.18, easeOutCubic(p2));
-    yaw = lerp(0.015, -0.015, p2);
+  if (t < 6.00) {
+    // 站 1 驻留：开场低机位仰望靴影 -> 平滑抬升至全身视平线并柔和围绕站 1 中心 (0, 3.0) 做真实 3D 轨道视差！
+    const liftP = easeInOutCubic(smoothstep(0.65, 3.15, t));
+    const glideP = easeInOutCubic(clamp(t / 6.00, 0, 1));
+    x = Math.sin(glideP * Math.PI) * 0.16;
+    y = lerp(0.76, 0.05, liftP);
+    z = lerp(0.0, 0.42, glideP);
+    yaw = -Math.atan2(x, Math.max(1.5, STATION_1.z - z));
+    pitch = lerp(-0.055, 0.0, liftP);
+  } else if (t < 8.45) {
+    // 飞行 1 -> 2：摄像机加速向前推进越过站 1 (z: 0.42 -> 5.95)，粒子从两侧超车奔向左前方！
+    const p12 = easeInOutCubic(clamp((t - 6.00) / 2.45, 0, 1));
+    x = lerp(0.0, -0.14, p12);
+    y = 0.05;
+    z = lerp(0.42, 5.95, p12);
+    yaw = lerp(0.0, 0.020, p12);
+    pitch = -0.008 * p12;
+  } else if (t < 10.75) {
+    // 站 2 驻留：平滑微推左侧指星雕塑，展现 3D 发丝与星饰视差
+    const p2 = clamp((t - 8.45) / 2.30, 0, 1);
+    x = lerp(-0.14, -0.05, easeInOutCubic(p2));
+    y = 0.05 + Math.sin(p2 * Math.PI) * -0.02;
+    z = lerp(5.95, 6.32, easeOutCubic(p2));
+    yaw = lerp(0.020, -0.015, p2);
     pitch = -0.01;
-  } else if (t < 12.15) {
-    // 阶段 2 -> 3：越过左侧人像，镜头继续加速前推并平滑摆向右侧走廊！
-    const p23 = easeInOutCubic(clamp((t - 10.60) / 1.55, 0, 1));
-    x = lerp(-0.04, 0.12, p23);
-    y = lerp(0.06, 0.14, p23);
-    z = lerp(6.18, 9.95, p23);
-    yaw = lerp(-0.015, 0.022, p23);
-    pitch = lerp(-0.01, 0.02, p23);
+  } else if (t < 12.85) {
+    // 飞行 2 -> 3：镜头继续加速前推 (z: 6.32 -> 11.15) 并平滑摆向右侧走廊，跟随粒子丝带横扫！
+    const p23 = easeInOutCubic(clamp((t - 10.75) / 2.10, 0, 1));
+    x = lerp(-0.05, 0.14, p23);
+    y = lerp(0.05, 0.22, p23);
+    z = lerp(6.32, 11.15, p23);
+    yaw = lerp(-0.015, 0.020, p23);
+    pitch = lerp(-0.01, 0.028, p23);
   } else if (t < 15.98) {
-    // 阶段 3：右侧呈现「蹲下轻拾落星」，镜头随她蹲下优雅压低机位并缓推近景！
-    const p3 = clamp((t - 12.15) / 3.83, 0, 1);
-    const squatCam = easeInOutCubic(smoothstep(12.85, 14.90, t));
-    x = lerp(0.12, 0.04, p3);
-    y = lerp(0.14, 0.34, squatCam);
-    z = lerp(9.95, 10.72, easeOutCubic(p3));
-    yaw = lerp(0.022, -0.008, p3);
-    pitch = lerp(0.02, 0.045, squatCam);
+    // 站 3 驻留：压低机位贴近蹲姿视平线，柔和推近她与地面落星！
+    const p3 = clamp((t - 12.85) / 3.13, 0, 1);
+    x = lerp(0.14, 0.06, easeInOutCubic(p3));
+    y = lerp(0.22, 0.30, easeOutCubic(p3));
+    z = lerp(11.15, 11.55, easeOutCubic(p3));
+    yaw = lerp(0.020, -0.012, p3);
+    pitch = lerp(0.028, 0.036, p3);
+  } else if (t < 18.25) {
+    // 飞行 3 -> 4 (16.00s 摇滚大落点)：高速星尘隧道冲刺 -> 18.25s 急刹正中锁定 stardust_chair！
+    const p34 = easeOutCubic(clamp((t - 16.00) / 2.25, 0, 1));
+    x = lerp(0.06, -0.22, p34);
+    y = lerp(0.28, 0.06, p34);
+    z = lerp(11.80, 19.30, p34);
+    yaw = lerp(-0.012, -Math.atan2(-0.22, STATION_4.z - 19.30), p34);
+    pitch = lerp(0.03, -0.01, p34);
   } else {
-    // 阶段 4 (16.00s 摇滚爆发)：高速星尘隧道冲刺 -> 18.2s 终点急刹稳停，迎接 stardust_chair.webp！
-    const rushP = easeOutCubic(clamp((t - 16.00) / 2.25, 0, 1));
-    const drift = clamp((t - 18.25) / 8.8, 0, 1);
-    x = Math.sin(drift * Math.PI * 1.2) * 0.24;
-    y = lerp(0.22, 0.06, rushP);
-    z = lerp(12.2, 20.4, rushP) + drift * 1.15;
-    yaw = lerp(0, Math.sin(drift * Math.PI) * 0.05, rushP);
-    pitch = 0;
+    // 站 4 驻留 + 示波器磁箍：以 stardust_chair 为绝对画面中心做真实 3D 环绕推进 -> 27.07s 回正奇点！
+    const isPinch = t >= 27.07;
+    if (isPinch) {
+      const pp = easeInOutCubic(clamp((t - 27.07) / 1.15, 0, 1));
+      x = lerp(0.22, 0.0, pp);
+      y = 0.06;
+      z = lerp(19.55, 19.35, pp);
+      yaw = -Math.atan2(x, Math.max(1.5, STATION_4.z - z));
+      pitch = 0;
+    } else {
+      const holdP = clamp((t - 18.25) / 8.82, 0, 1);
+      const easeH = easeInOutCubic(holdP);
+      x = lerp(-0.22, 0.22, easeH);
+      y = 0.06 + Math.sin(t * 1.1) * 0.012;
+      z = lerp(19.30, 19.55, easeH);
+      // 严格对准站 4 中心 (x=0, z=21.55) 做真实 3D 环绕视差，画面永远稳居正中绝不偏心！
+      yaw = -Math.atan2(x, Math.max(1.5, STATION_4.z - z));
+      pitch = lerp(-0.01, 0.010, holdP);
+    }
   }
 
   return buildCorridorCamera(x, y, z, yaw, pitch, 1040);
 }
 
 /**
- * 根据实测重鼓时间点生成真实星尘粒子径向行波参数（纯粒子物理波）
+ * 实测重鼓粒子径向行波参数（纯粒子物理冲击波）
  */
-function buildParticleShockWaves(t, hitTimes, duration = 0.56, amp = 0.044) {
+function buildParticleShockWaves(t, hitTimes, { cx = 0, cy = 0, duration = 0.54, amp = 0.044 } = {}) {
   const waves = [];
   for (let i = 0; i < hitTimes.length; i++) {
     const dt = t - hitTimes[i];
     if (dt >= 0 && dt <= duration) {
       const p = dt / duration;
       waves.push({
-        r: 0.08 + easeOutCubic(p) * 1.18,
-        width: 0.20,
+        cx,
+        cy,
+        r: 0.06 + easeOutCubic(p) * 1.25,
+        width: 0.22,
         amp: amp * (1 - p),
         glow: (1 - p) * 0.9,
       });
@@ -110,7 +137,7 @@ function buildParticleShockWaves(t, hitTimes, duration = 0.56, amp = 0.044) {
 }
 
 /**
- * 纯黑深空底色（#04040A，末段 28.0s–29.74s 平滑过渡至 Scene 2 示波器哑光磷光底 #060B0A）
+ * 纯黑深空底色（#04040A，末段 28.0s–29.74s 平滑过渡至 Scene 2 示波器底色 #060B0A）
  */
 function drawVoidBackdrop(ctx, w, h, t) {
   if (t >= 28.0) {
@@ -126,7 +153,7 @@ function drawVoidBackdrop(ctx, w, h, t) {
 }
 
 /**
- * 开场冷启底栏供电母线微闪（0.00s – 1.40s，极克制，绝不抢迈步入镜主角戏）
+ * 开场冷启供电母线微闪（0.00s – 1.45s，极克制）
  */
 function drawColdPowerWake(ctx, w, h, t) {
   const fade = 1 - smoothstep(0.95, 1.55, t);
@@ -147,33 +174,30 @@ function drawColdPowerWake(ctx, w, h, t) {
 }
 
 /**
- * 阶段 2：左上角指尖指向的星辰四角星 (✦) 与极淡天球坐标环
+ * 站 2：左上角指尖指向的星辰四角星 (✦) 与极淡天球虚线环
  */
 function drawPointedCelestialStar(ctx, fingerScreen, t, beat, alpha) {
   if (!fingerScreen || alpha <= 0.01) return;
-  // 星辰浮现在指尖左上方约 85px 的深空净空处
-  const sx = clamp(fingerScreen.x - 76, 330, 820);
-  const sy = clamp(fingerScreen.y - 68, 125, 420);
+  const sx = clamp(fingerScreen.x - 68, 335, 820);
+  const sy = clamp(fingerScreen.y - 60, 122, 420);
   const pulse = beat.pulse || 0;
   const peak10 = Math.exp(-Math.pow((t - 10.00) / 0.24, 2));
 
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
 
-  // 柔和星辉晕 + 精致纤细 4 芒钻石星芒
-  const rMain = 22 + pulse * 10 + peak10 * 24;
-  stampGlow(ctx, sx, sy, rMain * 2.2, PALETTE.phosphorCyan, 0.26 * alpha * (1 + peak10 * 0.7), true);
-  stampGlow(ctx, sx, sy, rMain * 0.9, '#FFE6A0', 0.36 * alpha * (1 + peak10 * 0.6), false);
+  const rMain = 20 + pulse * 9 + peak10 * 22;
+  stampGlow(ctx, sx, sy, rMain * 2.2, PALETTE.phosphorCyan, 0.25 * alpha * (1 + peak10 * 0.7), true);
+  stampGlow(ctx, sx, sy, rMain * 0.85, '#FFE6A0', 0.34 * alpha * (1 + peak10 * 0.6), false);
   drawCrispCrossFlare(ctx, sx, sy, rMain, '#C8F6FF', 0.92 * alpha);
-  drawCrispCrossFlare(ctx, sx + 28, sy - 18, 7 + pulse * 3, '#FFE082', 0.58 * alpha);
-  drawCrispCrossFlare(ctx, sx - 24, sy + 22, 6 + pulse * 2.5, '#D4B2FF', 0.52 * alpha);
+  drawCrispCrossFlare(ctx, sx + 26, sy - 16, 6.5 + pulse * 3, '#FFE082', 0.56 * alpha);
+  drawCrispCrossFlare(ctx, sx - 22, sy + 20, 5.5 + pulse * 2.5, '#D4B2FF', 0.50 * alpha);
 
-  // 极细天球虚线圆环呼应指向动作
   ctx.strokeStyle = rgba(PALETTE.phosphorCyan, 0.22 * alpha);
   ctx.lineWidth = 0.85;
   ctx.setLineDash([4, 6]);
   ctx.beginPath();
-  ctx.arc(sx, sy, 34 + peak10 * 14, t * 0.4, t * 0.4 + TAU);
+  ctx.arc(sx, sy, 32 + peak10 * 14, t * 0.4, t * 0.4 + TAU);
   ctx.stroke();
   ctx.setLineDash([]);
 
@@ -181,34 +205,29 @@ function drawPointedCelestialStar(ctx, fingerScreen, t, beat, alpha) {
 }
 
 /**
- * 阶段 3：黑暗地面上的微光落星碎片（她蹲下轻拾的对象，15.1s 触碰瞬间绽放冲击波！）
+ * 站 3：精确贴合蹲姿伸手指尖下方的地面微光落星碎片（15.10/15.55s 双军鼓绽放金辉！）
  */
-function drawFallenFloorStar(ctx, w, h, cam, t, beat, alpha) {
-  if (alpha <= 0.01) return;
-  const touchP = smoothstep(14.65, 15.35, t);
-  const liftY = lerp(0.95, 0.76, touchP);
-  const wx = 0.34;
-  const wz = 12.92;
-  if (!projectWorldPoint(TMP_WORLD_PROJ, wx, liftY, wz, cam, w, h)) return;
-  const sx = TMP_WORLD_PROJ[0];
-  const sy = TMP_WORLD_PROJ[1];
+function drawFallenFloorStar(ctx, reachHandScreen, t, beat, alpha) {
+  if (!reachHandScreen || alpha <= 0.01) return;
+  const sx = reachHandScreen.x - 10;
+  const sy = reachHandScreen.y + 34;
   const pulse = beat.pulse || 0;
-  const snare151 = Math.exp(-Math.pow((t - 15.12) / 0.20, 2));
-  const snare155 = Math.exp(-Math.pow((t - 15.56) / 0.20, 2));
-  const burst = snare151 * 0.8 + snare155 * 1.1;
+  const snare151 = Math.exp(-Math.pow((t - 15.10) / 0.20, 2));
+  const snare155 = Math.exp(-Math.pow((t - 15.55) / 0.20, 2));
+  const burst = snare151 * 0.85 + snare155 * 1.15;
 
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  const r = 14 + pulse * 6 + touchP * 10 + burst * 22;
-  stampGlow(ctx, sx, sy, r * 2.4, PALETTE.eyeGold, (0.30 + burst * 0.35) * alpha, true);
-  stampGlow(ctx, sx, sy, r * 0.9, '#FFF4D4', (0.55 + burst * 0.35) * alpha, false);
+  const r = 14 + pulse * 6 + burst * 22;
+  stampGlow(ctx, sx, sy, r * 2.3, PALETTE.eyeGold, (0.28 + burst * 0.36) * alpha, true);
+  stampGlow(ctx, sx, sy, r * 0.88, '#FFF4D4', (0.54 + burst * 0.36) * alpha, false);
   drawCrispCrossFlare(ctx, sx, sy, r, '#FFE28A', clamp((0.88 + burst * 0.2) * alpha, 0, 1));
-  drawCrispCrossFlare(ctx, sx - 16, sy - 10, 5.5 + touchP * 3, '#98EEFF', 0.55 * alpha);
+  drawCrispCrossFlare(ctx, sx - 16, sy - 10, 5.5 + burst * 3, '#98EEFF', 0.52 * alpha);
   ctx.restore();
 }
 
 /**
- * 阶段 4 末段 (27.95s–29.74s) 翠绿示波电子束光学加强与 29.68s 中心炽绿磷光奇点（无缝衔接 Scene 2）
+ * 站 4 末段 (27.95s–29.74s) 翠绿示波电子束光学加强与 29.68s 中心炽绿奇点（无缝衔接 Scene 2）
  */
 function drawOscilloscopeBeamOverlay(ctx, w, h, t, beat, beamMix, horizCollapse) {
   if (beamMix <= 0.02) return;
@@ -262,7 +281,7 @@ function drawOscilloscopeBeamOverlay(ctx, w, h, t, beat, beamMix, horizCollapse)
 }
 
 /**
- * 渲染 Act I / Scene 1 完整场景 (0.00s – 29.74s) — V6.0 一镜到底 3D 星尘长廊
+ * 渲染 Act I / Scene 1 (0.00s – 29.74s) — V7.0 单一 24,000 粒子团 3D 四站空间变幻
  */
 export function renderAct1SiliconGenesis(ctx, state) {
   const { w, h, t, beat, assets } = state;
@@ -281,9 +300,9 @@ export function renderAct1SiliconGenesis(ctx, state) {
 
   drawVoidBackdrop(ctx, w, h, t);
 
-  const walkMotion = assets?.scene1_walk_motion || null;
-  const squatMotion = assets?.scene1_squat_motion || null;
-  const pointCloud = assets?.scene1_point_cloud || null;
+  const poseWalk = assets?.scene1_walk_cloud || null;
+  const posePoint = assets?.scene1_point_cloud || null;
+  const poseSquat = assets?.scene1_squat_cloud || null;
   const poseChair = assets?.stardust_chair || null;
 
   const cx = w * 0.5;
@@ -294,64 +313,219 @@ export function renderAct1SiliconGenesis(ctx, state) {
     return;
   }
 
-  // 1. 统一 3D 走廊摄像机（与 1/38s 快门回溯机位）
+  const p1 = poseWalk || poseChair;
+  const p2 = posePoint || poseChair;
+  const p3 = poseSquat || poseChair;
+  const p4 = poseChair;
+
+  // 1. 连续一镜到底 3D 走廊摄像机（及 1/38s 快门回溯机位）
   const dtCam = 1 / 38;
   const cam = evalCorridorCamera(t);
   const prevCam = evalCorridorCamera(Math.max(0, t - dtCam));
 
-  // 2. 走廊环境：地面星尘纵深刻度 + 步伐涟漪 + 3D 体积超车星尘流
+  // 2. 走廊环境：地面透视点阵 + 当前站点微弱星环 + 步伐涟漪 + 3D 体积星尘流
   const floorAlpha = t < 27.6
     ? smoothstep(0.18, 1.45, t) * 0.30 * (1 - smoothstep(17.8, 19.2, t) * 0.35)
     : 0.20 * (1 - smoothstep(27.6, 28.6, t));
 
   const tunnelWarp =
-    t >= 16.15 && t < 18.6
-      ? (1 - smoothstep(16.85, 18.45, t)) * 0.95
-      : t >= 5.75 && t < 7.65
-        ? Math.sin(clamp((t - 5.75) / 1.90, 0, 1) * Math.PI) * 0.52
-        : t >= 10.60 && t < 12.25
-          ? Math.sin(clamp((t - 10.60) / 1.65, 0, 1) * Math.PI) * 0.45
+    t >= 16.15 && t < 18.5
+      ? (1 - smoothstep(16.85, 18.40, t)) * 0.95
+      : t >= 6.00 && t < 8.45
+        ? Math.sin(clamp((t - 6.00) / 2.45, 0, 1) * Math.PI) * 0.58
+        : t >= 10.75 && t < 12.85
+          ? Math.sin(clamp((t - 10.75) / 2.10, 0, 1) * Math.PI) * 0.48
           : 0.06;
 
   const flowBoost =
-    t >= 16.15 && t < 18.6
-      ? lerp(6.8, 1.15, easeOutCubic(clamp((t - 16.15) / 2.45, 0, 1)))
-      : t >= 5.75 && t < 8.4
-        ? 3.4
-        : t >= 10.6 && t < 12.6
-          ? 2.8
-          : 1.0;
+    t >= 16.15 && t < 18.5
+      ? lerp(6.8, 1.15, easeOutCubic(clamp((t - 16.15) / 2.35, 0, 1)))
+      : t >= 6.00 && t < 8.45
+        ? 3.2
+        : t >= 10.75 && t < 12.85
+          ? 2.6
+          : 0.95;
 
-  // Stage 1 迈步地面星光涟漪（精确对齐每一步脚底所处的真实 worldZ！）
-  const evalWalkZ = (te) => {
-    const walkWalk = easeOutCubic(clamp((te - 0.10) / 4.45, 0, 1));
-    const slowDrift = smoothstep(4.45, 6.40, te) * 0.20;
-    return lerp(0.68, 3.02, walkWalk) + slowDrift;
-  };
+  // 停驻落点地面微光星点环（站 1–3 锚定双脚 3D 空间位置，站 4 保持纯黑沉浸！）
+  const stationRings = [
+    { x: STATION_1.x, z: STATION_1.z, radius: 0.44, color: '#7AE8FF', alpha: smoothstep(0.25, 1.2, t) * (1 - smoothstep(5.8, 7.0, t)) },
+    { x: STATION_2.x, z: STATION_2.z, radius: 0.44, color: '#B48CFF', alpha: smoothstep(7.8, 8.6, t) * (1 - smoothstep(10.6, 11.6, t)) },
+    { x: STATION_3.x, z: STATION_3.z, radius: 0.48, color: '#FFD26A', alpha: smoothstep(12.2, 13.0, t) * (1 - smoothstep(15.6, 16.0, t)) },
+  ];
+
+  // 开场 0.55s / 1.25s / 4.00s 重拍地面涟漪（呼应靴底落位）
   let footRipples = null;
-  if (t < 6.0) {
-    const stepTimes = [0.55, 1.25, 2.00, 2.80, 3.60];
-    const stepXs = [-0.07, 0.07, -0.06, 0.06, -0.05];
+  if (t < 5.5) {
+    const stepTimes = [0.55, 1.25, 4.00];
     footRipples = [];
     for (let k = 0; k < stepTimes.length; k++) {
-      const age = (t - stepTimes[k]) / 1.15;
+      const age = (t - stepTimes[k]) / 1.25;
       if (age >= 0 && age <= 1) {
-        footRipples.push({ x: stepXs[k], z: evalWalkZ(stepTimes[k]), age, amp: k < 2 ? 0.58 : 0.42 });
+        footRipples.push({ x: STATION_1.x, z: STATION_1.z, age, amp: k === 1 ? 0.62 : 0.45 });
       }
     }
   }
 
-  const ambientFade = t < 27.6 ? smoothstep(0.15, 1.2, t) * 0.88 : 0.88 * (1 - smoothstep(27.6, 28.8, t));
+  const ambientFade = t < 27.6 ? smoothstep(0.15, 1.2, t) * 0.85 : 0.85 * (1 - smoothstep(27.6, 28.8, t));
   renderCorridorEnvironment(ctx, w, h, t, cam, prevCam, {
     floorAlpha,
     ambientAlpha: ambientFade,
     flowBoost,
     tunnelWarp,
     footRipples,
+    stationRings,
+  });
+
+  if (t < 1.6) {
+    drawColdPowerWake(ctx, w, h, t);
+  }
+
+  // 3. 根据时间确定唯一 24,000 粒子团当前所在的「站位 / 3D 飞行区间」（全程连续无断层！）
+  let poseA = p1;
+  let poseB = p1;
+  let stA = STATION_1;
+  let stB = STATION_1;
+  let flightU = 0;
+  let flightRate = 0;
+  let flightProfile = 'overtake_left';
+  let entryGather = 1.0;
+  let entryGatherRate = 0;
+  let shockWaves = null;
+  let emberLift = 0;
+  let pinchAmount = 0;
+  let beamColorMix = 0;
+  let beamWaveAmp = 0;
+  let horizCollapse = 0;
+  let eyeGlowBoost = 1.08 + (beat.pulse || 0) * 0.22;
+  let flareDensity = 1.05;
+  let swarmAlpha = 1.0;
+
+  if (t < 6.10) {
+    // 站 1：迈步背影闭眼回眸 (0.15s–2.65s 从靴底向上逐层凝结，1.25s/4.00s 重拍微星波)
+    poseA = p1;
+    poseB = p1;
+    stA = STATION_1;
+    stB = STATION_1;
+    flightU = 0;
+    const gDur = 2.45;
+    entryGather = clamp((t - 0.15) / gDur, 0, 1);
+    entryGatherRate = entryGather < 1 ? 1 / gDur : 0;
+    swarmAlpha = smoothstep(0.12, 0.45, t);
+    shockWaves = buildParticleShockWaves(t, [1.25, 4.00], { cx: 0, cy: 0.25, duration: 0.56, amp: 0.036 });
+  } else if (t < 8.45) {
+    // 飞行 1 -> 2：镜头越过站 1，同一团粒子从左右超车涌向左前方，双瞳途中点亮！
+    const dur = 2.35;
+    poseA = p1;
+    poseB = p2;
+    stA = STATION_1;
+    stB = STATION_2;
+    flightU = clamp((t - 6.10) / dur, 0, 1);
+    flightRate = 1 / dur;
+    flightProfile = 'overtake_left';
+  } else if (t < 10.75) {
+    // 站 2 驻留：左侧向左上角指星，10.00s 重拍激发指尖星波！
+    poseA = p2;
+    poseB = p2;
+    stA = STATION_2;
+    stB = STATION_2;
+    flightU = 1;
+    eyeGlowBoost = 1.12 + Math.exp(-Math.pow((t - 10.00) / 0.24, 2)) * 0.42;
+    shockWaves = buildParticleShockWaves(t, [10.00], { cx: -0.45, cy: -0.78, duration: 0.55, amp: 0.044 });
+  } else if (t < 12.85) {
+    // 飞行 2 -> 3：同一团粒子从左侧画 3D S 形丝带横穿走廊飞向右前方蹲位！
+    const dur = 2.10;
+    poseA = p2;
+    poseB = p3;
+    stA = STATION_2;
+    stB = STATION_3;
+    flightU = clamp((t - 10.75) / dur, 0, 1);
+    flightRate = 1 / dur;
+    flightProfile = 'sweep_right';
+  } else if (t < 15.98) {
+    // 站 3 驻留：右侧蹲下轻拾落星，15.10/15.55s 双军鼓由指尖绽放星尘冲击波！
+    poseA = p3;
+    poseB = p3;
+    stA = STATION_3;
+    stB = STATION_3;
+    flightU = 1;
+    shockWaves = buildParticleShockWaves(t, [15.10, 15.55], { cx: -0.55, cy: 0.78, duration: 0.48, amp: 0.052 });
+  } else if (t < 18.25) {
+    // 飞行 3 -> 4 (16.00s 摇滚大落点)：同一团粒子沿 3D 星尘隧道极速螺旋前冲 -> 终点正中急刹定格 stardust_chair！
+    const dur = 2.10;
+    poseA = p3;
+    poseB = p4;
+    stA = STATION_3;
+    stB = STATION_4;
+    flightU = clamp((t - 16.15) / dur, 0, 1);
+    flightRate = 1 / dur;
+    flightProfile = 'tunnel_sprint';
+    swarmAlpha = smoothstep(16.15, 16.30, t);
+  } else {
+    // 站 4 驻留 + 27.07s–29.74s 示波器磁箍坍缩交接 Scene 2！
+    poseA = p4;
+    poseB = p4;
+    stA = STATION_4;
+    stB = STATION_4;
+    flightU = 1;
+
+    const isPinch = t >= 27.07;
+    if (isPinch) {
+      const prePinch = smoothstep(27.07, 28.00, t);
+      const postCrash = smoothstep(27.96, 28.10, t);
+      pinchAmount = clamp(prePinch * 0.84 + postCrash * 0.16, 0, 1);
+      beamColorMix = smoothstep(27.82, 28.08, t);
+      beamWaveAmp = lerp(48 + (beat.rms || 0.6) * 38, 12, smoothstep(28.0, 29.4, t));
+      horizCollapse = smoothstep(29.36, 29.72, t);
+      eyeGlowBoost = 1 - beamColorMix * 0.9;
+      flareDensity = lerp(1.0, 0.25, horizCollapse);
+    } else {
+      const holdP = clamp((t - 18.25) / 8.82, 0, 1);
+      emberLift = 0.38 + holdP * 0.34;
+      flareDensity = 1.15;
+      shockWaves = buildParticleShockWaves(t, [19.70, 21.55, 23.38, 25.25, 26.62], { cx: 0, cy: 0, duration: 0.56, amp: 0.044 });
+    }
+  }
+
+  const swarmRes = renderSwarmCorridor3D(ctx, poseA, poseB, w, h, t, cam, prevCam, {
+    stationA: stA,
+    stationB: stB,
+    flightU,
+    flightRate,
+    flightProfile,
+    entryGather,
+    entryGatherRate,
+    emberLift,
+    shockWaves,
+    pinchAmount,
+    beamColorMix,
+    beamWaveAmp,
+    horizCollapse,
+    alpha: swarmAlpha,
+    trailGain: flightRate > 0 ? 1.38 : 1.12,
+    sizeScale: 1.0,
+    eyeGlowBoost,
+    flareDensity,
     beat,
   });
 
-  // 3. 外围 FOC / CAN-FD 具身控制遥测参数（全程保持 <= 36% 视觉权重，开场黑暗迈步期极克制！）
+  // 站 2 指尖指向的左上天球星辰 ✦
+  if (t >= 8.15 && t <= 11.20 && swarmRes?.fingerScreen) {
+    const starA = smoothstep(8.15, 8.85, t) * (1 - smoothstep(10.65, 11.20, t));
+    drawPointedCelestialStar(ctx, swarmRes.fingerScreen, t, beat, starA);
+  }
+
+  // 站 3 蹲姿指尖下方地面落星碎片
+  if (t >= 12.50 && t < 15.98 && swarmRes?.reachHandScreen) {
+    const floorStarA = smoothstep(12.50, 13.20, t);
+    drawFallenFloorStar(ctx, swarmRes.reachHandScreen, t, beat, floorStarA);
+  }
+
+  // 站 4 末段示波器电子束与翠绿奇点
+  if (t >= 27.90) {
+    drawOscilloscopeBeamOverlay(ctx, w, h, t, beat, beamColorMix, horizCollapse);
+  }
+
+  // 4. 外围静默 FOC / CAN-FD 具身控制遥测参数（全程克制 <= 36% 视觉权重）
   const tele = {
     leftAlpha: 0,
     rightAlpha: 0,
@@ -367,7 +541,7 @@ export function renderAct1SiliconGenesis(ctx, state) {
     kd: 1.8,
     elecHz: 2.1,
     waveReveal: 0,
-    stateLabel: 'GAIT_WALK',
+    stateLabel: 'GAIT_INIT',
     stateColor: PALETTE.phosphorCyan,
     scrollRate: 6.2,
     torqueScale: 0.45,
@@ -379,233 +553,42 @@ export function renderAct1SiliconGenesis(ctx, state) {
     redirectMode: false,
   };
 
-  // === STAGE 1 (`0.00s – 7.65s`): 黑暗一只脚迈入 -> 走出几步见全身 -> 回眸微笑 -> 推轨越过她！===
-  if (t < 7.65 && walkMotion) {
-    drawColdPowerWake(ctx, w, h, t);
-
-    // 迈步前进轨迹：t=0.10s 从镜头脚下近距踏入 (z=0.68)，随脚步稳健走远至 z=3.02 显露饱满全身，4.5s 回眸微笑！
-    const charZ = evalWalkZ(t);
-    const prevCharZ = evalWalkZ(Math.max(0, t - dtCam));
-
-    const clipT = clamp(t * 0.85, 0, walkMotion.duration - 0.05);
-
-    // 柔和暗场渐显（宽羽化 topMaskSoft = 0.58，绝无平直切割硬边！先见踏步靴影，随步伐渐显全身）
-    const revealP = easeInOutCubic(smoothstep(0.35, 2.35, t));
-    const topMaskWorldY = t < 2.65 ? lerp(0.62, -1.65, revealP) : -99;
-
-    const passDisp = smoothstep(5.95, 7.55, t);
-    const entryFade = smoothstep(0.18, 0.55, t);
-
-    renderMotionCloud3D(ctx, walkMotion, w, h, t, cam, prevCam, {
-      clipTime: clipT,
-      worldX: 0,
-      worldY: 0,
-      worldZ: charZ,
-      prevWorldZ: prevCharZ,
-      worldScale: 1.04,
-      alpha: entryFade,
-      gather: 1.0,
-      disperse: passDisp,
-      disperseRate: 1 / 1.60,
-      disperseDirX: -0.45,
-      disperseDirZ: 1.45,
-      topMaskWorldY,
-      topMaskSoft: 0.58,
-      trailGain: lerp(0.85, 1.35, passDisp),
-      sizeScale: 1.0,
-      // 阶段 1 实测对比 A：纯 0ms 干脆定格抽帧 (6.5fps) × 60fps 丝滑 3D 机位！
-      stepMode: 'hard',
-      eyeGlowBoost: 1.15,
-      beat,
-    });
-
-    // 遥测轨：2.1s 全身显露后才温和浮现，避免破坏开场黑暗迈步氛围
+  if (t < 8.45) {
     tele.leftAlpha = smoothstep(2.0, 3.2, t) * 0.32;
     tele.rightAlpha = smoothstep(2.6, 3.8, t) * 0.30;
-    tele.iqRef = lerp(2.1, 4.8, smoothstep(1.2, 5.8, t)) + (beat.pulse || 0) * 0.6;
+    tele.iqRef = lerp(2.1, 5.2, smoothstep(1.2, 6.5, t)) + (beat.pulse || 0) * 0.6;
     tele.iqMeas = tele.iqRef - 0.04;
-    tele.vq = lerp(4.2, 10.6, smoothstep(1.2, 5.8, t));
+    tele.vq = lerp(4.2, 11.4, smoothstep(1.2, 6.5, t));
     tele.waveReveal = smoothstep(3.2, 4.2, t);
-    tele.stateLabel = t < 4.5 ? 'GAIT_INIT' : t < 5.9 ? 'LOOK_TRACK' : 'CAM_PASS';
-    tele.stateColor = t < 4.5 ? PALETTE.phosphorCyan : PALETTE.eyeGold;
-  }
-
-  // === STAGE 2 (`6.75s – 12.25s`): 粒子云超车越过镜头 -> 屏幕左侧凝聚「向左上角指星」===
-  if (t >= 6.75 && t < 12.25 && pointCloud) {
-    const gatherP = clamp((t - 6.85) / 1.95, 0, 1);
-    const disperseP = smoothstep(10.65, 12.15, t);
-    const res2 = renderStaticCloud3D(ctx, pointCloud, w, h, t, cam, prevCam, {
-      worldX: -0.78,
-      worldY: 0.0,
-      worldZ: 8.65,
-      worldScale: 1.02,
-      alpha: smoothstep(6.75, 7.15, t),
-      gather: gatherP,
-      gatherRate: 1 / 1.95,
-      disperse: disperseP,
-      disperseRate: 1 / 1.50,
-      originOffX: 1.75,
-      originOffY: 0.18,
-      originOffZ: -5.8,
-      disperseDirX: 1.85,
-      disperseDirZ: 2.8,
-      trailGain: 1.15,
-      sizeScale: 1.02,
-      eyeGlowBoost: 1.1 + Math.exp(-Math.pow((t - 10.00) / 0.25, 2)) * 0.45,
-      beat,
-    });
-
-    if (res2 && res2.fingerScreen) {
-      const starA = smoothstep(8.35, 9.15, t) * (1 - smoothstep(10.65, 11.45, t));
-      drawPointedCelestialStar(ctx, res2.fingerScreen, t, beat, starA);
-    }
-
-    if (t >= 7.55 && t < 11.35) {
-      const inInject = t >= 7.65 && t <= 9.85;
-      tele.leftAlpha = 0.28; // 偏柔和，给左侧指向人物留足呼吸空间！
-      tele.rightAlpha = 0.34;
-      tele.iqRef = lerp(4.6, 3.2, clamp((t - 7.55) / 3.0, 0, 1)) + (beat.pulse || 0) * 0.7;
-      tele.iqMeas = tele.iqRef - 0.03;
-      tele.vq = 9.4;
-      tele.errQ = lerp(0.032, 0.011, clamp((t - 7.55) / 2.5, 0, 1));
-      tele.waveReveal = 1.0;
-      tele.stateLabel = t < 9.6 ? 'TARGET_LOCK' : 'STAR_ALIGN';
-      tele.stateColor = t < 9.6 ? PALETTE.phosphorCyan : PALETTE.eyeGold;
-      tele.injectProgress = inInject ? clamp((t - 7.70) / 1.95, 0, 1) : -1;
-    }
-  }
-
-  // === STAGE 3 (`11.15s – 15.98s`): 镜头继续向前 -> 屏幕右侧呈现「蹲下轻拾落星」===
-  if (t >= 11.15 && t < 15.98 && squatMotion) {
-    const gatherP = clamp((t - 11.20) / 1.35, 0, 1);
-    // 播放 Video 3 (1.5s..8.5s -> 7.0s)：站立 -> 12.6s 优雅下蹲 -> 14.5s 伸右手轻触地面落星！
-    const clipT = clamp((t - 11.20) * 1.36, 0, squatMotion.duration - 0.05);
-
-    // 15.10s / 15.55s 双军鼓触碰落星瞬间，从指尖向全身发丝扩散的真实粒子冲击波！
-    let shockWave = null;
-    const d151 = t - 15.10;
-    const d155 = t - 15.55;
-    if (d155 >= 0 && d155 < 0.45) {
-      const p = d155 / 0.45;
-      shockWave = { cx: -0.35, cy: 0.72, r: 0.05 + easeOutCubic(p) * 1.45, width: 0.28, amp: 0.075 * (1 - p) };
-    } else if (d151 >= 0 && d151 < 0.45) {
-      const p = d151 / 0.45;
-      shockWave = { cx: -0.35, cy: 0.72, r: 0.05 + easeOutCubic(p) * 1.35, width: 0.25, amp: 0.055 * (1 - p) };
-    }
-
-    // 15.55–15.98s 蓄力轻吸气并预备冲刺
-    const preDropDisp = smoothstep(15.62, 15.98, t) * 0.28;
-
-    renderMotionCloud3D(ctx, squatMotion, w, h, t, cam, prevCam, {
-      clipTime: clipT,
-      worldX: 0.72,
-      worldY: 0.0,
-      worldZ: 13.05,
-      prevWorldZ: 13.05,
-      worldScale: 1.0,
-      alpha: smoothstep(11.15, 11.55, t),
-      gather: gatherP,
-      gatherRate: 1 / 1.35,
-      disperse: preDropDisp,
-      disperseRate: 0.85,
-      disperseDirX: -0.8,
-      disperseDirZ: 2.2,
-      trailGain: 1.05 + preDropDisp * 1.2,
-      sizeScale: 1.04,
-      shockWave,
-      // 阶段 3 实测对比 B：6.5fps 抽帧 + 换帧瞬间 36ms 微粒子轻闪烁重排！
-      stepMode: 'shimmer',
-      stepBlendSec: 0.036,
-      eyeGlowBoost: 1.22,
-      beat,
-    });
-
-    const starFloorA = smoothstep(12.2, 13.2, t);
-    drawFallenFloorStar(ctx, w, h, cam, t, beat, starFloorA);
-
-    if (t >= 11.35) {
-      const prepDrop = smoothstep(15.0, 15.95, t);
-      tele.leftAlpha = 0.34;
-      tele.rightAlpha = 0.28; // 给右侧蹲下人像留足视觉净空！
-      tele.iqRef = lerp(3.4, 16.5, prepDrop) + (beat.pulse || 0) * 0.8;
-      tele.iqMeas = tele.iqRef - 0.08;
-      tele.vq = lerp(8.8, 28.4, prepDrop);
-      tele.errQ = 0.009;
-      tele.waveReveal = 1.0;
-      tele.stateLabel = prepDrop > 0.25 ? 'SURGE_ARM' : 'GRASP_IK';
-      tele.stateColor = prepDrop > 0.25 ? PALETTE.eyeGold : PALETTE.auroraViolet;
-      tele.scrollRate = lerp(6.8, 16.5, prepDrop);
-      tele.torqueScale = lerp(0.55, 1.65, prepDrop);
-    }
-  }
-
-  // === STAGE 4 (`16.15s – 29.74s`): 16s 摇滚隧道冲刺 -> 终点刹车凝聚 stardust_chair.webp -> 29.68s 坍缩交接 Scene 2 ===
-  if (t >= 16.15) {
+    tele.stateLabel = t < 6.1 ? 'GAIT_INIT' : 'SWARM_SHIFT';
+    tele.stateColor = t < 6.1 ? PALETTE.phosphorCyan : PALETTE.eyeGold;
+  } else if (t < 12.85) {
+    const inInject = t >= 8.3 && t <= 10.4;
+    tele.leftAlpha = 0.28;
+    tele.rightAlpha = 0.34;
+    tele.iqRef = lerp(4.8, 3.4, clamp((t - 8.45) / 2.5, 0, 1)) + (beat.pulse || 0) * 0.7;
+    tele.iqMeas = tele.iqRef - 0.03;
+    tele.vq = 9.4;
+    tele.errQ = lerp(0.030, 0.011, clamp((t - 8.45) / 2.2, 0, 1));
+    tele.waveReveal = 1.0;
+    tele.stateLabel = t < 10.75 ? 'STAR_ALIGN' : 'SWARM_SWEEP';
+    tele.stateColor = t < 10.75 ? PALETTE.eyeGold : PALETTE.auroraViolet;
+    tele.injectProgress = inInject ? clamp((t - 8.35) / 1.95, 0, 1) : -1;
+  } else if (t < 15.98) {
+    const prepDrop = smoothstep(15.0, 15.95, t);
+    tele.leftAlpha = 0.34;
+    tele.rightAlpha = 0.28;
+    tele.iqRef = lerp(3.4, 16.5, prepDrop) + (beat.pulse || 0) * 0.8;
+    tele.iqMeas = tele.iqRef - 0.08;
+    tele.vq = lerp(8.8, 28.4, prepDrop);
+    tele.errQ = 0.009;
+    tele.waveReveal = 1.0;
+    tele.stateLabel = prepDrop > 0.25 ? 'SURGE_ARM' : 'GRASP_IK';
+    tele.stateColor = prepDrop > 0.25 ? PALETTE.eyeGold : PALETTE.auroraViolet;
+    tele.scrollRate = lerp(6.8, 16.5, prepDrop);
+    tele.torqueScale = lerp(0.55, 1.65, prepDrop);
+  } else {
     const isPinch = t >= 27.07;
-
-    // 16.15–18.35s 粒子云从星尘隧道刹车凝聚为终点 stardust_chair.webp（全程零反复碎裂！）
-    const formDur = 2.05;
-    const formP = clamp((t - 16.15) / formDur, 0, 1);
-    const formation = formP < 0.9995
-      ? { progress: formP, rate: 1 / formDur, mode: 'bloom_in', strength: 1.08 }
-      : null;
-
-    const holdP = clamp((t - 18.20) / 8.87, 0, 1);
-    const prePinch = isPinch ? smoothstep(27.07, 28.00, t) : 0;
-    const postCrash = isPinch ? smoothstep(27.96, 28.10, t) : 0;
-    const pinchAmount = isPinch ? clamp(prePinch * 0.84 + postCrash * 0.16, 0, 1) : 0;
-    const beamColorMix = isPinch ? smoothstep(27.82, 28.08, t) : 0;
-    const beamWaveAmp = isPinch ? lerp(48 + (beat.rms || 0.6) * 38, 12, smoothstep(28.0, 29.4, t)) : 0;
-    const horizCollapse = isPinch ? smoothstep(29.36, 29.72, t) : 0;
-
-    // 18.2–27.07s 大张力摇滚 3D 环绕推进 + 鼓点冲击波 + 升腾金紫星尘余烬
-    const scale = isPinch
-      ? lerp(512, 580, prePinch)
-      : lerp(422, 504, easeInOutCubic(holdP)) + (beat.pulse || 0) * 9;
-    const yaw = isPinch
-      ? lerp(0.11, 0, prePinch)
-      : lerp(-0.14, 0.11, easeInOutCubic(holdP)) + Math.sin(t * 1.15) * 0.025;
-    const pitch = isPinch
-      ? 0
-      : lerp(-0.045, 0.025, holdP) + Math.cos(t * 0.85) * 0.015;
-    const centerY = isPinch ? lerp(h * 0.525, cy, prePinch) : h * 0.525 + Math.sin(t * 1.8) * 3.5;
-
-    const rockWaves = !isPinch
-      ? buildParticleShockWaves(t, [16.18, 17.85, 19.70, 21.55, 23.38, 25.25, 26.62], 0.56, 0.046)
-      : null;
-
-    renderStardustMorph(ctx, poseChair, poseChair, 0, {
-      t,
-      beat,
-      centerX: cx,
-      centerY,
-      scale,
-      alpha: smoothstep(16.15, 16.32, t),
-      yaw,
-      pitch,
-      roll: 0,
-      mirrorX: false,
-      scatter: isPinch ? (1 - postCrash) * prePinch * 0.22 : 0,
-      formation,
-      vortexTwist: 2.7,
-      eyePersistence: 0.20,
-      emberLift: !isPinch ? 0.42 + holdP * 0.35 : 0,
-      shockWaves: rockWaves,
-      pinchAmount,
-      beamColorMix,
-      beamWaveAmp,
-      horizCollapse,
-      eyeGlowBoost: isPinch ? 1 - beamColorMix * 0.9 : 1.12 + (beat.pulse || 0) * 0.24,
-      flareDensity: isPinch ? lerp(1.0, 0.25, horizCollapse) : 1.15,
-      sizeScale: isPinch ? lerp(1.0, 0.85, postCrash) : 1.02,
-      trailGain: 1.15,
-    });
-
-    if (t >= 27.9) {
-      drawOscilloscopeBeamOverlay(ctx, w, h, t, beat, beamColorMix, horizCollapse);
-    }
-
-    // Stage 4 摇滚段 FOC/CAN 遥测（28.55s 后优雅退出并移交 Scene 2 示波器）
     const teleFadeOut = isPinch ? 1 - smoothstep(28.55, 29.25, t) : 1;
     tele.leftAlpha = 0.35 * teleFadeOut;
     tele.rightAlpha = 0.34 * teleFadeOut;
@@ -618,8 +601,8 @@ export function renderAct1SiliconGenesis(ctx, state) {
     tele.kd = 2.45;
     tele.elecHz = isPinch ? lerp(8.0, 1.0, smoothstep(27.1, 28.6, t)) : 8.6;
     tele.waveReveal = teleFadeOut;
-    tele.stateLabel = isPinch ? 'XY_REDIRECT' : formP < 0.95 ? 'CONV_LOCK' : 'POLICY_CONV';
-    tele.stateColor = isPinch ? PALETTE.ledGreen : formP < 0.95 ? PALETTE.eyeGold : PALETTE.ledGreen;
+    tele.stateLabel = isPinch ? 'XY_REDIRECT' : t < 18.25 ? 'CONV_LOCK' : 'POLICY_CONV';
+    tele.stateColor = isPinch ? PALETTE.ledGreen : t < 18.25 ? PALETTE.eyeGold : PALETTE.ledGreen;
     tele.scrollRate = isPinch ? 6.0 : 17.5;
     tele.torqueScale = isPinch ? 0.2 : 1.68;
     tele.rlEpisode = lerp(1, 1024, clamp((t - 16.15) / 10.9, 0, 1));
@@ -629,7 +612,7 @@ export function renderAct1SiliconGenesis(ctx, state) {
     tele.redirectMode = isPinch;
   }
 
-  // === 4. 克制隐喻四角星水印 (顶部安全留白 y = 94px) ===
+  // 5. 顶部安全留白克制隐喻水印 (y = 94px)
   const protA = smoothstep(2.10, 2.55, t) * (1 - smoothstep(3.55, 3.95, t));
   if (protA > 0.01) {
     drawStarGlyphWord(ctx, 'PROTECTI✦N', cx, 94, {
@@ -674,7 +657,6 @@ export function renderAct1SiliconGenesis(ctx, state) {
     });
   }
 
-  // === 5. 静默外围 FOC / CAN-FD 具身控制遥测轨 ===
   if (tele.leftAlpha > 0.01 || tele.rightAlpha > 0.01) {
     drawFocCanTelemetry(ctx, w, h, t, beat, tele);
   }

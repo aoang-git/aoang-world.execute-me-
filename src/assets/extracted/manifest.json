@@ -81,38 +81,26 @@
       "url": "/src/assets/extracted/neon_cat_lineart.json",
       "source": "assets/concepts/neon_cat_lineart.png"
     },
-    "scene1_walk_motion": {
-      "key": "scene1_walk_motion",
-      "type": "motion_cloud_bin",
-      "url": "/src/assets/extracted/scene1_walk_motion.bin",
-      "frameCount": 40,
-      "fps": 6.5,
-      "particleCount": 19000,
-      "eyeMagCount": 0,
-      "eyeGoldCount": 0,
-      "starPeakCount": 0,
-      "bytes": 6080032,
-      "source": "scene1_walk_lookback.mp4"
-    },
-    "scene1_squat_motion": {
-      "key": "scene1_squat_motion",
-      "type": "motion_cloud_bin",
-      "url": "/src/assets/extracted/scene1_squat_motion.bin",
-      "frameCount": 47,
-      "fps": 6.5,
-      "particleCount": 22000,
-      "eyeMagCount": 260,
-      "eyeGoldCount": 260,
-      "starPeakCount": 520,
-      "bytes": 8272032,
-      "source": "scene1_squat_dark.mp4"
-    },
     "scene1_point_cloud": {
       "key": "scene1_point_cloud",
       "type": "point_cloud",
       "url": "/src/assets/extracted/scene1_point_cloud.json",
       "count": 24000,
       "source": "scene1_point_dark.jpg"
+    },
+    "scene1_walk_cloud": {
+      "key": "scene1_walk_cloud",
+      "type": "point_cloud",
+      "url": "/src/assets/extracted/scene1_walk_cloud.json",
+      "count": 24000,
+      "source": "scene1_walk_dark.jpg"
+    },
+    "scene1_squat_cloud": {
+      "key": "scene1_squat_cloud",
+      "type": "point_cloud",
+      "url": "/src/assets/extracted/scene1_squat_cloud.json",
+      "count": 24000,
+      "source": "scene1_squat_dark.jpg"
     }
   }
 }
