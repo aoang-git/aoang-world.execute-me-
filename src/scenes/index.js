@@ -56,13 +56,11 @@ export function renderMasterFrame(ctx, state) {
   if (isLidarClimax || isNeonDarkroomAct5) {
     glitchIntensity = 0;
   } else if (act.id === 'act5_polarity_timeout') {
-    glitchIntensity = smoothstep(111.0, 118.2, t) * (0.28 + beat.pulse * 0.48);
+    glitchIntensity = smoothstep(111.5, 118.2, t) * (0.12 + beat.pulse * 0.18);
   } else if (act.id === 'act6_kinematic_recompile') {
     if (t < 133.20) {
-      // Scene 6A (`118.36–133.20s`): delicate controlled instability during lattice chaos, easing to 0 for crisp Gemini `✦` reveal (`130.8–133.2s`)
-      const logoQuiet = 1 - smoothstep(130.60, 131.25, t);
-      const chaosRamp = smoothstep(121.0, 129.5, t);
-      glitchIntensity = (0.04 + (0.10 + beat.pulse * 0.16) * chaosRamp) * logoQuiet;
+      // Scene 6A (`118.36–133.20s`): zero 60Hz post-FX strobe; unstable light lines are smoothly controlled inside `vectorLatentSpace.js`
+      glitchIntensity = 0;
     } else {
       glitchIntensity = 0.18 + beat.pulse * 0.42 + smoothstep(158.8, 162.6, t) * 0.45;
     }
