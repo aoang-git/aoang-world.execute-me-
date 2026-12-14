@@ -16,6 +16,9 @@ const EMPTY_ASSETS = Object.freeze({
   stardust_portrait: null,
   stardust_chair: null,
   stardust_sprint: null,
+  scene1_walk_motion: null,
+  scene1_squat_motion: null,
+  scene1_point_cloud: null,
   fisheye_crt_contours: null,
   lidar_room_1: null,
   lidar_room_2: null,
@@ -85,6 +88,40 @@ function isValidNeonLineart(data) {
   );
 }
 
+function parseMotionCloudBin(arrayBuffer) {
+  if (!arrayBuffer || arrayBuffer.byteLength < 32) return null;
+  const view = new DataView(arrayBuffer);
+  const magic =
+    String.fromCharCode(view.getUint8(0), view.getUint8(1), view.getUint8(2), view.getUint8(3));
+  if (magic !== 'SDMC') return null;
+  const version = view.getUint16(4, true);
+  const fps = view.getUint16(6, true);
+  const frameCount = view.getUint16(8, true);
+  const particleCount = view.getUint16(10, true);
+  const aspect = view.getFloat32(12, true);
+  const minX = view.getFloat32(16, true);
+  const maxX = view.getFloat32(20, true);
+  const minY = view.getFloat32(24, true);
+  const maxY = view.getFloat32(28, true);
+
+  const expectedBytes = 32 + frameCount * particleCount * 8;
+  if (arrayBuffer.byteLength < expectedBytes || frameCount <= 0 || particleCount <= 0) return null;
+
+  return {
+    type: 'motion_cloud_bin',
+    version,
+    fps,
+    frameCount,
+    particleCount,
+    duration: frameCount / Math.max(1, fps),
+    aspect,
+    bbox: { minX, maxX, minY, maxY },
+    // 零拷贝视图：Int16 (步长4 -> x,y) + Uint8 (步长8 -> +4,+5,+6,+7 为 r,g,b,a)
+    i16: new Int16Array(arrayBuffer, 32),
+    u8: new Uint8Array(arrayBuffer, 32),
+  };
+}
+
 async function preloadDeterministicImage(url) {
   if (typeof Image === 'undefined') return null;
   try {
@@ -149,6 +186,12 @@ export async function loadExtractedAssets(manifestUrl = '/src/assets/extracted/m
         try {
           const itemRes = await fetch(meta.url, { cache: 'no-store' });
           if (!itemRes.ok) return;
+          if (meta.type === 'motion_cloud_bin') {
+            const buf = await itemRes.arrayBuffer();
+            const parsed = parseMotionCloudBin(buf);
+            if (parsed) loaded[key] = parsed;
+            return;
+          }
           const payload = await itemRes.json();
           if (meta.type === 'point_cloud' && isValidPointCloud(payload)) {
             loaded[key] = payload;

@@ -80,6 +80,33 @@
       "type": "neon_lineart",
       "url": "/src/assets/extracted/neon_cat_lineart.json",
       "source": "assets/concepts/neon_cat_lineart.png"
+    },
+    "scene1_walk_motion": {
+      "key": "scene1_walk_motion",
+      "type": "motion_cloud_bin",
+      "url": "/src/assets/extracted/scene1_walk_motion.bin",
+      "frameCount": 74,
+      "fps": 12,
+      "particleCount": 17000,
+      "bytes": 10064032,
+      "source": "scene1_walk_lookback.mp4"
+    },
+    "scene1_squat_motion": {
+      "key": "scene1_squat_motion",
+      "type": "motion_cloud_bin",
+      "url": "/src/assets/extracted/scene1_squat_motion.bin",
+      "frameCount": 84,
+      "fps": 12,
+      "particleCount": 17000,
+      "bytes": 11424032,
+      "source": "scene1_squat_pickup.mp4"
+    },
+    "scene1_point_cloud": {
+      "key": "scene1_point_cloud",
+      "type": "point_cloud",
+      "url": "/src/assets/extracted/scene1_point_cloud.json",
+      "count": 22000,
+      "source": "scene1_point_upleft.png"
     }
   }
 }
