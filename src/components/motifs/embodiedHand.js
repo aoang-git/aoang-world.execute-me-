@@ -24,6 +24,7 @@ import {
 import { drawStarSpark, stampGlow } from '../opticalDarkroom.js';
 import { getExtractedAssets, quantizeRgbToHex } from '../../engine/assets.js';
 import { drawExtractedCloudHologram } from './pointCloudRenderer.js';
+import { renderLidarExecutionScene } from '../kit/lidarScanner.js';
 import { createCamera3D } from '../kit/rig3d.js';
 import {
   drawMocapStudioBackdrop,
@@ -665,31 +666,17 @@ function drawEmbodiedHand(ctx, w, h, t, beat, reachProgress, fadeOut = 0, assets
 export function renderAct7PidParadox(ctx, state) {
   const { w, h, t, beat, assets } = state;
 
-  const calmReveal = smoothstep(163.2, 165.6, t);
-  const portraitFade = smoothstep(164.2, 166.4, t) * (1 - smoothstep(176.2, 178.4, t));
-  const handReach = smoothstep(176.6, 189.0, t);
-
-  drawPidHeartbeatAndAlgebraLove(ctx, w, h, t, beat, calmReveal);
-
-  if (portraitFade > 0.01 && assets?.gemini_portrait) {
-    drawExtractedCloudHologram(ctx, assets.gemini_portrait, {
-      cx: w * 0.5,
-      cy: h * 0.43,
-      t,
-      beat,
-      scaleXY: 280,
-      alpha: portraitFade * 0.92,
-      scatter: (1 - smoothstep(164.2, 166.8, t)) * 0.45,
-      dissolve: smoothstep(176.2, 178.4, t),
-      rx: Math.sin(t * 0.42) * 0.04,
-      ry: Math.sin(t * 0.36) * 0.09,
-      bottomFadeStart: 0.72,
-      warmTint: 0.35,
-    });
+  // V5.2 延续 Scene 6B LiDAR 高潮（161.58s–166.00s）与 2:46–2:57.5 扫描逐件消隐至纯黑虚空孤身 Gemini 娘
+  if (t < 177.50) {
+    renderLidarExecutionScene(ctx, state);
+    return;
   }
 
+  const calmReveal = smoothstep(177.50, 179.10, t);
+  const handReach = smoothstep(177.50, 189.0, t);
+
+  drawPidHeartbeatAndAlgebraLove(ctx, w, h, t, beat, calmReveal);
   drawEmbodiedHand(ctx, w, h, t, beat, handReach, 0, assets);
-  drawOpticalLowPassWipe(ctx, w, h, t);
 }
 
 /**

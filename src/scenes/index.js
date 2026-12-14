@@ -33,8 +33,8 @@ export function renderMasterFrame(ctx, state) {
   ctx.save();
   ctx.clearRect(0, 0, w, h);
 
-  // 1. 80% 深空光学暗场（Act I、Act II、Act V Scene 5A+5B 暗室霓虹及 Act VI LiDAR 高潮拥有专属纯黑暗场，跳过通用暗室基底）
-  const isLidarClimax = t >= 147.66 && t < 163.48;
+  // 1. 80% 深空光学暗场（Act I、Act II、Act V Scene 5A+5B 暗室霓虹及 Act VI–VII LiDAR 高潮/消隐段拥有专属纯黑暗场，跳过通用暗室基底）
+  const isLidarClimax = t >= 147.66 && t < 177.50;
   const isGeminiCosmosSolo = t >= 131.35 && t < 147.66;
   const isNeonDarkroomAct5 = t >= 88.82 && t < 111.05;
   const dawnAmount = act.id === 'act8_embodied_horizon' ? smoothstep(193.5, 204.5, t) : 0;
@@ -65,9 +65,11 @@ export function renderMasterFrame(ctx, state) {
 
   const crtCollapse = t >= 208.8 ? smoothstep(208.8, 211.2, t) : 0;
 
+  const lidarVignette = isLidarClimax ? 0.22 * (1 - smoothstep(171.5, 175.2, t)) : 0;
+
   drawOpticalPostFx(ctx, w, h, frame, t, {
-    grainAlpha: isLidarClimax ? 0.018 : isGeminiCosmosSolo ? 0.015 : isNeonDarkroomAct5 ? 0.020 : 0.03,
-    vignetteStrength: isLidarClimax ? 0.22 : isGeminiCosmosSolo ? 0.0 : isNeonDarkroomAct5 ? 0.24 : act.id === 'act8_embodied_horizon' ? 0.36 : 0.48,
+    grainAlpha: isLidarClimax ? 0.016 : isGeminiCosmosSolo ? 0.015 : isNeonDarkroomAct5 ? 0.020 : 0.03,
+    vignetteStrength: isLidarClimax ? lidarVignette : isGeminiCosmosSolo ? 0.0 : isNeonDarkroomAct5 ? 0.24 : act.id === 'act8_embodied_horizon' ? 0.36 : 0.48,
     glitchIntensity,
     crtCollapse,
   });

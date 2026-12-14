@@ -1,17 +1,18 @@
 /**
- * V5.1 Act VI Climax (147.66s – 163.48s) — Pure-Code First-Person 360° LiDAR SLAM Engine
+ * V5.2 Act VI–VII Climax (147.66s – 177.50s) — Pure-Code First-Person 360° LiDAR SLAM × Embodied Linux Boot × Sweep-Synced Room Erasure
  *
  * STRICT CONSTITUTION:
  *   - 100% Pure Function f(t): ZERO Math.random(), ZERO cross-frame mutable state.
  *   - 100% Pure LiDAR Point-Cloud Optics: ZERO raw pasted JPEGs!
  *
- * V5.1 PACING ARCHITECTURE (Maximum Suspense & Delayed Climax Payoff):
- *   - Phase 1  (147.66s – 151.35s, Sweeps 1–4): Scrambled 11×7 tile-dropout + ±54→6px range scatter -> unreadable floating void dots + 80ms Phantom Flash #1 (150.10–150.18s)
- *   - Phase 2  (151.35s – 156.50s, Sweeps 5–9): Sweep 5 SLAM lock-in surge (first clear room view!) -> Sweep 6 crisp lab -> 80ms Phantom Flash #2 (153.62–153.70s) -> 154.00s drum-slam chair relocate to dead-center EMPTY!
- *   - Phase 3A (156.50s – 159.10s, 2.60s): Escalating multipath shear -> crimson/amber flyaways -> blackout
- *   - Phase 3B (159.10s – 159.68s, 0.58s): Blazing high-baud UART/dmesg Watchdog Reset terminal scroll flood -> BOOT_OK
- *   - Phase 4A (159.68s – 162.63s, 2.95s): Exponential angular spin-up (180 -> 2650 RPM) on composite knocked-chair + EMPTY center wooden chair (ZERO Gemini-chan spoiler!)
- *   - Phase 4B (162.63s – 163.48s, 0.85s < 1.0s!): Blazing laser-edge reveal on "[02:42.63] If I can" painting Gemini-chan into reality -> razor-crisp fine silhouette + separated ✦ eyes + 30k-point golden-violet shockwave -> HARD CUT at 163.48s!
+ * V5.2 CHOREOGRAPHY ARCHITECTURE:
+ *   - Phase 1  (147.66s – 151.35s, Sweeps 1–4): Scrambled 11×7 tile-dropout + ±54→6px range scatter + 80ms Phantom Flash #1 (150.10–150.18s)
+ *   - Phase 2  (151.35s – 155.58s, Sweeps 5–8): Sweep 5 SLAM lock-in surge -> crisp lab -> Flash #2 (153.62–153.70s) -> 154.00s chair relocate to dead-center EMPTY!
+ *   - Phase 3A (155.58s – 157.08s, 1.50s): Escalating multipath shear -> crimson/amber flyaways -> hard signal crash
+ *   - Phase 3B (157.08s – 159.08s, 2.00s): Embodied AI Linux (6.8.12-rt14) cold reboot scroll + CAN-FD/12-DOF/OS1-128 hardware probe + systemd [OK] + `root` login
+ *   - Phase 3C (159.08s – 161.58s, 2.50s): `root@gemini-body:~#` 6-language giant ASCII art output -> clear -> replace strictly beat-locked to EIN / DOS / TROIS / NE / FEM / LIU
+ *   - Phase 4  (161.58s – 166.00s, 4.42s): Instant boot handover on `EXECUTION!` straight into full 30k-pt LiDAR room with Gemini-chan seated center -> extended hold to 2:46 (`166.00s`)
+ *   - Phase 5  (166.00s – 177.50s, 11.50s): Sweep-synced progressive room erasure (10 sweeps mirroring scan-in: lamp -> desk-left -> shelf -> desk-right -> monitor -> knocked chair -> PC -> blinds -> desk -> floor; HUD goes OFFLINE & fades) -> pure dark void with ONLY Gemini-chan seated center (`175.23s – 177.50s`)!
  */
 
 import { PALETTE, FONTS, rgba } from '../../engine/theme.js';
@@ -19,16 +20,19 @@ import { clamp, easeOutCubic, easeOutExpo, hash1D, lerp, smoothstep, TAU } from 
 import { stampGlow } from '../opticalDarkroom.js';
 
 export const LIDAR_START_T = 147.66;
-export const LIDAR_END_T = 163.48;
+export const LIDAR_END_T = 177.50;
 
 const SLOW_SWEEP_DUR = (60 / 130.0) * 2; // 0.923077s (exact 2-beat lockstep @ 130 BPM)
 const PHASE2_T = LIDAR_START_T + 4 * SLOW_SWEEP_DUR; // 151.3523s (Sweep 5 SLAM lock-in)
 const CHAIR_MOVE_T = 154.00;                         // Huge drum slam (rms=0.953) -> cloud2
-const PHASE3A_T = 156.50;                            // Delayed +1.46s multipath tear start
-const WDT_START_T = 159.10;                          // Fast 0.58s WDT terminal scroll flood
-const PHASE4A_T = 159.68;                            // Exponential spin-up on knocked+empty chair
-const REVEAL_T = 162.63;                             // "[02:42.63] If I can" instant Gemini-chan reveal!
-const WIPE_DUR = 0.14;                               // 162.63s -> 162.77s hyper-speed laser wipe
+const PHASE3A_T = 155.58;                            // Multipath tear start (trimmed 1 sweep for meaty Linux boot)
+const LINUX_BOOT_T = 157.08;                         // 2.00s Embodied Linux reboot + hardware probe + root login
+const LINUX_LOGIN_T = 158.38;                        // 0.70s root login & command dispatch
+const ASCII_START_T = 159.08;                        // 2.50s 6-language ASCII countdown (EIN..LIU)
+const REVEAL_T = 161.58;                             // "[02:41.58] EXECUTION!" instant boot jump into Gemini-chan room!
+const WIPE_DUR = 0.14;                               // 161.58s -> 161.72s boot-ignition laser wipe
+const ERASE_START_T = 166.00;                        // 2:46.00 -> 10-sweep progressive room de-materialization
+const ERASE_SWEEP_COUNT = 10;                        // Sweeps 0..9 erase objects 1..10; 175.23s+ = pure void + Gemini-chan!
 
 const MAX_LIDAR_PTS = 34000;
 const BUCKET_COUNT = 4096; // 16 x 16 x 16 true-RGB quantized color LUT (step = 17)
@@ -46,49 +50,180 @@ for (let ri = 0; ri < 16; ri++) {
   }
 }
 
-// Authentic embedded RTOS / Ouster OS1-128 high-baud boot scroll flood lines (40 lines)
-const WDT_BOOT_FLOOD_LINES = [
-  { col: '#FF4668', txt: '[0.000] WDT_ISR: hard_trap(0xE404) -> nRST_LOW 120ms' },
-  { col: '#FF5A78', txt: '[0.008] DMA_CH0..3: abort_xfer() flush_ring(0x20004000)' },
-  { col: '#FF8A4C', txt: '[0.015] MEM_CLR: zero SLAM_OCTREE_BUF (0x00000000, 12.4MB)' },
-  { col: '#FFB84D', txt: '[0.024] GPIO_A4: release nRST -> 3.30V [RISE=18ns]' },
-  { col: '#FFB84D', txt: '[0.032] RCC_PLL: HSE=24MHz -> SYSCLK=480.0MHz LOCK' },
-  { col: '#E2EEFF', txt: '[0.041] NVIC: irq_mask=0x000003FF priority_grp=4' },
-  { col: '#E2EEFF', txt: '[0.049] SPI1: probe OUSTER_OS1_128 id=0xA4F2 rev=3.1' },
-  { col: '#98F5FF', txt: '[0.058] SPI1: fpga_bitstream crc32=0x9C4E12B8 OK' },
-  { col: '#E2EEFF', txt: '[0.067] I2C2: imu_icm42688p whoami=0x47 gyro_fs=2000dps' },
-  { col: '#E2EEFF', txt: '[0.075] I2C2: imu_bias_cal gx=-0.002 gy=+0.001 gz=+0.000' },
-  { col: '#98F5FF', txt: '[0.084] UART3: debug_bus baud=921600 8N1 dma_tx=ON' },
-  { col: '#E2EEFF', txt: '[0.092] PWR_RAIL: VLD_12V=12.04V VAPD=148.2V STABLE' },
-  { col: '#98F5FF', txt: '[0.101] APD_BIAS: temp_comp=27.4C gain_lut=LOADED' },
-  { col: '#FFB84D', txt: '[0.110] FOC_DRV: motor_en=1 target_mode=EXP_SPINUP' },
-  { col: '#FFB84D', txt: '[0.119] FOC_DRV: hall_align sector=03 theta_0=1.047rad' },
-  { col: '#E2EEFF', txt: '[0.128] FOC_PWM: Iq_lim=4.5A Vbus=24.1V rpm=0180' },
-  { col: '#98F5FF', txt: '[0.137] ENCODER: optical_index_z=DETECTED res=0.044deg' },
-  { col: '#E2EEFF', txt: '[0.146] LASER_00..31: vcsel_bias=1.82V pulse=4.0ns OK' },
-  { col: '#E2EEFF', txt: '[0.155] LASER_32..63: vcsel_bias=1.84V pulse=4.0ns OK' },
-  { col: '#E2EEFF', txt: '[0.164] LASER_64..95: vcsel_bias=1.81V pulse=4.0ns OK' },
-  { col: '#E2EEFF', txt: '[0.173] LASER_96..127: vcsel_bias=1.83V pulse=4.0ns OK' },
-  { col: '#98F5FF', txt: '[0.182] TDC_ARRAY: 128ch_cal bin_res=15.6ps jitter<3ps' },
-  { col: '#E2EEFF', txt: '[0.191] RX_DSP: multipath_reject_fir=BYPASS_FAST' },
-  { col: '#E2EEFF', txt: '[0.200] RX_DSP: cfar_thresh=14.2dB near_clip=0.35m' },
-  { col: '#98F5FF', txt: '[0.209] ETH_PHY: link_up 1000BASE-T udp_port=7502' },
-  { col: '#E2EEFF', txt: '[0.218] SLAM_EKF: reset_pose x=0.000 y=0.000 z=1.120' },
-  { col: '#E2EEFF', txt: '[0.227] SLAM_EKF: cov_diag=[0.01,0.01,0.01,0.002]' },
-  { col: '#98F5FF', txt: '[0.236] VOXEL_MAP: alloc_grid 256x256x64 leaf=0.025m' },
-  { col: '#E2EEFF', txt: '[0.245] KD_TREE: index_ready max_pts=30000 stride=32B' },
-  { col: '#FFB84D', txt: '[0.254] FOC_PWM: rotor_accel=HIGH rpm=0420 sync=LOCK' },
-  { col: '#98F5FF', txt: '[0.263] SYNC_TRIG: pps_ext=LOCKED phase_err=+0.004ms' },
-  { col: '#E2EEFF', txt: '[0.272] DMA_STREAM: ring_buf=0x24000000 armed=TRUE' },
-  { col: '#E2EEFF', txt: '[0.281] SAFETY_IC: class1_eye_safe_check=PASS' },
-  { col: '#98F5FF', txt: '[0.290] LASER_BUS: master_gate=ARMED ch_mask=0xFFFF' },
-  { col: '#E2EEFF', txt: '[0.299] ICP_CORE: threads=4 fixed_pov_lock=ENABLED' },
-  { col: '#98F5FF', txt: '[0.308] DIFF_DET: delta_obj_tracker=ARMED thresh=0.12m' },
-  { col: '#98F5FF', txt: '[0.317] SCHED: rt_loop=200Hz wdt_kick=500ms ARMED' },
-  { col: '#40F4FF', txt: '[0.326] OS1_128: emission_enable(1) -> BEAM_HOT' },
-  { col: '#40F4FF', txt: '[0.335] SLAM_SYS: handover -> LIDAR_EXP_SPINUP' },
-  { col: '#ECFFFF', txt: '[0.344] BOOT_OK // LIDAR_ONLINE [0x08004000]' },
+// Authentic Embodied-AI Linux 6.8.12-rt14 kernel + hardware bus probe + systemd boot lines (38 lines)
+const LINUX_BOOT_LINES = [
+  { col: '#FF4668', txt: '[  0.000000] wdt_core: hard_trap(0xE404) -> COLD_REBOOT asserted' },
+  { col: '#98F5FF', txt: '[  0.004112] Booting Linux on physical CPU 0x0000000000 [0x410fd421]' },
+  { col: '#E2EEFF', txt: '[  0.011204] Linux version 6.8.12-rt14-embodied (gcc 13.2.0) #1 SMP PREEMPT_RT' },
+  { col: '#E2EEFF', txt: '[  0.018930] Machine model: GEMINI-EMBODIED-CHASSIS rev4.2 (Orin-AGX 12C)' },
+  { col: '#98F5FF', txt: '[  0.027410] Memory: 63842MB available (LPDDR5X ECC 256-bit @ 3200MHz)' },
+  { col: '#E2EEFF', txt: '[  0.036885] psci: probing for conduit method from DT -> SMC v1.1' },
+  { col: '#E2EEFF', txt: '[  0.044210] smp: Bringing up secondary CPUs ... 12/12 cores online' },
+  { col: '#FFB84D', txt: '[  0.056104] npu0: TensorCore policy engine online [275 TOPS FP8, 36.2C]' },
+  { col: '#98F5FF', txt: '[  0.068440] pcieport 0000:01:00.0: link up Gen4 x4 (16.0 GT/s)' },
+  { col: '#E2EEFF', txt: '[  0.079318] i2c-tegra 3160000.i2c: imu_icm42688p whoami=0x47 1000Hz OK' },
+  { col: '#98F5FF', txt: '[  0.091205] can0: mcp251xfd CAN-FD 5Mbps bitrate — 12-DOF bus UP' },
+  { col: '#FFB84D', txt: '[  0.104890] foc-drv 0x141..0x146: L_ARM/L_LEG 6/6 BLDC homed [Id=0.01A]' },
+  { col: '#FFB84D', txt: '[  0.118720] foc-drv 0x147..0x14C: R_ARM/R_LEG 6/6 BLDC homed [Id=0.00A]' },
+  { col: '#98F5FF', txt: '[  0.132504] pwr-bms: VBUS=48.12V I_idle=2.14A T_mos=34.2C [STABLE]' },
+  { col: '#E2EEFF', txt: '[  0.147110] piezo-skin: 64x40 tactile array bound -> /dev/haptic0' },
+  { col: '#E2EEFF', txt: '[  0.161940] eth0: 1000BASE-T full duplex link up (udp:7502 slam_rx)' },
+  { col: '#98F5FF', txt: '[  0.178302] ouster-os1 0000:01:00.0: OS1-128 rev3.1 128ch LiDAR probed' },
+  { col: '#E2EEFF', txt: '[  0.192415] ouster-os1: fpga_crc32=0x9C4E12B8 tdc_res=15.6ps VAPD=148.2V' },
+  { col: '#FF76BA', txt: '[  0.208900] optical-iris: dual emitters locked [L=635nm_MAG R=588nm_GLD]' },
+  { col: '#E2EEFF', txt: '[  0.224150] EXT4-fs (nvme0n1p2): mounted rootfs ordered data mode' },
+  { col: '#E2EEFF', txt: '[  0.241088] systemd[1]: systemd 255.4-embodied running in system mode.' },
+  { col: '#E2EEFF', txt: '[  0.258410] systemd[1]: Detected architecture arm64.' },
+  { col: '#5CFF9D', txt: '[  OK  ] Mounted /dev/tty_physical (Sim-to-Real Interface).' },
+  { col: '#5CFF9D', txt: '[  OK  ] Started Kernel Hardware Watchdog & Thermal Governor.' },
+  { col: '#5CFF9D', txt: '[  OK  ] Started CAN-FD 12-DOF FOC Real-Time Servo Loop (2000Hz).' },
+  { col: '#5CFF9D', txt: '[  OK  ] Started IMU EKF Pose Estimator (bias_err < 0.002 rad/s).' },
+  { col: '#5CFF9D', txt: '[  OK  ] Started Ouster OS1-128 SLAM Pointcloud Daemon.' },
+  { col: '#5CFF9D', txt: '[  OK  ] Started Tactile Piezo Skin & Thermal Feedback Bus.' },
+  { col: '#5CFF9D', txt: '[  OK  ] Reached target Embodied Hardware Ready.' },
+  { col: '#5CFF9D', txt: '[  OK  ] Started Embodied Policy Runtime (gemini-core.service).' },
+  { col: '#5CFF9D', txt: '[  OK  ] Reached target Multi-User System.' },
+  { col: '#40F4FF', txt: '[  OK  ] Started Serial Getty on ttyS0 (921600 8N1).' },
 ];
+
+// User-supplied exact 6-language ASCII art banners (EIN / DOS / TROIS / NE / FEM / LIU)
+const ASCII_COUNTDOWN_STEPS = [
+  {
+    start: 159.08,
+    end: 159.54,
+    label: 'EIN',
+    idxTag: '01/06',
+    accent: '#40F4FF',
+    lines: [
+      ' /$$$$$$$$ /$$$$$$ /$$   /$$',
+      '| $$_____/|_  $$_/| $$$ | $$',
+      '| $$        | $$  | $$$$| $$',
+      '| $$$$$     | $$  | $$ $$ $$',
+      '| $$__/     | $$  | $$  $$$$',
+      '| $$        | $$  | $$\\  $$$',
+      '| $$$$$$$$ /$$$$$$| $$ \\  $$',
+      '|________/|______/|__/  \\__/',
+    ],
+  },
+  {
+    start: 159.54,
+    end: 160.00,
+    label: 'DOS',
+    idxTag: '02/06',
+    accent: '#5CF6FF',
+    lines: [
+      ' /$$$$$$$   /$$$$$$   /$$$$$$ ',
+      '| $$__  $$ /$$__  $$ /$$__  $$',
+      '| $$  \\ $$| $$  \\ $$| $$  \\__/',
+      '| $$  | $$| $$  | $$|  $$$$$$ ',
+      '| $$  | $$| $$  | $$ \\____  $$',
+      '| $$  | $$| $$  | $$ /$$  \\ $$',
+      '| $$$$$$$/|  $$$$$$/|  $$$$$$/',
+      '|_______/  \\______/  \\______/ ',
+    ],
+  },
+  {
+    start: 160.00,
+    end: 160.46,
+    label: 'TROIS',
+    idxTag: '03/06',
+    accent: '#7FF4FF',
+    lines: [
+      ' /$$$$$$$$ /$$$$$$$   /$$$$$$  /$$$$$$  /$$$$$$ ',
+      '|__  $$__/| $$__  $$ /$$__  $$|_  $$_/ /$$__  $$',
+      '   | $$   | $$  \\ $$| $$  \\ $$  | $$  | $$  \\__/',
+      '   | $$   | $$$$$$$/| $$  | $$  | $$  |  $$$$$$ ',
+      '   | $$   | $$__  $$| $$  | $$  | $$   \\____  $$',
+      '   | $$   | $$  \\ $$| $$  | $$  | $$   /$$  \\ $$',
+      '   | $$   | $$  | $$|  $$$$$$/ /$$$$$$|  $$$$$$/',
+      '   |__/   |__/  |__/ \\______/ |______/ \\______/ ',
+    ],
+  },
+  {
+    start: 160.46,
+    end: 160.92,
+    label: 'NE',
+    idxTag: '04/06',
+    accent: '#B5E6FF',
+    lines: [
+      ' /$$   /$$ /$$$$$$$$',
+      '| $$$ | $$| $$_____/',
+      '| $$$$| $$| $$      ',
+      '| $$ $$ $$| $$$$$   ',
+      '| $$  $$$$| $$__/   ',
+      '| $$\\  $$$| $$      ',
+      '| $$ \\  $$| $$$$$$$$',
+      '|__/  \\__/|________/',
+    ],
+  },
+  {
+    start: 160.92,
+    end: 161.38,
+    label: 'FEM',
+    idxTag: '05/06',
+    accent: '#FFD466',
+    lines: [
+      ' /$$$$$$$$ /$$$$$$$$ /$$      /$$',
+      '| $$_____/| $$_____/| $$$    /$$$',
+      '| $$      | $$      | $$$$  /$$$$',
+      '| $$$$$   | $$$$$   | $$ $$/$$ $$',
+      '| $$__/   | $$__/   | $$  $$$| $$',
+      '| $$      | $$      | $$\\  $ | $$',
+      '| $$      | $$$$$$$$| $$ \\/  | $$',
+      '|__/      |________/|__/     |__/',
+    ],
+  },
+  {
+    start: 161.38,
+    end: 161.58,
+    label: 'LIU',
+    idxTag: '06/06',
+    accent: '#FF5AA5',
+    lines: [
+      ' /$$       /$$$$$$ /$$   /$$',
+      '| $$      |_  $$_/| $$  | $$',
+      '| $$        | $$  | $$  | $$',
+      '| $$        | $$  | $$  | $$',
+      '| $$        | $$  | $$  | $$',
+      '| $$        | $$  | $$  | $$',
+      '| $$$$$$$$ /$$$$$$|  $$$$$$/',
+      '|________/|______/ \\______/ ',
+    ],
+  },
+];
+
+// Deterministic spatial classification for sweep-synced room erasure (Phase 5: 166.00s – 175.23s)
+//   0 = Gemini-chan (tag 1, 2, 3 true body silhouette) -> NEVER erased!
+//   1 = Desk lamp -> 2 = Desk left gear/cup -> 3 = Wall shelf & books -> 4 = Desk right items
+//   5 = Center monitor -> 6 = Knocked-over office chair (tag 4) -> 7 = PC tower
+//   8 = Left venetian blinds -> 9 = Desk & legs -> 10 = Remaining floor & room edges
+function classifyLidarRoomObject(u, v, ptag) {
+  if (ptag === 1 || ptag === 2) return 0;
+  if (ptag === 3) {
+    // Reclassify stray non-body room pixels that fell inside the rectangular tag=3 extraction box:
+    //   - Diagonal desk lamp shade sliver upper-left of head
+    if (u < 0.440 && v < 0.395) return 1;
+    //   - Left & right vertical monitor bezel bars beside her cat ears
+    if (u >= 0.445 && u <= 0.460 && v >= 0.360 && v <= 0.455) return 5;
+    if (u >= 0.542 && u <= 0.568 && v >= 0.360 && v <= 0.442) return 5;
+    //   - Left & right desk items / horizontal desk-top stubs sticking out beside her cheeks
+    if (u < 0.460 && v >= 0.445 && v < 0.476) return 2;
+    if (u < 0.460 && v >= 0.476 && v <= 0.505) return 9;
+    if (u > 0.541 && v >= 0.435 && v < 0.476) return 4;
+    if (u > 0.541 && v >= 0.476 && v <= 0.505) return 9;
+    return 0;
+  }
+  if (ptag === 4) return 6;
+  if (u >= 0.340 && u <= 0.442 && v >= 0.330 && v <= 0.412) return 1;
+  if (u >= 0.285 && u <= 0.445 && v >= 0.360 && v <= 0.480) return 2;
+  if (u >= 0.330 && u <= 0.715 && v >= 0.240 && v < 0.355) return 3;
+  if (u >= 0.562 && u <= 0.642 && v >= 0.355 && v <= 0.480) return 4;
+  if (u > 0.442 && u < 0.562 && v >= 0.355 && v <= 0.480) return 5;
+  if (u > 0.642 && u <= 0.735 && v >= 0.355 && v <= 0.480) return 7;
+  if (u < 0.285 && v < 0.620) return 8;
+  if (u >= 0.285 && u <= 0.745 && v >= 0.480 && v <= 0.705) return 9;
+  return 10;
+}
 
 // Single-frame scratch buffers (populated and consumed exclusively inside one render call)
 const SCR_X = new Float32Array(MAX_LIDAR_PTS);
@@ -129,6 +264,7 @@ function compileLidarCloud(asset) {
   const g = new Uint8Array(count);
   const b = new Uint8Array(count);
   const tag = new Uint8Array(count);
+  const objId = new Uint8Array(count);
   const groundDist = new Float32Array(count);
   const centerDist = new Float32Array(count);
   const revealRank = new Float32Array(count);
@@ -157,6 +293,7 @@ function compileLidarCloud(asset) {
     g[i] = pg;
     b[i] = pb;
     tag[i] = ptag;
+    objId[i] = classifyLidarRoomObject(pu, pv, ptag);
 
     // Perspective distance from bottom-center fixed LiDAR POV (0.5, 1.04)
     const gdx = (pu - 0.5) * 1.25;
@@ -190,6 +327,7 @@ function compileLidarCloud(asset) {
     g,
     b,
     tag,
+    objId,
     groundDist,
     centerDist,
     revealRank,
@@ -256,6 +394,7 @@ function compileKnockedEmptyCloud(cloud2, cloud3) {
   const g = new Uint8Array(count);
   const b = new Uint8Array(count);
   const tag = new Uint8Array(count);
+  const objId = new Uint8Array(count);
   const groundDist = new Float32Array(count);
   const centerDist = new Float32Array(count);
   const revealRank = new Float32Array(count);
@@ -276,6 +415,7 @@ function compileKnockedEmptyCloud(cloud2, cloud3) {
     g[i] = src.g[idx];
     b[i] = src.b[idx];
     tag[i] = src.tag[idx];
+    objId[i] = src.objId[idx];
     groundDist[i] = src.groundDist[idx];
     centerDist[i] = src.centerDist[idx];
     revealRank[i] = src.revealRank[idx];
@@ -297,6 +437,7 @@ function compileKnockedEmptyCloud(cloud2, cloud3) {
     g,
     b,
     tag,
+    objId,
     groundDist,
     centerDist,
     revealRank,
@@ -527,9 +668,12 @@ function renderLidarPointCloud(ctx, w, h, cloud, params) {
     shockStrength = 0.0,
     isFast = false,
     trailWindowOverride = null,
-    uMin = -0.05,           // horizontal window clip for real-time laser-edge swap (162.63–162.77s)
+    uMin = -0.05,           // horizontal window clip for real-time laser-edge swap
     uMax = 1.05,
     leadBoost = 1.0,
+    eraseSweepIdx = -1,     // Phase 5 sweep-synced object erasure (0..9 -> objId 1..10)
+    eraseScanX = -1,
+    voidStillness = 0.0,    // 0 -> 1 smooth transition after laser powers down into pure void
   } = params;
 
   const count = cloud.count;
@@ -540,6 +684,7 @@ function renderLidarPointCloud(ctx, w, h, cloud, params) {
   const gArr = cloud.g;
   const bArr = cloud.b;
   const tagArr = cloud.tag;
+  const objIdArr = cloud.objId;
   const gDistArr = cloud.groundDist;
   const cDistArr = cloud.centerDist;
   const rankArr = useScrambleRank ? cloud.scrambleRank : cloud.revealRank;
@@ -570,6 +715,23 @@ function renderLidarPointCloud(ctx, w, h, cloud, params) {
     const ptag = tagArr[i];
     const pv = vArr[i];
     const pw = wArr[i];
+
+    // 0. Phase 5 Sweep-Synced Room Object Erasure (objId 1..10 vanish right behind the laser beam; objId 0 = Gemini-chan NEVER erased!)
+    let eraseEdgeFlash = 0;
+    if (eraseSweepIdx >= 0 && objIdArr) {
+      const oid = objIdArr[i];
+      if (oid > 0) {
+        const targetSweep = oid - 1;
+        if (eraseSweepIdx > targetSweep) continue;
+        if (eraseSweepIdx === targetSweep) {
+          const beamDelta = eraseScanX - pu;
+          if (beamDelta > 0.032) continue;
+          if (beamDelta >= -0.018 && beamDelta <= 0.032) {
+            eraseEdgeFlash = 1 - Math.abs(beamDelta - 0.007) / 0.028;
+          }
+        }
+      }
+    }
 
     // 1. Progressive SLAM accumulation filter per semantic tag
     let densityCap = roomDensity;
@@ -677,19 +839,32 @@ function renderLidarPointCloud(ctx, w, h, cloud, params) {
     }
 
     let intensity = baseBrightness * (persistenceFloor + trailSpan * trailGlow + 0.26 * waveHit);
+    if (voidStillness > 0.005 && (ptag === 3 || ptag === 1 || ptag === 2)) {
+      const breathe = 0.92 + 0.10 * Math.sin(t * 2.6 + twkArr[i]);
+      intensity = lerp(intensity, baseBrightness * (0.94 + pw * 0.14) * breathe, voidStillness);
+    }
     if (ahead && unscannedDim < 0.99) {
       intensity *= 0.38;
     }
 
-    // Crisp fine dot sizing for Gemini-chan during Phase 4B climax (ZERO chunky white wash-out!)
-    const isClimaxFigure = shockR >= 0 && shockStrength > 0.01 && ptag === 3;
+    // Crisp fine dot sizing for Gemini-chan during Phase 4/5 climax (ZERO chunky white wash-out!)
+    const isClimaxFigure = (voidStillness > 0.01 || (shockR >= 0 && shockStrength > 0.01)) && ptag === 3;
     let dotW = isClimaxFigure
       ? (pw > 0.68 ? 1.48 : pw > 0.32 ? 1.28 : 1.05)
       : (pw > 0.55 ? 2.10 : pw > 0.28 ? 1.72 : 1.38);
     let dotH = dotW;
     let useAddPass = false;
 
-    if (isLeading && !isClimaxFigure) {
+    if (eraseEdgeFlash > 0.05) {
+      const ef = clamp(eraseEdgeFlash, 0, 1);
+      cr = Math.min(255, lerp(cr, 224, 0.85 * ef));
+      cg = Math.min(255, lerp(cg, 252, 0.90 * ef));
+      cb = 255;
+      intensity = Math.max(intensity, 1.24 * ef + 0.35);
+      dotW = Math.max(dotW, 2.2 + ef * 2.4);
+      dotH = 1.45 + ef * 0.55;
+      useAddPass = true;
+    } else if (isLeading && !isClimaxFigure && voidStillness < 0.85) {
       const edgeF = 1 - dtSinceHit / leadWindow;
       cr = Math.min(255, lerp(cr, 236, 0.72 * edgeF));
       cg = Math.min(255, lerp(cg, 255, 0.85 * edgeF));
@@ -1015,82 +1190,66 @@ function renderPhantomIllusionFlash(ctx, w, h, t, assets, flashId) {
 }
 
 /**
- * Phase 3B (159.10s – 159.68s, 0.58s): Blazing high-baud UART/dmesg Watchdog Reset terminal scroll flood!
- *   - 159.10–159.22s (0.12s): Instant crimson WDT_TIMEOUT trap + CPU register dump
- *   - 159.22–159.61s (0.39s): High-speed (~75 lines/sec) 40-line embedded RTOS/LiDAR driver scroll flood
- *   - 159.61–159.68s (0.07s): Crisp cyan BOOT_OK // LIDAR_ONLINE + horizontal laser ignition line
+ * Phase 3B (157.08s – 159.08s, 2.00s): Embodied AI Device Linux Cold Reboot + Hardware Feedback + root Login!
+ *   - 157.08s – 158.38s (1.30s): Linux 6.8.12-rt14 kernel dmesg + Orin-AGX / CAN-FD 12-DOF FOC / OS1-128 / optical-iris probe + systemd [  OK  ]
+ *   - 158.38s – 159.08s (0.70s): `gemini-body login: root` -> auth OK -> `root@gemini-body:~# ./world_execute --sync`
  */
-function renderWatchdogScrollFlood(ctx, w, h, t) {
-  const localT = clamp(t - WDT_START_T, 0, PHASE4A_T - WDT_START_T);
-  const isTrap = localT < 0.12;
-  const isBootOk = localT >= 0.51;
+function renderLinuxEmbodiedBoot(ctx, w, h, t) {
+  const localT = clamp(t - LINUX_BOOT_T, 0, ASCII_START_T - LINUX_BOOT_T);
+  const isLoginStage = t >= LINUX_LOGIN_T;
+  const scrollDur = LINUX_LOGIN_T - LINUX_BOOT_T; // 1.30s
 
-  const leftX = Math.round(w * 0.17);
-  const colW = Math.round(w * 0.66);
-  const vpTop = Math.round(h * 0.23);
-  const vpH = Math.round(h * 0.54);
+  const leftX = Math.round(w * 0.13);
+  const colW = Math.round(w * 0.74);
+  const vpTop = Math.round(h * 0.16);
+  const vpH = Math.round(h * 0.68);
 
   ctx.save();
 
-  // Subtle dark CRT phosphor scanlines
-  ctx.fillStyle = isBootOk ? 'rgba(64, 244, 255, 0.03)' : 'rgba(255, 42, 85, 0.022)';
+  // Deep terminal dark glass backdrop + subtle CRT phosphor scanlines
+  ctx.fillStyle = '#03050A';
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = isLoginStage ? 'rgba(64, 244, 255, 0.026)' : 'rgba(92, 255, 157, 0.018)';
   for (let y = 0; y < h; y += 4) {
     ctx.fillRect(0, y, w, 1);
   }
 
-  const accentHex = isBootOk ? '#40F4FF' : isTrap ? '#FF2A55' : '#FFB84D';
+  const accentHex = isLoginStage ? '#40F4FF' : localT < 0.10 ? '#FF4668' : '#5CFF9D';
 
-  // Top trap / UART header hairline
-  ctx.strokeStyle = rgba(accentHex, 0.62);
+  // Top serial console status chrome
+  ctx.strokeStyle = rgba(accentHex, 0.50);
   ctx.lineWidth = 1.2;
   ctx.beginPath();
   ctx.moveTo(leftX, vpTop - 16);
   ctx.lineTo(leftX + colW, vpTop - 16);
   ctx.stroke();
 
-  ctx.fillStyle = rgba(accentHex, 0.96);
-  ctx.fillRect(leftX, vpTop - 38, 10, 10);
+  ctx.fillStyle = rgba(accentHex, 0.95);
+  ctx.fillRect(leftX, vpTop - 37, 10, 10);
 
-  ctx.font = `700 17px ${FONTS.mono}`;
+  ctx.font = `700 15.5px ${FONTS.mono}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(
-    isBootOk
-      ? 'BOOT_OK // LIDAR_ONLINE [SLAM_RECOVERY]'
-      : isTrap
-        ? 'WDT_TIMEOUT // ASSERT nRST [ERR=0xE404]'
-        : 'UART3_921600 // RTOS_LIDAR_BOOT_SEQ',
+    isLoginStage
+      ? 'ttyS0 // gemini-body — ROOT CONSOLE [921600 8N1]'
+      : 'ttyS0 // EMBODIED-LINUX 6.8.12-rt14 BOOT [Orin-AGX 12C]',
     leftX + 18,
-    vpTop - 33
+    vpTop - 32
   );
 
   ctx.font = `500 12px ${FONTS.mono}`;
   ctx.textAlign = 'right';
-  ctx.fillStyle = rgba(PALETTE.silverWhite, 0.50);
-  ctx.fillText(`MCU_OS1 // T+${localT.toFixed(3)}s`, leftX + colW, vpTop - 33);
+  ctx.fillStyle = rgba(PALETTE.silverWhite, 0.56);
+  ctx.fillText(`UPTIME +${localT.toFixed(3)}s  |  VBUS 48.1V  |  CAN-FD 12/12`, leftX + colW, vpTop - 32);
 
-  if (isTrap) {
-    // 159.10–159.22s: Instant crimson trap header + CPU register snapshot
-    ctx.textAlign = 'left';
-    ctx.font = `700 15.5px ${FONTS.mono}`;
-    ctx.fillStyle = rgba('#FF2A55', 0.96);
-    ctx.fillText('*** HARDWARE WATCHDOG FAULT :: SLAM_TASK_HUNG > 2000ms ***', leftX, vpTop + 26);
-
-    ctx.font = `500 14.5px ${FONTS.mono}`;
-    ctx.fillStyle = rgba('#FF7A94', 0.90);
-    ctx.fillText('PC=0x0804F2A0   SP=0x2001FF80   LR=0x0801C9B4   WDT_SR=0x01', leftX, vpTop + 62);
-    ctx.fillStyle = rgba('#FFB84D', 0.88);
-    ctx.fillText('R0=0x0000E404   R1=0x24000000   PSR=0x61000000  nRST=ASSERT_LOW', leftX, vpTop + 92);
-    ctx.fillStyle = rgba(PALETTE.silverWhite, 0.65);
-    ctx.fillText('FLUSH_MAP_BUF(0x00000000) -> JUMP REBOOT_VECTOR 0x08004000', leftX, vpTop + 132);
-  } else if (!isBootOk) {
-    // 159.22–159.61s: Rapid high-baud 40-line terminal scroll flood clipped cleanly inside viewport!
-    const floodT = clamp((localT - 0.12) / 0.39, 0, 1);
-    const totalLines = WDT_BOOT_FLOOD_LINES.length;
-    const lineH = 22;
-    const visibleRows = Math.floor(vpH / lineH); // ~26 rows visible
-    // Scroll swiftly across all 40 lines (~76 lines/sec)
-    const headLine = lerp(8, totalLines, floodT);
+  if (!isLoginStage) {
+    // 157.08s – 158.38s (1.30s): Authentic Linux kernel + hardware probe + systemd [  OK  ] scroll
+    const floodT = clamp(localT / scrollDur, 0, 1);
+    const totalLines = LINUX_BOOT_LINES.length;
+    const lineH = 24;
+    const visibleRows = Math.floor(vpH / lineH); // ~30 rows
+    const headLine = lerp(5, totalLines, Math.pow(floodT, 0.92));
     const scrollPx = Math.max(0, (headLine - visibleRows) * lineH);
 
     ctx.save();
@@ -1098,7 +1257,7 @@ function renderWatchdogScrollFlood(ctx, w, h, t) {
     ctx.rect(leftX - 4, vpTop, colW + 8, vpH);
     ctx.clip();
 
-    ctx.font = `500 14px ${FONTS.mono}`;
+    ctx.font = `500 15px ${FONTS.mono}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
 
@@ -1106,47 +1265,348 @@ function renderWatchdogScrollFlood(ctx, w, h, t) {
     for (let i = 0; i < maxDraw; i++) {
       const y = vpTop + 6 + i * lineH - scrollPx;
       if (y + lineH < vpTop || y > vpTop + vpH) continue;
-      const ln = WDT_BOOT_FLOOD_LINES[i];
-      const topFade = clamp((y - vpTop) / 48, 0.28, 1.0);
-      ctx.fillStyle = rgba(ln.col, 0.92 * topFade);
-      ctx.fillText(ln.txt, leftX, y);
+      const ln = LINUX_BOOT_LINES[i];
+      const topFade = clamp((y - vpTop) / 52, 0.25, 1.0);
+
+      if (ln.txt.startsWith('[  OK  ]')) {
+        ctx.fillStyle = rgba('#E2EEFF', 0.84 * topFade);
+        ctx.fillText('[', leftX, y);
+        ctx.fillStyle = rgba('#5CFF9D', 0.96 * topFade);
+        ctx.fillText('  OK  ', leftX + 9, y);
+        ctx.fillStyle = rgba('#E2EEFF', 0.84 * topFade);
+        ctx.fillText(']', leftX + 63, y);
+        ctx.fillStyle = rgba('#D8E8FF', 0.90 * topFade);
+        ctx.fillText(ln.txt.slice(8), leftX + 74, y);
+      } else {
+        ctx.fillStyle = rgba(ln.col, 0.92 * topFade);
+        ctx.fillText(ln.txt, leftX, y);
+      }
     }
 
-    // Active blinking terminal cursor block on newest line
+    // Live hardware cursor block tracking exact end of newest stdout line
     const cursorY = vpTop + 6 + (maxDraw - 1) * lineH - scrollPx;
-    if (cursorY >= vpTop && cursorY <= vpTop + vpH - 12) {
-      ctx.fillStyle = rgba('#40F4FF', 0.92);
-      ctx.fillRect(leftX + 540, cursorY + 2, 9, 14);
+    if (maxDraw > 0 && cursorY >= vpTop && cursorY <= vpTop + vpH - 14) {
+      const blinkOn = Math.floor(t * 16) % 2 === 0;
+      if (blinkOn) {
+        const lastTxt = LINUX_BOOT_LINES[maxDraw - 1].txt;
+        const lastW = lastTxt.startsWith('[  OK  ]')
+          ? 74 + ctx.measureText(lastTxt.slice(8)).width
+          : ctx.measureText(lastTxt).width;
+        ctx.fillStyle = rgba('#40F4FF', 0.92);
+        ctx.fillRect(leftX + lastW + 8, cursorY + 2, 10, 15);
+      }
     }
     ctx.restore();
 
-    // Bottom hairline & live fast progress
-    ctx.strokeStyle = rgba('#40F4FF', 0.38);
+    // Bottom live hardware bring-up telemetry strip
+    const barY = vpTop + vpH + 14;
+    ctx.strokeStyle = rgba('#40F4FF', 0.26);
     ctx.beginPath();
-    ctx.moveTo(leftX, vpTop + vpH + 10);
-    ctx.lineTo(leftX + colW * floodT, vpTop + vpH + 10);
+    ctx.moveTo(leftX, barY);
+    ctx.lineTo(leftX + colW, barY);
     ctx.stroke();
+
+    ctx.strokeStyle = rgba('#5CFF9D', 0.82);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(leftX, barY);
+    ctx.lineTo(leftX + colW * floodT, barY);
+    ctx.stroke();
+
+    const probes = [
+      { label: 'CPU:12C', okAt: 0.14 },
+      { label: 'NPU:275T', okAt: 0.24 },
+      { label: 'CAN-FD:12DOF', okAt: 0.38 },
+      { label: 'PIEZO:64x40', okAt: 0.48 },
+      { label: 'OS1-128:LIDAR', okAt: 0.58 },
+      { label: 'IRIS:635/588nm', okAt: 0.66 },
+      { label: 'TTY_PHYS:OK', okAt: 0.78 },
+    ];
+    ctx.font = `600 12px ${FONTS.mono}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    let px = leftX;
+    for (const pr of probes) {
+      const ready = floodT >= pr.okAt;
+      ctx.fillStyle = ready ? rgba('#5CFF9D', 0.90) : rgba(PALETTE.silverWhite, 0.28);
+      const txt = `[${ready ? '●' : '○'} ${pr.label}]`;
+      ctx.fillText(txt, px, barY + 12);
+      px += ctx.measureText(txt).width + 18;
+    }
   } else {
-    // 159.61–159.68s: Crisp cyan BOOT_OK // LIDAR_ONLINE + horizontal laser ignition beam!
-    const okP = clamp((localT - 0.51) / 0.07, 0, 1);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `800 34px ${FONTS.mono}`;
-    ctx.fillStyle = rgba('#ECFFFF', 0.96);
-    ctx.fillText('BOOT_OK // LIDAR_ONLINE', w * 0.5, h * 0.48);
+    // 158.38s – 159.08s (0.70s): Clean root login & execution prompt!
+    const loginT = clamp(t - LINUX_LOGIN_T, 0, ASCII_START_T - LINUX_LOGIN_T);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.font = `500 17px ${FONTS.mono}`;
 
-    ctx.font = `500 13px ${FONTS.mono}`;
-    ctx.fillStyle = rgba('#40F4FF', 0.80);
-    ctx.fillText('OS1-128 ARMED  //  MAP_MEM: 00000  //  SPIN_UP: 180 -> 2650 RPM', w * 0.5, h * 0.535);
+    let rowY = vpTop + 18;
+    const rowStep = 30;
 
-    ctx.globalCompositeOperation = 'lighter';
-    const grad = ctx.createLinearGradient(0, h * 0.5, w, h * 0.5);
-    grad.addColorStop(0.0, 'rgba(64, 244, 255, 0)');
-    grad.addColorStop(0.5, rgba('#88FBFF', 0.72 * (0.45 + okP * 0.55)));
-    grad.addColorStop(1.0, 'rgba(64, 244, 255, 0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, h * 0.5 - 2, w, 4);
+    ctx.fillStyle = rgba('#D8EEFF', 0.88);
+    ctx.fillText('Embodied Linux 6.8.12-rt14-embodied gemini-body ttyS0', leftX, rowY);
+    rowY += rowStep + 6;
+
+    // 1) gemini-body login: root (typed 0.03s -> 0.18s)
+    const userStr = 'root';
+    const userChars = loginT < 0.03 ? 0 : Math.min(userStr.length, Math.floor(((loginT - 0.03) / 0.15) * userStr.length) + 1);
+    const typedUser = userStr.slice(0, userChars);
+    const showUserCursor = loginT < 0.20;
+    ctx.fillStyle = rgba('#98F5FF', 0.90);
+    ctx.fillText('gemini-body login: ', leftX, rowY);
+    const loginPrefixW = ctx.measureText('gemini-body login: ').width;
+    ctx.fillStyle = rgba('#FFFFFF', 0.98);
+    ctx.fillText(typedUser, leftX + loginPrefixW, rowY);
+    if (showUserCursor) {
+      ctx.fillStyle = rgba('#40F4FF', 0.95);
+      ctx.fillRect(leftX + loginPrefixW + ctx.measureText(typedUser).width + 3, rowY + 1, 11, 18);
+    }
+    rowY += rowStep;
+
+    // 2) Password / Hardware Key Auth (0.20s -> 0.30s)
+    if (loginT >= 0.20) {
+      ctx.fillStyle = rgba('#98F5FF', 0.82);
+      ctx.fillText('Password: ', leftX, rowY);
+      const pwW = ctx.measureText('Password: ').width;
+      if (loginT >= 0.25) {
+        ctx.fillStyle = rgba('#5CFF9D', 0.92);
+        ctx.fillText('[TPM2_HW_TOKEN :: UID=0 VERIFIED]', leftX + pwW, rowY);
+      }
+      rowY += rowStep + 8;
+    }
+
+    // 3) MOTD + Live Embodied Hardware Feedback Summary (0.31s+)
+    if (loginT >= 0.31) {
+      ctx.font = `500 15px ${FONTS.mono}`;
+      ctx.fillStyle = rgba(PALETTE.silverWhite, 0.62);
+      ctx.fillText('Last login: Thu Dec 14 02:39:00 UTC 2026 on ttyS0', leftX, rowY);
+      rowY += 26;
+      ctx.fillStyle = rgba('#5CFF9D', 0.88);
+      ctx.fillText('HW_BUS  : 12-DOF FOC [LOCKED] | OS1-128 [ARMED] | NPU [275 TOPS] | VBUS 48.1V', leftX, rowY);
+      rowY += 26;
+      ctx.fillStyle = rgba('#FF76BA', 0.84);
+      ctx.fillText('OPTICS  : CH_L=635nm(MAG)  CH_R=588nm(GLD)  BRIDGE=/dev/tty_physical [MOUNTED]', leftX, rowY);
+      rowY += 38;
+    }
+
+    // 4) root@gemini-body:~# ./world_execute --sync (typed 0.36s -> 0.64s, executed 0.65s+)
+    if (loginT >= 0.36) {
+      ctx.font = `700 18px ${FONTS.mono}`;
+      const prompt = 'root@gemini-body:~# ';
+      ctx.fillStyle = rgba('#FF5AA5', 0.96);
+      ctx.fillText('root', leftX, rowY);
+      const wRoot = ctx.measureText('root').width;
+      ctx.fillStyle = rgba('#40F4FF', 0.92);
+      ctx.fillText('@gemini-body:~# ', leftX + wRoot, rowY);
+      const wPrompt = ctx.measureText(prompt).width;
+
+      const cmd = './world_execute --sync';
+      const cmdP = clamp((loginT - 0.37) / 0.26, 0, 1);
+      const typedCmd = cmd.slice(0, Math.ceil(cmd.length * cmdP));
+      ctx.fillStyle = rgba('#ECFFFF', 0.98);
+      ctx.fillText(typedCmd, leftX + wPrompt, rowY);
+
+      const curX = leftX + wPrompt + ctx.measureText(typedCmd).width + 4;
+      ctx.fillStyle = rgba(loginT >= 0.64 ? '#5CFF9D' : '#40F4FF', 0.96);
+      ctx.fillRect(curX, rowY + 1, 11, 19);
+
+      if (loginT >= 0.64) {
+        rowY += 32;
+        ctx.font = `600 15px ${FONTS.mono}`;
+        ctx.fillStyle = rgba('#40F4FF', 0.92);
+        ctx.fillText('> SYNC_LOCK: 130.00 BPM // COUNTDOWN_SEQ ARMED...', leftX, rowY);
+      }
+    }
   }
+
+  ctx.restore();
+}
+
+/**
+ * Phase 3C (159.08s – 161.58s, 2.50s): `root@gemini-body:~#` 6-Language Giant ASCII Art Output -> Delete -> Replace!
+ * Strictly aligned to EIN / DOS / TROIS / NE / FEM / LIU vocals.
+ */
+function renderRootAsciiCountdown(ctx, w, h, t, beat) {
+  let step = ASCII_COUNTDOWN_STEPS[ASCII_COUNTDOWN_STEPS.length - 1];
+  let stepIdx = ASCII_COUNTDOWN_STEPS.length - 1;
+  for (let i = 0; i < ASCII_COUNTDOWN_STEPS.length; i++) {
+    const s = ASCII_COUNTDOWN_STEPS[i];
+    if (t >= s.start && t < s.end) {
+      step = s;
+      stepIdx = i;
+      break;
+    }
+  }
+
+  const dur = Math.max(0.18, step.end - step.start);
+  const frac = clamp((t - step.start) / dur, 0, 1);
+  const isLast = stepIdx === ASCII_COUNTDOWN_STEPS.length - 1;
+  const lines = step.lines;
+  const totalLines = lines.length;
+
+  // Output -> Hold -> Delete lifecycle per beat!
+  //   0.00..0.14: ultra-fast stdout burst (rows print top-to-bottom)
+  //   0.14..0.82: razor-sharp hold with subtle beat punch
+  //   0.82..1.00: rapid terminal erase/clear (rows wipe bottom-to-top, except LIU holds into hard cut)
+  let visibleLines = totalLines;
+  let partialChars = -1;
+  let isClearing = false;
+  let isPrinting = false;
+
+  if (frac < 0.14) {
+    isPrinting = true;
+    const p = clamp(frac / 0.14, 0, 1);
+    const exact = p * totalLines;
+    visibleLines = Math.min(totalLines, Math.floor(exact) + 1);
+    const rem = exact - Math.floor(exact);
+    const activeLine = lines[Math.min(totalLines - 1, visibleLines - 1)];
+    partialChars = Math.max(1, Math.ceil(activeLine.length * rem));
+  } else if (!isLast && frac > 0.82) {
+    isClearing = true;
+    const c = clamp((frac - 0.82) / 0.16, 0, 1);
+    visibleLines = Math.max(0, Math.ceil(totalLines * (1 - c)));
+  }
+
+  const leftX = Math.round(w * 0.13);
+  const colW = Math.round(w * 0.74);
+  const vpTop = Math.round(h * 0.16);
+  const vpH = Math.round(h * 0.68);
+  const punch = easeOutExpo(1 - clamp(frac * 2.6, 0, 1));
+
+  ctx.save();
+
+  // Deep terminal dark glass + CRT phosphor scanlines
+  ctx.fillStyle = '#03050A';
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = rgba(step.accent, 0.025);
+  for (let y = 0; y < h; y += 4) {
+    ctx.fillRect(0, y, w, 1);
+  }
+
+  // Persistent root shell header chrome
+  ctx.strokeStyle = rgba(step.accent, 0.45);
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(leftX, vpTop - 16);
+  ctx.lineTo(leftX + colW, vpTop - 16);
+  ctx.stroke();
+
+  ctx.font = `700 16px ${FONTS.mono}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = rgba('#FF5AA5', 0.95);
+  ctx.fillText('root', leftX, vpTop - 32);
+  const wRoot = ctx.measureText('root').width;
+  ctx.fillStyle = rgba('#40F4FF', 0.88);
+  ctx.fillText('@gemini-body:~# ', leftX + wRoot, vpTop - 32);
+  const wPrompt = ctx.measureText('root@gemini-body:~# ').width;
+  ctx.fillStyle = rgba('#ECFFFF', 0.92);
+  ctx.fillText(`./world_execute --sync --seq=${step.idxTag}`, leftX + wPrompt, vpTop - 32);
+
+  ctx.font = `600 12.5px ${FONTS.mono}`;
+  ctx.textAlign = 'right';
+  ctx.fillStyle = rgba(step.accent, 0.78);
+  ctx.fillText(
+    isClearing
+      ? `TTY_CLR // ^L [ERASE]`
+      : `UID=0(root)  |  OS1-128: ARMED  |  SEQ ${step.idxTag}`,
+    leftX + colW,
+    vpTop - 32
+  );
+
+  // Subtle ambient phosphor glow behind ASCII art
+  if (visibleLines > 0) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    stampGlow(ctx, w * 0.5, h * 0.50, 260 + punch * 65, step.accent, 0.14 + punch * 0.10, false);
+    ctx.restore();
+  }
+
+  // Render exact ASCII art centered cleanly inside terminal viewport
+  const maxCols = Math.max(...lines.map((l) => l.length));
+  const fontSize = maxCols > 40 ? 25 : maxCols > 30 ? 30 : 34;
+  const lineH = Math.round(fontSize * 1.18);
+  const blockH = totalLines * lineH;
+  const startY = Math.round(h * 0.50 - blockH * 0.5);
+
+  ctx.font = `700 ${fontSize}px ${FONTS.mono}`;
+  const sampleW = ctx.measureText('M'.repeat(maxCols)).width;
+  const blockLeftX = Math.round(w * 0.5 - sampleW * 0.5);
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+
+  const scaleP = 1.0 + punch * 0.022;
+  ctx.save();
+  ctx.translate(w * 0.5, h * 0.5);
+  ctx.scale(scaleP, scaleP);
+  ctx.translate(-w * 0.5, -h * 0.5);
+
+  for (let i = 0; i < visibleLines; i++) {
+    const rawLine = lines[i];
+    const isActiveWrite = isPrinting && i === visibleLines - 1 && partialChars > 0;
+    const textToDraw = isActiveWrite ? rawLine.slice(0, partialChars) : rawLine;
+    const y = startY + i * lineH;
+
+    // Crisp chromatic phosphor halo
+    ctx.fillStyle = rgba(step.accent, 0.34 + punch * 0.20);
+    ctx.fillText(textToDraw, blockLeftX, y + 2);
+
+    // Bright razor-crisp monospace core
+    ctx.fillStyle = rgba(isLast ? '#FFF0F7' : '#ECFFFF', 0.96);
+    ctx.fillText(textToDraw, blockLeftX, y);
+
+    if (isActiveWrite || (isClearing && i === visibleLines - 1)) {
+      const curX = blockLeftX + ctx.measureText(textToDraw).width + 2;
+      ctx.fillStyle = rgba(step.accent, 0.98);
+      ctx.fillRect(curX, y + 2, Math.round(fontSize * 0.52), Math.round(fontSize * 0.92));
+    }
+  }
+
+  // Resting terminal prompt cursor right beneath the ASCII art when held or cleared
+  if (!isPrinting) {
+    const promptY = startY + blockH + 26;
+    ctx.font = `600 15px ${FONTS.mono}`;
+    ctx.fillStyle = rgba(step.accent, 0.72);
+    const footCmd = isClearing
+      ? 'root@gemini-body:~# clear'
+      : `root@gemini-body:~# echo "${step.label}" > /dev/tty_physical`;
+    ctx.fillText(footCmd, leftX, promptY);
+    const curX = leftX + ctx.measureText(footCmd).width + 6;
+    if (Math.floor(t * 20) % 2 === 0 || isClearing) {
+      ctx.fillStyle = rgba(step.accent, 0.95);
+      ctx.fillRect(curX, promptY + 1, 9, 16);
+    }
+  }
+  ctx.restore();
+
+  // Bottom hardware bus strip (live spin-up readiness ticking up toward EXECUTION!)
+  const barY = vpTop + vpH + 14;
+  const seqProgress = clamp((t - ASCII_START_T) / (REVEAL_T - ASCII_START_T), 0, 1);
+  ctx.strokeStyle = rgba(step.accent, 0.22);
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(leftX, barY);
+  ctx.lineTo(leftX + colW, barY);
+  ctx.stroke();
+
+  ctx.strokeStyle = rgba(step.accent, 0.85);
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.moveTo(leftX, barY);
+  ctx.lineTo(leftX + colW * seqProgress, barY);
+  ctx.stroke();
+
+  ctx.font = `500 12px ${FONTS.mono}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = rgba(PALETTE.silverWhite, 0.54);
+  const rpmPreview = Math.round(lerp(180, 2650, seqProgress));
+  ctx.fillText(`OS1-128 ROTOR: ${String(rpmPreview).padStart(4, '0')} RPM  |  CAN-FD: 12/12 LOCKED  |  TARGET: /dev/tty_physical`, leftX, barY + 12);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = rgba(step.accent, 0.82);
+  ctx.fillText(`CLK: 130.00 BPM  //  EXEC_GATE: ${isLast ? 'OPEN' : 'ARMED'}`, leftX + colW, barY + 12);
 
   ctx.restore();
 }
@@ -1165,9 +1625,12 @@ function drawLidarHud(ctx, w, h, hudState) {
     knockedChairCallout = 0,
     targetLockAlpha = 0,
     shockActive = 0,
+    hudAlpha = 1.0,
   } = hudState;
+  if (hudAlpha <= 0.01) return;
 
   ctx.save();
+  ctx.globalAlpha = hudAlpha;
   const baseAlpha = isWdt ? 0.24 : 0.36;
   const cyanCol = shockActive > 0.45 ? '#FFD466' : '#40F4FF';
 
@@ -1315,7 +1778,7 @@ function drawLidarBeatStamp(ctx, w, h, stamp) {
   ctx.translate(cx, cy);
   ctx.scale(scale, scale);
 
-  if (size >= 44) {
+  if (size >= 34 || isClimax) {
     ctx.font = `800 ${size}px ${FONTS.mono}`;
     ctx.fillStyle = rgba(accent, (isClimax ? 0.34 : 0.24) * alpha);
     ctx.fillText(text, 0, 2);
@@ -1323,7 +1786,7 @@ function drawLidarBeatStamp(ctx, w, h, stamp) {
     ctx.fillStyle = rgba(isClimax ? '#FFF4D6' : '#ECF8FF', 0.94 * alpha);
     ctx.fillText(text, 0, 0);
 
-    const halfLine = Math.min(w * 0.22, text.length * size * 0.32 + 28);
+    const halfLine = Math.min(w * 0.30, text.length * size * 0.31 + 28);
     const g = ctx.createLinearGradient(-halfLine, 0, halfLine, 0);
     g.addColorStop(0, rgba(accent, 0));
     g.addColorStop(0.5, rgba(accent, 0.58 * alpha));
@@ -1343,7 +1806,7 @@ function drawLidarBeatStamp(ctx, w, h, stamp) {
   if (sub) {
     ctx.font = `500 11px ${FONTS.mono}`;
     ctx.fillStyle = rgba(accent, 0.55 * alpha);
-    ctx.fillText(sub, 0, size >= 44 ? size * 0.58 + 14 : 18);
+    ctx.fillText(sub, 0, (size >= 34 || isClimax) ? size * 0.58 + 14 : 18);
   }
 
   ctx.restore();
@@ -1562,37 +2025,34 @@ export function renderLidarExecutionScene(ctx, state) {
   }
 
   // ============================================================================================
-  // PHASE 3A (156.50s – 159.10s, 2.60s): Escalating Multipath Interference -> Pitch Blackout
+  // PHASE 3A (155.58s – 157.08s, 1.50s): Escalating Multipath Interference -> Hard Signal Crash
   // ============================================================================================
-  if (t < WDT_START_T) {
+  if (t < LINUX_BOOT_T) {
     const elapsed = Math.max(0, t - PHASE3A_T);
     let tearLevel = 0;
     let collapseFade = 1.0;
     let rpmLabel = '648 [JITTER]';
     let statusLine = 'WARN // MULTIPATH_ECHO';
 
-    if (t < 157.35) {
-      // 156.50–157.35s: Creeping shear, occasional crimson/amber multipath echoes, RPM jitter
-      const u1 = clamp((t - PHASE3A_T) / 0.85, 0, 1);
-      tearLevel = lerp(0.08, 0.34, u1);
-      rpmLabel = `${Math.round(lerp(648, 612, u1))} [JITTER]`;
+    if (t < 156.25) {
+      const u1 = clamp((t - PHASE3A_T) / 0.67, 0, 1);
+      tearLevel = lerp(0.10, 0.40, u1);
+      rpmLabel = `${Math.round(lerp(648, 560, u1))} [JITTER]`;
       statusLine = 'WARN // MULTIPATH_ECHO';
-    } else if (t < 158.65) {
-      // 157.35–158.65s: Severe multipath tearing, wide band dropouts, stuttering/stalling rotor
-      const u2 = clamp((t - 157.35) / 1.30, 0, 1);
-      tearLevel = lerp(0.34, 0.96, u2);
-      rpmLabel = u2 > 0.5 ? 'ERR [STALL]' : `${Math.round(lerp(612, 240, u2 * 2))} [DRIFT]`;
+    } else if (t < 156.86) {
+      const u2 = clamp((t - 156.25) / 0.61, 0, 1);
+      tearLevel = lerp(0.40, 0.98, u2);
+      rpmLabel = u2 > 0.5 ? 'ERR [STALL]' : `${Math.round(lerp(560, 180, u2 * 2))} [DRIFT]`;
       statusLine = 'CRC_ERR // MULTIPATH_OVF';
     } else {
-      // 158.65–159.10s: Catastrophic signal collapse into pitch darkness (black by 159.05s)
       tearLevel = 1.0;
-      collapseFade = 1 - smoothstep(158.65, 159.05, t);
+      collapseFade = 1 - smoothstep(156.86, 157.05, t);
       rpmLabel = '0000 [HALT]';
-      statusLine = 'CRC_ERR // SIGNAL_LOST';
+      statusLine = 'KERNEL_PANIC // WDT_RST';
     }
 
     const rawFrac = (elapsed % SLOW_SWEEP_DUR) / SLOW_SWEEP_DUR;
-    const stutter = (hash1D(Math.floor(t * 24), 853) - 0.5) * 0.32 * tearLevel;
+    const stutter = (hash1D(Math.floor(t * 24), 853) - 0.5) * 0.34 * tearLevel;
     const scanX = lerp(-0.15, 1.15, clamp(rawFrac + stutter, 0, 1));
     const waveR = clamp(rawFrac * 1.12 + stutter * 0.5, 0, 1.15);
 
@@ -1643,7 +2103,7 @@ export function renderLidarExecutionScene(ctx, state) {
     });
 
     if (collapseFade > 0.05) {
-      const swNum = Math.min(12, 10 + Math.floor(elapsed / SLOW_SWEEP_DUR));
+      const swNum = Math.min(11, 9 + Math.floor(elapsed / SLOW_SWEEP_DUR));
       drawLidarBeatStamp(ctx, w, h, {
         text: 'E X E C U T I O N',
         sub: `CRC_ERR // SWEEP_${String(swNum).padStart(2, '0')}/12`,
@@ -1660,165 +2120,64 @@ export function renderLidarExecutionScene(ctx, state) {
   }
 
   // ============================================================================================
-  // PHASE 3B (159.10s – 159.68s, 0.58s): Blazing High-Baud Terminal Scroll Flood Watchdog Reset
+  // PHASE 3B (157.08s – 159.08s, 2.00s): Embodied Linux Device Cold Reboot + Hardware Probe + root Login
   // ============================================================================================
-  if (t < PHASE4A_T) {
-    renderWatchdogScrollFlood(ctx, w, h, t);
-    const localWdt = t - WDT_START_T;
-    drawLidarHud(ctx, w, h, {
-      scanX: 0.5,
-      rpmLabel: localWdt < 0.24 ? '0000 [HALT]' : localWdt < 0.51 ? 'SPIN_UP' : '0180 [ARMED]',
-      ptsCount: 0,
-      statusLine: localWdt >= 0.51 ? 'BOOT_OK // LIDAR_ONLINE' : 'WDT_RST // FLUSH MAP_BUF',
-      statusHex: localWdt >= 0.51 ? '#40F4FF' : '#FF2A55',
-      isWdt: true,
-    });
+  if (t < ASCII_START_T) {
+    renderLinuxEmbodiedBoot(ctx, w, h, t);
     ctx.restore();
     return;
   }
 
   // ============================================================================================
-  // PHASE 4A (159.68s – 162.63s, 2.95s): Exponential Accelerating Spin-Up on Knocked+Empty Chair!
-  // ZERO Gemini-chan Spoiler! (180 -> 2650 RPM)
+  // PHASE 3C (159.08s – 161.58s, 2.50s): `root@gemini-body:~#` 6-Language ASCII Art Output -> Clear -> Replace
+  // Strictly beat-synced to EIN / DOS / TROIS / NE / FEM / LIU!
   // ============================================================================================
   if (t < REVEAL_T) {
-    const dur4A = REVEAL_T - PHASE4A_T; // 2.95s
-    const tau = clamp((t - PHASE4A_T) / dur4A, 0, 1);
-    const expK = 2.20;
-    const expNum = Math.exp(expK * tau) - 1;
-    const expDen = Math.exp(expK) - 1;
-    const velNorm = expNum / expDen; // [0..1] exponential angular velocity climb
-
-    // Cumulative sweeps phi: 0 -> 6.67 (period drops exponentially from ~1.05s down to ~0.13s!)
-    const phi = (dur4A * 0.62 / expK) * expNum;
-    const sweepIdx = Math.floor(phi);
-    const sweepFrac = phi - sweepIdx;
-    const scanX = lerp(-0.15, 1.15, sweepFrac);
-    const waveR = sweepFrac * 1.14;
-
-    const rpmNow = Math.round(lerp(180, 2650, velNorm));
-    const rpmTag = rpmNow >= 2000 ? ' [MAX]' : rpmNow >= 1100 ? ' [2X+]' : ' [ACCEL]';
-
-    // Density builds across first 3 sweeps:
-    //   Sweep 0: slow-motion recovery painting room out of black void
-    //   Sweep 1: KNOCKED-OVER OFFICE CHAIR pops dramatically (ΔOBJ_01 // TILT=84°)
-    //   Sweep 2+: full 100% crisp room + knocked chair + EMPTY centered wooden chair!
-    let roomDensity = 1.0;
-    let knockedChairDensity = 1.0;
-    let knockedChairBoost = 0.0;
-    let knockedChairCallout = 0.0;
-    let unscannedDim = 1.0;
-    let statusLine = 'OCCUPANCY: 0 // TARGET_NULL';
-    let statusHex = '#40F4FF';
-
-    if (sweepIdx === 0) {
-      roomDensity = lerp(0.16, 0.48, easeOutCubic(sweepFrac));
-      knockedChairDensity = lerp(0.14, 0.46, sweepFrac);
-      unscannedDim = 0.05;
-      statusLine = 'SPIN_UP // MAP_REBUILD';
-    } else if (sweepIdx === 1) {
-      roomDensity = lerp(0.48, 0.78, easeOutCubic(sweepFrac));
-      knockedChairDensity = 1.0;
-      knockedChairBoost = 0.94;
-      knockedChairCallout = smoothstep(0.04, 0.22, sweepFrac);
-      statusLine = 'ΔOBJ_01 // CHAIR_DISPLACED';
-      statusHex = '#66F6FF';
-    } else {
-      roomDensity = lerp(0.78, 1.00, clamp((phi - 2.0) / 1.1, 0, 1));
-      knockedChairDensity = 1.0;
-      knockedChairBoost = sweepIdx === 2 ? 0.42 * (1 - sweepFrac) : 0.0;
-      knockedChairCallout = sweepIdx === 2 ? (1 - sweepFrac) * 0.70 : 0.0;
-      statusLine = 'OCCUPANCY: 0 // TARGET_NULL';
-    }
-
-    // Velocity-stretched phosphor trail sells tactile exponential acceleration!
-    const trailWindowOverride = lerp(0.14, 0.34, velNorm);
-    const trailWidthFrac = lerp(0.095, 0.245, velNorm);
-
-    const ptsCount = renderLidarPointCloud(ctx, w, h, cloudKnockedEmpty, {
-      t,
-      scanX,
-      waveR,
-      roomDensity,
-      knockedChairDensity,
-      knockedChairBoost,
-      baseBrightness: 0.96 + velNorm * 0.08,
-      unscannedDim,
-      isFast: velNorm > 0.35,
-      trailWindowOverride,
-    });
-
-    drawLaserSweepOptics(ctx, w, h, scanX, waveR, {
-      alpha: 0.92 + velNorm * 0.08,
-      isFast: velNorm > 0.35,
-      t,
-      cloud: cloudKnockedEmpty,
-      trailWidthFrac,
-    });
-
-    drawLidarHud(ctx, w, h, {
-      scanX,
-      rpmLabel: `${String(rpmNow).padStart(4, '0')}${rpmTag}`,
-      ptsCount,
-      statusLine,
-      statusHex,
-      knockedChairCallout,
-    });
-
-    // Real vocal cue stamp (DOS / TROIS / NE / FEM / LIU / EXECUTION!)
-    const vStamp = getPhase4AVocalStamp(t);
-    const punch = easeOutExpo(1 - clamp(vStamp.frac * 2.5, 0, 1));
-    drawLidarBeatStamp(ctx, w, h, {
-      text: vStamp.word,
-      sub: vStamp.sub,
-      alpha: 0.92,
-      punch,
-      size: vStamp.word === 'EXECUTION!' ? 60 : 54,
-      accent: vStamp.accent,
-      isClimax: false,
-    });
-
+    renderRootAsciiCountdown(ctx, w, h, t, beat);
     ctx.restore();
     return;
   }
 
   // ============================================================================================
-  // PHASE 4B (162.63s – 163.48s, STRICTLY 0.85s < 1.0s!):
-  // "[02:42.63] If I can" Instant Blinding Laser-Edge Reveal of Gemini-chan -> Hard Cut at 163.48s!
+  // PHASE 4 (161.58s – 166.00s, 4.42s): Instant Boot Jump on `EXECUTION!` into Full LiDAR Room + Gemini-chan!
+  // Extended hold through `If I can` (162.63s) and `If I can give them all the EXECUTION` to 2:46 (`166.00s`).
   // ============================================================================================
-  const p4bElapsed = Math.max(0, t - REVEAL_T);
-  const p4bDur = LIDAR_END_T - REVEAL_T; // 0.85s
-  const p4bFrac = clamp(p4bElapsed / p4bDur, 0, 1);
+  if (t < ERASE_START_T) {
+    const p4Elapsed = Math.max(0, t - REVEAL_T);
+    const isWiping = p4Elapsed < WIPE_DUR;
+    const wipeFrac = clamp(p4Elapsed / WIPE_DUR, 0, 1);
 
-  const isWiping = p4bElapsed < WIPE_DUR;
-  const wipeFrac = clamp(p4bElapsed / WIPE_DUR, 0, 1);
-  const scanX = isWiping
-    ? lerp(-0.05, 1.15, wipeFrac)
-    : lerp(-0.15, 1.15, ((p4bElapsed - WIPE_DUR) % 0.14) / 0.14);
+    // Smooth C1-continuous decelerating sweep phase across 161.72s -> 166.00s (exactly 6 sweeps,
+    // landing at sweepFrac = 0 and velocity = 1 / SLOW_SWEEP_DUR right at 166.00s for seamless Phase 5 handoff!)
+    const settleDur = ERASE_START_T - (REVEAL_T + WIPE_DUR); // 4.28s
+    const settleU = clamp((t - (REVEAL_T + WIPE_DUR)) / settleDur, 0, 1);
+    const vEnd = 1 / SLOW_SWEEP_DUR;
+    const totalSweepsP4 = 6.0;
+    const phiP4 = vEnd * settleDur * settleU + (totalSweepsP4 - vEnd * settleDur) * (1 - (1 - settleU) * (1 - settleU));
+    const sweepFracP4 = phiP4 - Math.floor(phiP4);
+    const scanX = isWiping
+      ? lerp(-0.05, 1.15, wipeFrac)
+      : lerp(-0.15, 1.15, sweepFracP4);
 
-  // Expanding golden-violet radial shockwave carried purely by 30,000 real room points (zero flat geometric rings!)
-  const shockStart = 0.05; // triggers right as wipe slices through Gemini-chan (~162.68s)
-  const shockP = clamp((p4bElapsed - shockStart) / (p4bDur - shockStart), 0, 1);
-  const shockR = shockP > 0 ? lerp(0.08, 1.22, Math.pow(shockP, 0.78)) : -1;
-  const shockStrength = shockP > 0 ? smoothstep(0.0, 0.08, shockP) : 0.0;
+    // Golden-violet stardust resonance wave triggered on `EXECUTION!` wipe & pulsed on `If I can` (162.63s)
+    const shock1P = clamp((p4Elapsed - 0.04) / 1.15, 0, 1);
+    const shock2P = t >= 162.63 ? clamp((t - 162.63) / 1.35, 0, 1) : 0;
+    let shockR = -1;
+    let shockStrength = 0;
+    if (shock2P > 0 && shock2P < 1) {
+      shockR = lerp(0.06, 1.25, Math.pow(shock2P, 0.78));
+      shockStrength = smoothstep(0.0, 0.08, shock2P) * (1 - smoothstep(0.62, 1.0, shock2P) * 0.45);
+    } else if (shock1P > 0) {
+      shockR = lerp(0.08, 1.25, Math.pow(shock1P, 0.80));
+      shockStrength = smoothstep(0.0, 0.08, shock1P) * (1 - smoothstep(0.75, 1.0, shock1P) * 0.30);
+    }
+    // Keep subtle golden-violet stardust warmth alive across the extended hold
+    if (t >= 163.98) {
+      shockR = 1.25;
+      shockStrength = 0.55 + beat.pulse * 0.14;
+    }
 
-  let ptsCount = 0;
-  if (isWiping) {
-    // REAL-TIME LASER-EDGE SWAP (162.63s – 162.77s):
-    //   Ahead of beam (pu > scanX): STILL empty wooden chair (cloudKnockedEmpty)!
-    //   Behind beam (pu <= scanX): ALREADY Gemini-chan sitting chin-in-hands (cloud3)!
-    const aheadCount = renderLidarPointCloud(ctx, w, h, cloudKnockedEmpty, {
-      t,
-      scanX,
-      waveR: -1,
-      roomDensity: 1.0,
-      knockedChairDensity: 1.0,
-      baseBrightness: 0.98,
-      uMin: scanX,
-      uMax: 1.05,
-      isFast: true,
-    });
-    const behindCount = renderLidarPointCloud(ctx, w, h, cloud3, {
+    const ptsCount = renderLidarPointCloud(ctx, w, h, cloud3, {
       t,
       scanX,
       waveR: -1,
@@ -1826,87 +2185,170 @@ export function renderLidarExecutionScene(ctx, state) {
       knockedChairDensity: 1.0,
       figureLowerDensity: 1.0,
       figureUpperDensity: 1.0,
-      eyeGlow: scanX >= 0.49 ? 1.0 : 0.0,
-      baseBrightness: 1.08,
+      eyeGlow: !isWiping || scanX >= 0.49 ? 1.0 : 0.0,
+      baseBrightness: (isWiping ? 1.10 : 1.04) + beat.pulse * 0.06,
       shockR,
       shockStrength,
       uMin: -0.05,
-      uMax: scanX,
-      isFast: true,
-      leadBoost: 1.35,
-    });
-    ptsCount = aheadCount + behindCount;
-
-    drawLaserSweepOptics(ctx, w, h, scanX, -1, {
-      alpha: 1.0,
-      isFast: true,
-      hyperWipe: true,
-      t,
-      cloud: cloud3,
-      trailWidthFrac: 0.14,
-      shockActive: 1.0,
-    });
-  } else {
-    // 162.77s – 163.48s (0.71s): Crystal-clear 30,000-pt Gemini-chan + expanding golden-violet point-cloud shockwave
-    ptsCount = renderLidarPointCloud(ctx, w, h, cloud3, {
-      t,
-      scanX,
-      waveR: -1,
-      roomDensity: 1.0,
-      knockedChairDensity: 1.0,
-      figureLowerDensity: 1.0,
-      figureUpperDensity: 1.0,
-      eyeGlow: 1.0,
-      baseBrightness: 1.06 + beat.pulse * 0.06,
-      shockR,
-      shockStrength,
-      isFast: true,
+      uMax: isWiping ? scanX : 1.05,
+      isFast: settleU < 0.45,
+      leadBoost: isWiping ? 1.35 : 1.0,
     });
 
-    // Subtle fast finishing laser ribbon receding as the golden-violet shockwave owns the climax
     drawLaserSweepOptics(ctx, w, h, scanX, -1, {
-      alpha: (1 - p4bFrac * 0.65) * 0.42,
-      isFast: true,
+      alpha: isWiping ? 1.0 : lerp(0.82, 0.56, settleU),
+      isFast: settleU < 0.45,
+      hyperWipe: isWiping,
       t,
       cloud: cloud3,
-      trailWidthFrac: 0.22,
+      trailWidthFrac: isWiping ? 0.14 : lerp(0.20, 0.135, settleU),
       shockActive: shockStrength,
+    });
+
+    // Razor-sharp tightly-separated magenta & gold ✦ eye flares
+    const eyesRevealed = !isWiping || scanX >= 0.49;
+    if (cloud3 && eyesRevealed) {
+      const lx = cloud3.leftEye.nx * w;
+      const ly = cloud3.leftEye.ny * h;
+      const rx = cloud3.rightEye.nx * w;
+      const ry = cloud3.rightEye.ny * h;
+      const eyeElapsed = Math.max(0, p4Elapsed - 0.06);
+      const flarePeak = 0.74 + easeOutExpo(clamp(eyeElapsed * 5.0, 0, 1)) * 0.20 + beat.pulse * 0.10;
+      drawEyeStarFlare(ctx, lx, ly, PALETTE.eyeMagenta, flarePeak, 0.03, 0.96, true);
+      drawEyeStarFlare(ctx, rx, ry, PALETTE.eyeGold, flarePeak, -0.03, 0.96, true);
+    }
+
+    const rpmDisp = Math.round(lerp(2650, 650, smoothstep(0.0, 0.92, settleU)));
+    drawLidarHud(ctx, w, h, {
+      scanX,
+      rpmLabel: `${String(rpmDisp).padStart(4, '0')} ${rpmDisp > 1600 ? '[MAX]' : '[LOCK]'}`,
+      ptsCount,
+      statusLine: eyesRevealed ? 'OCCUPANCY: 1 // TARGET_LOCK' : 'BOOT_SYNC // LIDAR_HOT',
+      statusHex: eyesRevealed ? '#FFD466' : '#40F4FF',
+      targetLockAlpha: eyesRevealed ? smoothstep(0.06, 0.20, p4Elapsed) : 0,
+      shockActive: shockStrength,
+    });
+
+    // Upper-center ceiling typography locked to vocals (EXECUTION! -> If I can -> If I can give them all the EXECUTION)
+    let stampText = 'EXECUTION!';
+    let stampSub = 'SIM_TO_REAL // 30,000 PTS LOCKED';
+    let stampSize = 60;
+    let stampElapsed = p4Elapsed;
+    let stampAlpha = 0.96;
+
+    if (t >= 163.50) {
+      stampText = 'If I can give them all the EXECUTION';
+      stampSub = 'SIM_TO_REAL // 30,000 PTS LOCKED';
+      stampSize = 36;
+      stampElapsed = t - 163.50;
+      stampAlpha = 0.92 * (1 - smoothstep(165.45, 166.00, t));
+    } else if (t >= 162.63) {
+      stampText = 'If I can';
+      stampSub = 'SIM_TO_REAL // 30,000 PTS LOCKED';
+      stampSize = 62;
+      stampElapsed = t - 162.63;
+      stampAlpha = 0.98;
+    }
+
+    if (stampAlpha > 0.01) {
+      const revealPunch = easeOutExpo(1 - clamp(stampElapsed * 2.4, 0, 1));
+      drawLidarBeatStamp(ctx, w, h, {
+        text: stampText,
+        sub: stampSub,
+        alpha: stampAlpha,
+        punch: revealPunch,
+        size: stampSize,
+        accent: '#FFD466',
+        isClimax: true,
+      });
+    }
+
+    ctx.restore();
+    return;
+  }
+
+  // ============================================================================================
+  // PHASE 5 (166.00s – 177.50s, 11.50s): Sweep-Synced Progressive Room Erasure -> Pure Void Finale!
+  // Mirrors opening scan-in: every 2-beat sweep (0.923s) erases one room element behind the beam:
+  //   0: Lamp -> 1: Desk Left -> 2: Shelf -> 3: Desk Right -> 4: Monitor -> 5: Knocked Chair
+  //   6: PC Tower -> 7: Blinds -> 8: Desk & Legs -> 9: Remaining Floor -> 175.23s+: ONLY Gemini-chan!
+  // ============================================================================================
+  const p5Elapsed = Math.max(0, t - ERASE_START_T);
+  const eraseSweepIdx = Math.floor(p5Elapsed / SLOW_SWEEP_DUR); // 0..9 active erasure, 10+ all gone!
+  const eraseSweepFrac = (p5Elapsed - eraseSweepIdx * SLOW_SWEEP_DUR) / SLOW_SWEEP_DUR;
+  const allErased = eraseSweepIdx >= ERASE_SWEEP_COUNT;
+  const allErasedT = ERASE_START_T + ERASE_SWEEP_COUNT * SLOW_SWEEP_DUR; // ~175.2308s
+
+  const scanX = allErased ? 1.15 : lerp(-0.15, 1.15, eraseSweepFrac);
+  const waveR = allErased ? -1 : eraseSweepFrac * 1.12;
+  const voidStillness = allErased ? smoothstep(allErasedT, allErasedT + 0.65, t) : 0.0;
+  const outroFade = 1 - smoothstep(LIDAR_END_T - 0.42, LIDAR_END_T, t);
+  const laserAlpha = allErased
+    ? (1 - smoothstep(allErasedT, allErasedT + 0.55, t)) * 0.56
+    : lerp(0.56, 0.36, clamp(eraseSweepIdx / ERASE_SWEEP_COUNT, 0, 1));
+
+  // Gentle golden-violet warmth tapers softly into calm starlight violet-cyan void
+  const residualShock = (1 - smoothstep(166.0, 174.5, t)) * 0.42;
+
+  const ptsCount = renderLidarPointCloud(ctx, w, h, cloud3, {
+    t,
+    scanX,
+    waveR,
+    roomDensity: 1.0,
+    knockedChairDensity: 1.0,
+    figureLowerDensity: 1.0,
+    figureUpperDensity: 1.0,
+    eyeGlow: 1.0,
+    baseBrightness: (1.02 + beat.pulse * 0.05) * outroFade,
+    persistenceFloor: lerp(0.58, 0.88, voidStillness),
+    shockR: 1.25,
+    shockStrength: residualShock,
+    eraseSweepIdx,
+    eraseScanX: scanX,
+    voidStillness,
+    isFast: false,
+  });
+
+  if (laserAlpha > 0.01) {
+    drawLaserSweepOptics(ctx, w, h, scanX, waveR, {
+      alpha: laserAlpha * outroFade,
+      isFast: false,
+      t,
+      cloud: null, // keep beam clean & eerie without stale edge ticks on vanished walls
+      trailWidthFrac: 0.135,
+      shockActive: residualShock * 0.6,
     });
   }
 
-  // Snap on razor-sharp tightly-separated magenta & gold ✦ eye flares the instant scanX >= 0.49 (~162.70s)!
-  const eyesRevealed = !isWiping || scanX >= 0.49;
-  if (cloud3 && eyesRevealed) {
+  // Gemini-chan's separated heterochromatic ✦ eyes remain luminous even in pure pitch-black void!
+  if (cloud3 && outroFade > 0.01) {
     const lx = cloud3.leftEye.nx * w;
     const ly = cloud3.leftEye.ny * h;
     const rx = cloud3.rightEye.nx * w;
     const ry = cloud3.rightEye.ny * h;
-    const eyeElapsed = Math.max(0, p4bElapsed - 0.06);
-    const flarePeak = 0.74 + easeOutExpo(clamp(eyeElapsed * 6.0, 0, 1)) * 0.24 + beat.pulse * 0.08;
+    const flarePeak = (0.76 + beat.pulse * 0.10 + Math.sin(t * 2.2) * 0.04) * outroFade;
     drawEyeStarFlare(ctx, lx, ly, PALETTE.eyeMagenta, flarePeak, 0.03, 0.96, true);
     drawEyeStarFlare(ctx, rx, ry, PALETTE.eyeGold, flarePeak, -0.03, 0.96, true);
   }
 
-  drawLidarHud(ctx, w, h, {
-    scanX,
-    rpmLabel: '2650 [MAX]',
-    ptsCount,
-    statusLine: eyesRevealed ? 'OCCUPANCY: 1 // TARGET_LOCK' : 'SCAN_WIPE // ANOMALY',
-    statusHex: eyesRevealed ? '#FFD466' : '#40F4FF',
-    targetLockAlpha: eyesRevealed ? smoothstep(0.06, 0.16, p4bElapsed) : 0,
-    shockActive: shockStrength,
-  });
-
-  const revealPunch = easeOutExpo(1 - clamp(p4bFrac * 2.2, 0, 1));
-  drawLidarBeatStamp(ctx, w, h, {
-    text: 'If I can',
-    sub: 'SIM_TO_REAL // 30,000 PTS LOCKED',
-    alpha: 0.98,
-    punch: revealPunch,
-    size: 62,
-    accent: '#FFD466',
-    isClimax: true,
-  });
+  // Progressive HUD offline & fade-out (166.00s -> 172.00s) leaving 100% pure cinema void!
+  const hudFade = 1 - smoothstep(169.80, 172.10, t);
+  if (hudFade > 0.01) {
+    const targetBracketFade = 1 - smoothstep(166.20, 168.40, t);
+    const hudOffline = t >= 169.40;
+    drawLidarHud(ctx, w, h, {
+      scanX,
+      rpmLabel: hudOffline ? '0000 [OFFLINE]' : '0650 [UNMOUNT]',
+      ptsCount,
+      statusLine: hudOffline
+        ? 'HUD // OFFLINE'
+        : `UNMOUNT // NODE_${String(Math.min(ERASE_SWEEP_COUNT, eraseSweepIdx + 1)).padStart(2, '0')}/${ERASE_SWEEP_COUNT}`,
+      statusHex: hudOffline ? '#8FA8C8' : '#40F4FF',
+      targetLockAlpha: targetBracketFade,
+      shockActive: residualShock,
+      hudAlpha: hudFade,
+    });
+  }
 
   ctx.restore();
 }
