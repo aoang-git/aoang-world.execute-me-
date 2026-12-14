@@ -88,7 +88,7 @@ function isValidNeonLineart(data) {
   );
 }
 
-function parseMotionCloudBin(arrayBuffer) {
+function parseMotionCloudBin(arrayBuffer, meta = null) {
   if (!arrayBuffer || arrayBuffer.byteLength < 32) return null;
   const view = new DataView(arrayBuffer);
   const magic =
@@ -115,6 +115,9 @@ function parseMotionCloudBin(arrayBuffer) {
     frameCount,
     particleCount,
     duration: frameCount / Math.max(1, fps),
+    eyeMagCount: meta?.eyeMagCount ?? 0,
+    eyeGoldCount: meta?.eyeGoldCount ?? 0,
+    starPeakCount: meta?.starPeakCount ?? 0,
     aspect,
     bbox: { minX, maxX, minY, maxY },
     // 零拷贝视图：Int16 (步长4 -> x,y) + Uint8 (步长8 -> +4,+5,+6,+7 为 r,g,b,a)
@@ -189,7 +192,7 @@ export async function loadExtractedAssets(manifestUrl = '/src/assets/extracted/m
           if (!itemRes.ok) return;
           if (meta.type === 'motion_cloud_bin') {
             const buf = await itemRes.arrayBuffer();
-            const parsed = parseMotionCloudBin(buf);
+            const parsed = parseMotionCloudBin(buf, meta);
             if (parsed) loaded[key] = parsed;
             return;
           }
