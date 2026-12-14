@@ -485,9 +485,12 @@ export function renderAct1SiliconGenesis(ctx, state) {
   let roll = 0;
   let scatter = 0;
   let morphSwirl = 1.0;
+  let morphRate = 0.72;
+  let formation = null;
   let vortexTwist = 2.6;
   let eyeLead = 0.14;
   let eyePersistence = 0.22;
+  let trailGain = 1.0;
   let rimLift = 0;
   let emberLift = 0;
   let shockWaves = null;
@@ -532,19 +535,28 @@ export function renderAct1SiliconGenesis(ctx, state) {
     redirectMode: false,
   };
 
-  // --- SHOT 2 (1.23s – 3.98s): PROTECTION — 彩色星带旋涡聚拢成 Pose A (stardust_curled) ---
+  // --- SHOT 2 (1.23s – 3.98s): PROTECTION — 3D 流体星雾惯性聚拢成 Pose A (stardust_curled) ---
   if (t < 3.98) {
     assetA = poseCurled;
     assetB = poseCurled;
-    const converge = easeOutCubic(smoothstep(1.23, 2.17, t));
-    scatter = (1 - converge) * 1.35;
-    vortexTwist = 2.8;
+    const formDur = 1.14;
+    const formP = clamp((t - 1.23) / formDur, 0, 1);
+    formation = {
+      progress: formP,
+      rate: 1 / formDur,
+      mode: 'bloom_in',
+      strength: 0.96,
+    };
+    const converge = easeOutCubic(clamp((t - 1.23) / 1.05, 0, 1));
+    scatter = 0;
+    vortexTwist = 2.6;
     centerY = h * 0.52;
-    scale = lerp(385, 420, converge) + Math.sin(t * 2.1) * 2.5;
+    scale = lerp(392, 420, converge) + Math.sin(t * 2.1) * 2.5;
     yaw = Math.sin(t * 0.55) * 0.045;
-    cloudAlpha = smoothstep(1.22, 1.32, t);
+    cloudAlpha = smoothstep(1.22, 1.30, t);
     rimLift = smoothstep(3.55, 3.98, t);
     shockWaves = buildParticleShockWaves(t, [1.23, 3.08], 0.58, 0.042);
+    trailGain = 1.15;
 
     const glint308 = Math.exp(-Math.pow((t - 3.08) / 0.22, 2));
     eyeGlowBoost = 0.90 + converge * 0.25 + glint308 * 0.52;
@@ -564,21 +576,24 @@ export function renderAct1SiliconGenesis(ctx, state) {
     tele.torqueScale = 0.22 + rimLift * 0.4;
   }
 
-  // --- SHOT 3 (4.15s – 7.23s): OBJECT CREATION — 彩色 3D 流体星带 -> 5.4s 双瞳先锁 -> Pose B (stardust_portrait) ---
+  // --- SHOT 3 (4.15s – 7.23s): OBJECT CREATION — 3D Curl 惯性丝带 -> 5.4s 双瞳先锁 -> Pose B (stardust_portrait) ---
   else if (t < 7.23) {
     assetA = poseCurled;
     assetB = posePortrait;
-    morphT = clamp((t - 4.15) / 1.85, 0, 1);
+    const morphDur = 2.10;
+    morphT = clamp((t - 4.15) / morphDur, 0, 1);
+    morphRate = 1 / morphDur;
     eyeLead = 0.26;
-    eyePersistence = 0.20;
-    morphSwirl = 1.15;
-    vortexTwist = 2.9;
+    eyePersistence = 0.24;
+    morphSwirl = 1.18;
+    vortexTwist = 2.8;
 
     const pulse447 = Math.exp(-Math.pow((t - 4.47) / 0.14, 2));
     const pulse493 = Math.exp(-Math.pow((t - 4.93) / 0.14, 2));
-    const vortexEnv = smoothstep(4.14, 4.35, t) * (1 - smoothstep(5.15, 5.92, t));
-    scatter = vortexEnv * (0.40 + (pulse447 + pulse493) * 0.30);
+    const vortexEnv = smoothstep(4.14, 4.35, t) * (1 - smoothstep(5.15, 5.95, t));
+    scatter = vortexEnv * (0.16 + (pulse447 + pulse493) * 0.20);
     shockWaves = buildParticleShockWaves(t, [4.47, 4.93, 5.85], 0.52, 0.04);
+    trailGain = 1.12;
 
     centerY = lerp(h * 0.52, h * 0.51, easeInOutCubic(morphT));
     scale = lerp(420, 446, easeOutCubic(morphT)) + smoothstep(6.0, 7.23, t) * 14;
@@ -614,7 +629,7 @@ export function renderAct1SiliconGenesis(ctx, state) {
       const scanP = clamp((t - 7.23) / 1.38, 0, 1);
       const curScanX = lerp(-0.82, 0.96, easeInOutCubic(scanP));
       const scanStr = Math.sin(scanP * Math.PI) * 1.05;
-      scanSweep = { x: curScanX, strength: scanStr, width: 0.28 };
+      scanSweep = { x: curScanX, strength: scanStr, width: 0.28, velX: 1.35 };
       scale = 456 + Math.sin(scanP * Math.PI) * 8;
       yaw = lerp(0.03, -0.06, scanP);
       eyeGlowBoost = 1.15;
@@ -622,20 +637,23 @@ export function renderAct1SiliconGenesis(ctx, state) {
 
       drawDataCurtainLine(ctx, cx, h * 0.51, scale, curScanX, scanStr);
     } else {
-      const peelP = clamp((t - 8.62) / 1.85, 0, 1);
-      morphT = easeInOutCubic(peelP);
+      const morphDur = 1.80;
+      const peelP = clamp((t - 8.62) / morphDur, 0, 1);
+      morphT = peelP;
+      morphRate = 1 / morphDur;
       eyeLead = 0.14;
-      eyePersistence = 0.22;
-      morphSwirl = 1.08;
+      eyePersistence = 0.24;
+      morphSwirl = 1.12;
       vortexTwist = 2.7;
 
       const hit862 = Math.exp(-Math.pow((t - 8.62) / 0.16, 2));
       const hit908 = Math.exp(-Math.pow((t - 9.08) / 0.16, 2));
       const implodePeak = Math.exp(-Math.pow((t - 10.08) / 0.18, 2));
-      scatter = (hit862 * 0.28 + hit908 * 0.36) * (1 - smoothstep(9.5, 10.25, t));
+      scatter = (hit862 * 0.16 + hit908 * 0.22) * (1 - smoothstep(9.5, 10.25, t));
       shockWaves = buildParticleShockWaves(t, [8.62, 9.08, 10.00], 0.58, 0.052);
+      trailGain = 1.12;
 
-      scale = lerp(456, 424, morphT) + implodePeak * 16;
+      scale = lerp(456, 424, easeInOutCubic(peelP)) + implodePeak * 16;
       yaw = lerp(-0.06, 0.15, Math.sin(peelP * Math.PI)) * (1 - smoothstep(9.85, 10.45, t));
       eyeGlowBoost = 1.12 + smoothstep(9.78, 10.12, t) * 0.58;
       flareDensity = 1.1;
@@ -668,9 +686,7 @@ export function renderAct1SiliconGenesis(ctx, state) {
     assetA = poseChair;
     assetB = poseChair;
     morphT = 0;
-
-    const settle = smoothstep(10.47, 10.85, t);
-    scatter = (1 - settle) * 0.20;
+    scatter = 0;
 
     const dolly = smoothstep(10.5, 13.7, t);
     const breathDip = smoothstep(13.70, 15.05, t);
@@ -714,7 +730,8 @@ export function renderAct1SiliconGenesis(ctx, state) {
     assetA = poseChair;
     assetB = poseSprint;
     const prepP = clamp((t - 15.08) / 0.90, 0, 1);
-    morphT = easeInOutCubic(prepP) * 0.52;
+    morphT = prepP * 0.48;
+    morphRate = 0.48 / 0.90;
 
     const slam1 = Math.exp(-Math.pow((t - 15.13) / 0.15, 2));
     const slam2 = Math.exp(-Math.pow((t - 15.56) / 0.16, 2));
@@ -751,9 +768,16 @@ export function renderAct1SiliconGenesis(ctx, state) {
     assetB = poseSprint;
     morphT = 0;
 
-    const dropSettle = smoothstep(16.15, 16.52, t);
-    scatter = (1 - dropSettle) * 0.48;
+    const snapDur = 0.72;
+    formation = {
+      progress: clamp((t - 16.15) / snapDur, 0, 1),
+      rate: 1 / snapDur,
+      mode: 'wind_snap',
+      strength: 0.82,
+    };
+    scatter = 0;
     windWake = 0.95 + (beat.bass || 0) * 0.22;
+    trailGain = 1.08;
 
     // 精确安全净空：centerX = 1018px (w*0.530), scale <= 582 -> 最左侧脸缘 >= 375px（距左 FOC 轨 290px 留白 >= 85px！）
     const strideBob = Math.sin(t * (130 / 60) * Math.PI) * 7.5;
@@ -795,64 +819,74 @@ export function renderAct1SiliconGenesis(ctx, state) {
     const p8 = clamp((t - 21.08) / (27.07 - 21.08), 0, 1);
 
     if (t < 22.45) {
-      // 21.08s 强鼓：Sprint 化彩色丝带 -> 21.98s 锁死英雄特写 Pose B (stardust_portrait)!
+      // 21.08s 强鼓：Sprint 惯性丝带甩入 -> 锁死英雄特写 Pose B (stardust_portrait)!
       assetA = poseSprint;
       assetB = posePortrait;
-      const m = clamp((t - 21.08) / 0.86, 0, 1);
-      morphT = easeInOutCubic(m);
+      const dur = 1.04;
+      const m = clamp((t - 21.08) / dur, 0, 1);
+      morphT = m;
+      morphRate = 1 / dur;
       eyeLead = 0.18;
-      morphSwirl = 1.05;
+      morphSwirl = 1.02;
       vortexTwist = 2.6;
-      scatter = Math.exp(-Math.pow((t - 21.38) / 0.24, 2)) * 0.34;
+      scatter = Math.exp(-Math.pow((t - 21.38) / 0.22, 2)) * 0.16;
       shockWaves = buildParticleShockWaves(t, [21.08, 21.98], 0.50, 0.044);
+      trailGain = 1.10;
 
-      scale = lerp(572, 524, morphT) + smoothstep(21.92, 22.42, t) * 20;
-      centerX = lerp(w * 0.530, cx, morphT);
-      centerY = lerp(h * 0.51, h * 0.545, morphT);
-      yaw = lerp(-0.04, 0.14, morphT);
+      const mEase = easeInOutCubic(m);
+      scale = lerp(572, 524, mEase) + smoothstep(21.92, 22.42, t) * 20;
+      centerX = lerp(w * 0.530, cx, mEase);
+      centerY = lerp(h * 0.51, h * 0.545, mEase);
+      yaw = lerp(-0.04, 0.14, mEase);
       eyeGlowBoost = 1.12 + smoothstep(21.75, 22.05, t) * 0.42;
       flareDensity = 1.1;
     } else if (t < 24.30) {
-      // 22.45s 强鼓：Portrait 彩色流体星带 -> 23.38s 戏剧性高仰角近景 Pose C (stardust_chair，保持经典左洋红/右暖金！)
+      // 22.45s 强鼓：Portrait 惯性丝带 -> 戏剧性高仰角近景 Pose C (stardust_chair，保持经典左洋红/右暖金！)
       assetA = posePortrait;
       assetB = poseChair;
-      const m = clamp((t - 22.45) / 0.88, 0, 1);
-      morphT = easeInOutCubic(m);
+      const dur = 1.06;
+      const m = clamp((t - 22.45) / dur, 0, 1);
+      morphT = m;
+      morphRate = 1 / dur;
       eyeLead = 0.16;
-      morphSwirl = 1.12;
+      morphSwirl = 1.06;
       vortexTwist = -2.7;
-      scatter = Math.exp(-Math.pow((t - 22.86) / 0.24, 2)) * 0.38;
+      scatter = Math.exp(-Math.pow((t - 22.86) / 0.22, 2)) * 0.18;
       shockWaves = buildParticleShockWaves(t, [22.45, 23.38], 0.52, 0.044);
+      trailGain = 1.10;
 
-      // 绝不 mirrorX！改以紧致中景构图 + 仰视 3D 倾角 + 升腾金紫星尘余烬实现惊艳差异化
-      scale = lerp(532, 526, morphT) + smoothstep(23.35, 24.25, t) * 20;
+      const mEase = easeInOutCubic(m);
+      scale = lerp(532, 526, mEase) + smoothstep(23.35, 24.25, t) * 20;
       centerX = cx - 22;
-      centerY = lerp(h * 0.545, h * 0.57, morphT);
-      yaw = lerp(0.12, 0.17, morphT);
-      pitch = lerp(0, -0.075, morphT);
+      centerY = lerp(h * 0.545, h * 0.57, mEase);
+      yaw = lerp(0.12, 0.17, mEase);
+      pitch = lerp(0, -0.075, mEase);
       emberLift = smoothstep(23.1, 23.5, t) * 0.72;
       eyeGlowBoost = 1.2 + smoothstep(23.25, 23.55, t) * 0.34;
       flareDensity = 1.1;
     } else {
-      // 24.30s 强鼓：Chair 螺旋切回高能推进 Pose D (stardust_sprint)，严格保障左侧脸部距 FOC 轨 >= 65px 净空！
+      // 24.30s 强鼓：Chair 惯性切回高能推进 Pose D (stardust_sprint)，严格保障左侧脸部距 FOC 轨 >= 65px 净空！
       assetA = poseChair;
       assetB = poseSprint;
-      const m = clamp((t - 24.30) / 0.86, 0, 1);
-      morphT = easeInOutCubic(m);
+      const dur = 1.02;
+      const m = clamp((t - 24.30) / dur, 0, 1);
+      morphT = m;
+      morphRate = 1 / dur;
       eyeLead = 0.16;
-      morphSwirl = 1.08;
+      morphSwirl = 1.04;
       vortexTwist = 2.7;
-      scatter = Math.exp(-Math.pow((t - 24.72) / 0.22, 2)) * 0.36;
+      scatter = Math.exp(-Math.pow((t - 24.72) / 0.20, 2)) * 0.16;
       shockWaves = buildParticleShockWaves(t, [24.30, 25.25, 25.70, 26.62], 0.52, 0.046);
+      trailGain = 1.10;
 
+      const mEase = easeInOutCubic(m);
       const pushIn = smoothstep(25.15, 27.05, t);
       const strideBob = Math.sin(t * (130 / 60) * Math.PI) * 8.0 * smoothstep(24.9, 25.3, t);
-      // centerX = w*0.532 (1021px), scale 578..598 -> leftmost face >= 362px (>= 72px clear of left 290px FOC rail!)
-      scale = lerp(526, 582, morphT) + pushIn * 16 + (beat.pulse || 0) * 8;
-      centerX = lerp(cx - 22, w * 0.532, morphT);
-      centerY = lerp(h * 0.57, h * 0.51, morphT) + strideBob;
-      yaw = lerp(0.15, -0.045, morphT);
-      pitch = lerp(-0.07, 0, morphT);
+      scale = lerp(526, 582, mEase) + pushIn * 16 + (beat.pulse || 0) * 8;
+      centerX = lerp(cx - 22, w * 0.532, mEase);
+      centerY = lerp(h * 0.57, h * 0.51, mEase) + strideBob;
+      yaw = lerp(0.15, -0.045, mEase);
+      pitch = lerp(-0.07, 0, mEase);
       windWake = smoothstep(24.85, 25.35, t) * 1.08;
       eyeGlowBoost = 1.08 + (beat.pulse || 0) * 0.20;
       flareDensity = 1.15;
@@ -939,9 +973,12 @@ export function renderAct1SiliconGenesis(ctx, state) {
     mirrorX: false,
     scatter,
     morphSwirl,
+    morphRate,
+    formation,
     vortexTwist,
     eyeLead,
     eyePersistence,
+    trailGain,
     rimLift,
     emberLift,
     shockWaves,
