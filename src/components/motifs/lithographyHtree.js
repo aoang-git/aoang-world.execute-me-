@@ -82,11 +82,11 @@ function evalCorridorCamera(t) {
     yaw = lerp(0.020, -0.012, p3);
     pitch = lerp(0.028, 0.036, p3);
   } else if (t < 18.25) {
-    // 飞行 3 -> 4 (16.00s 摇滚大落点)：高速星尘隧道冲刺 -> 18.25s 急刹正中锁定 stardust_chair！
-    const p34 = easeOutCubic(clamp((t - 16.00) / 2.25, 0, 1));
+    // 飞行 3 -> 4 (16.00s 摇滚大落点)：平滑加速追随前方奔涌的 3D 星河 -> 18.25s 急刹正中锁定 stardust_chair！
+    const p34 = easeInOutCubic(clamp((t - 16.00) / 2.25, 0, 1));
     x = lerp(0.06, -0.22, p34);
     y = lerp(0.28, 0.06, p34);
-    z = lerp(11.80, 19.30, p34);
+    z = lerp(11.55, 19.30, p34);
     yaw = lerp(-0.012, -Math.atan2(-0.22, STATION_4.z - 19.30), p34);
     pitch = lerp(0.03, -0.01, p34);
   } else {
@@ -323,57 +323,66 @@ export function renderAct1SiliconGenesis(ctx, state) {
   const cam = evalCorridorCamera(t);
   const prevCam = evalCorridorCamera(Math.max(0, t - dtCam));
 
-  // 2. 走廊环境：地面透视点阵 + 当前站点微弱星环 + 步伐涟漪 + 3D 体积星尘流
+  // 2. 走廊环境：极简深空微星 + 低调纵深标点 + 参考视频同款「单根极细倾斜 3D 天体星轨椭圆环」
   const floorAlpha = t < 27.6
-    ? smoothstep(0.18, 1.45, t) * 0.30 * (1 - smoothstep(17.8, 19.2, t) * 0.35)
-    : 0.20 * (1 - smoothstep(27.6, 28.6, t));
-
-  const tunnelWarp =
-    t >= 16.15 && t < 18.5
-      ? (1 - smoothstep(16.85, 18.40, t)) * 0.95
-      : t >= 6.00 && t < 8.45
-        ? Math.sin(clamp((t - 6.00) / 2.45, 0, 1) * Math.PI) * 0.58
-        : t >= 10.75 && t < 12.85
-          ? Math.sin(clamp((t - 10.75) / 2.10, 0, 1) * Math.PI) * 0.48
-          : 0.06;
+    ? smoothstep(0.25, 1.6, t) * 0.16 * (1 - smoothstep(17.8, 19.2, t) * 0.5)
+    : 0.08 * (1 - smoothstep(27.6, 28.6, t));
 
   const flowBoost =
     t >= 16.15 && t < 18.5
-      ? lerp(6.8, 1.15, easeOutCubic(clamp((t - 16.15) / 2.35, 0, 1)))
+      ? lerp(4.2, 1.0, easeOutCubic(clamp((t - 16.15) / 2.35, 0, 1)))
       : t >= 6.00 && t < 8.45
-        ? 3.2
+        ? 2.2
         : t >= 10.75 && t < 12.85
-          ? 2.6
-          : 0.95;
+          ? 2.0
+          : 0.85;
 
-  // 停驻落点地面微光星点环（站 1–3 锚定双脚 3D 空间位置，站 4 保持纯黑沉浸！）
-  const stationRings = [
-    { x: STATION_1.x, z: STATION_1.z, radius: 0.44, color: '#7AE8FF', alpha: smoothstep(0.25, 1.2, t) * (1 - smoothstep(5.8, 7.0, t)) },
-    { x: STATION_2.x, z: STATION_2.z, radius: 0.44, color: '#B48CFF', alpha: smoothstep(7.8, 8.6, t) * (1 - smoothstep(10.6, 11.6, t)) },
-    { x: STATION_3.x, z: STATION_3.z, radius: 0.48, color: '#FFD26A', alpha: smoothstep(12.2, 13.0, t) * (1 - smoothstep(15.6, 16.0, t)) },
+  // 单根极细倾斜 3D 星轨环环绕各停驻站腰际（复刻参考视频 f_012–f_015 极简宇宙空间纵深！）
+  const orbitRings = [
+    {
+      cx: STATION_1.x,
+      cy: 0.24,
+      cz: STATION_1.z,
+      rx: 1.48,
+      rz: 1.48,
+      tiltX: 0.14 + Math.sin(t * 0.4) * 0.03,
+      tiltZ: -0.05,
+      color: '#9AC6FF',
+      alpha: smoothstep(0.8, 2.2, t) * (1 - smoothstep(6.2, 7.2, t)) * 0.58,
+      beadAngle: t * 0.65,
+    },
+    {
+      cx: STATION_2.x,
+      cy: 0.18,
+      cz: STATION_2.z,
+      rx: 1.42,
+      rz: 1.42,
+      tiltX: 0.12,
+      tiltZ: 0.06,
+      color: '#B8A6FF',
+      alpha: smoothstep(7.8, 8.8, t) * (1 - smoothstep(10.8, 11.7, t)) * 0.55,
+      beadAngle: t * 0.72 + 1.4,
+    },
+    {
+      cx: STATION_3.x,
+      cy: 0.42,
+      cz: STATION_3.z,
+      rx: 1.38,
+      rz: 1.38,
+      tiltX: 0.16,
+      tiltZ: -0.04,
+      color: '#FFE09E',
+      alpha: smoothstep(12.2, 13.1, t) * (1 - smoothstep(15.6, 16.0, t)) * 0.52,
+      beadAngle: t * 0.68 + 2.8,
+    },
   ];
 
-  // 开场 0.55s / 1.25s / 4.00s 重拍地面涟漪（呼应靴底落位）
-  let footRipples = null;
-  if (t < 5.5) {
-    const stepTimes = [0.55, 1.25, 4.00];
-    footRipples = [];
-    for (let k = 0; k < stepTimes.length; k++) {
-      const age = (t - stepTimes[k]) / 1.25;
-      if (age >= 0 && age <= 1) {
-        footRipples.push({ x: STATION_1.x, z: STATION_1.z, age, amp: k === 1 ? 0.62 : 0.45 });
-      }
-    }
-  }
-
-  const ambientFade = t < 27.6 ? smoothstep(0.15, 1.2, t) * 0.85 : 0.85 * (1 - smoothstep(27.6, 28.8, t));
+  const ambientFade = t < 27.6 ? smoothstep(0.15, 1.2, t) * 0.82 : 0.82 * (1 - smoothstep(27.6, 28.8, t));
   renderCorridorEnvironment(ctx, w, h, t, cam, prevCam, {
     floorAlpha,
     ambientAlpha: ambientFade,
     flowBoost,
-    tunnelWarp,
-    footRipples,
-    stationRings,
+    orbitRings,
   });
 
   if (t < 1.6) {
@@ -490,10 +499,8 @@ export function renderAct1SiliconGenesis(ctx, state) {
     stationA: stA,
     stationB: stB,
     flightU,
-    flightRate,
     flightProfile,
     entryGather,
-    entryGatherRate,
     emberLift,
     shockWaves,
     pinchAmount,
@@ -501,7 +508,6 @@ export function renderAct1SiliconGenesis(ctx, state) {
     beamWaveAmp,
     horizCollapse,
     alpha: swarmAlpha,
-    trailGain: flightRate > 0 ? 1.38 : 1.12,
     sizeScale: 1.0,
     eyeGlowBoost,
     flareDensity,
