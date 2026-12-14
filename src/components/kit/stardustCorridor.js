@@ -78,7 +78,7 @@ for (let i = MAX_CLOUD_PTS - 1; i > 0; i--) {
   PERM_B[j] = tmp;
 }
 
-// 3D 走廊稀疏远景微星（浓郁紫蓝深空色系，零冰青与灰白杂色）
+// 3D 走廊稀疏远景微星（克制深空紫蓝-紫晶色系，不喧宾夺主）
 const AMBIENT_COUNT = 1400;
 const AMB_X = new Float32Array(AMBIENT_COUNT);
 const AMB_Y = new Float32Array(AMBIENT_COUNT);
@@ -86,7 +86,7 @@ const AMB_Z = new Float32Array(AMBIENT_COUNT);
 const AMB_SPD = new Float32Array(AMBIENT_COUNT);
 const AMB_COL = new Uint8Array(AMBIENT_COUNT);
 const AMB_SZ = new Float32Array(AMBIENT_COUNT);
-const AMB_PALETTE = ['#685BFF', '#466BFF', '#7E88FF', '#B6C2FF', '#5244E8', '#8C8EFF'];
+const AMB_PALETTE = ['#5E52D8', '#445ED8', '#787EE8', '#A8B2EC', '#4E3EC8', '#867CE6'];
 
 for (let i = 0; i < AMBIENT_COUNT; i++) {
   const ring = hash1D(i, 9001);
@@ -113,14 +113,62 @@ const NEXT_BRIGHT = new Int32Array(MAX_CLOUD_PTS);
 const ACTIVE_DIM_LIST = new Int32Array(BUCKET_COUNT);
 const ACTIVE_BRIGHT_LIST = new Int32Array(BUCKET_COUNT);
 
-// 银河飞行内嵌迷你四角星 ✦ 缓存（紫蓝梦幻星河色盘）
+// 银河飞行内嵌迷你四角星 ✦ 缓存（按航段色彩剧本动态切换宝石色盘）
 const MAX_RIVER_STARS = 130;
 const RST_X = new Float32Array(MAX_RIVER_STARS);
 const RST_Y = new Float32Array(MAX_RIVER_STARS);
 const RST_R = new Float32Array(MAX_RIVER_STARS);
 const RST_A = new Float32Array(MAX_RIVER_STARS);
 const RST_C = new Uint8Array(MAX_RIVER_STARS);
-const RIVER_STAR_COLS = ['#C6D2FF', '#7A92FF', '#8E74FF', '#5A78FF'];
+// 统一全局 ✦ 宝石色槽：0–2 暖天星金 / 3–5 皇家紫晶 / 6–8 电光紫蓝
+const RIVER_STAR_PALETTE = [
+  '#FFE494', // 0: 暖天星金
+  '#FFF2C8', // 1: 香槟星辉白金
+  '#FFD068', // 2: 灿金
+  '#D8B8FF', // 3: 柔紫晶
+  '#B088FF', // 4: 皇家紫
+  '#C69EFF', // 5: 薰衣草紫
+  '#C4D4FF', // 6: 星辉紫蓝高光
+  '#7A96FF', // 7: 电光紫蓝
+  '#5A78FF', // 8: 皇家蓝紫
+];
+
+// 三组高纯净宝石星砂色库（零混色脏褐）：[r, g, b, targetPw]
+const BANK_TMP = new Float32Array(4);
+function sampleGoldBank(out4, v) {
+  if (v > 0.80) {
+    out4[0] = 255; out4[1] = 246; out4[2] = 212; out4[3] = 0.92; // #FFF6D4
+  } else if (v > 0.50) {
+    out4[0] = 255; out4[1] = 232; out4[2] = 158; out4[3] = 0.76; // #FFE89E
+  } else if (v > 0.22) {
+    out4[0] = 250; out4[1] = 200; out4[2] = 84; out4[3] = 0.58;  // #FAC854
+  } else {
+    out4[0] = 216; out4[1] = 156; out4[2] = 60; out4[3] = 0.44;  // #D89C3C
+  }
+}
+function sampleVioletBank(out4, v) {
+  if (v > 0.84) {
+    out4[0] = 226; out4[1] = 204; out4[2] = 255; out4[3] = 0.90; // #E2CCFF
+  } else if (v > 0.54) {
+    out4[0] = 180; out4[1] = 130; out4[2] = 255; out4[3] = 0.70; // #B482FF
+  } else if (v > 0.24) {
+    out4[0] = 132; out4[1] = 88; out4[2] = 238; out4[3] = 0.46;  // #8458EE
+  } else {
+    out4[0] = 78; out4[1] = 44; out4[2] = 168; out4[3] = 0.34;   // #4E2CA8
+  }
+}
+function sampleVioletBlueBank(out4, v) {
+  if (v > 0.84) {
+    out4[0] = 196; out4[1] = 212; out4[2] = 255; out4[3] = 0.92; // #C4D4FF
+  } else if (v > 0.54) {
+    out4[0] = 132; out4[1] = 158; out4[2] = 255; out4[3] = 0.70; // #849EFF
+  } else if (v > 0.24) {
+    out4[0] = 80; out4[1] = 100; out4[2] = 255; out4[3] = 0.46;  // #5064FF
+  } else {
+    out4[0] = 46; out4[1] = 54; out4[2] = 192; out4[3] = 0.34;   // #2E36C0
+  }
+}
+const BANK_TMP_B = new Float32Array(4);
 
 const POSE_CACHE = new WeakMap();
 const PROJ_CUR = new Float32Array(3);
@@ -324,7 +372,10 @@ export function renderCorridorEnvironment(ctx, w, h, t, cam, _prevCam, opts = {}
 }
 
 /**
- * 编译 24,000 点暗芯星尘点云为 TypedArray，预烘焙外缘权重 edgeFactor 与自适应「紫金色 (Violet-Gold)」人物定妆色
+ * 编译 24,000 点暗芯星尘点云为 TypedArray：
+ *   - r, g, b: 原始无损提取 RGB（供 'original' 模式原汁原味还原！）
+ *   - gvR, gvG, gvB: 'gold_violet'（站 1 专属暖香槟金 + 深紫晶定妆色）
+ *   - rvR, rvG, rvB: 'royal_violet'（站 2 专属皇家紫晶主导 + 极少量星饰微金定妆色）
  */
 function compileSwarmPose(asset) {
   if (!asset || !Array.isArray(asset.points) || asset.points.length === 0) return null;
@@ -340,9 +391,12 @@ function compileSwarmPose(asset) {
   const r = new Uint8Array(count);
   const g = new Uint8Array(count);
   const b = new Uint8Array(count);
-  const gr = new Float32Array(count);
-  const gg = new Float32Array(count);
-  const gb = new Float32Array(count);
+  const gvR = new Float32Array(count);
+  const gvG = new Float32Array(count);
+  const gvB = new Float32Array(count);
+  const rvR = new Float32Array(count);
+  const rvG = new Float32Array(count);
+  const rvB = new Float32Array(count);
   const tag = new Uint8Array(count);
   const edgeFactor = new Float32Array(count);
 
@@ -355,24 +409,15 @@ function compileSwarmPose(asset) {
       ? (asset.features.leftEye.y + asset.features.rightEye.y) * 0.5
       : -0.45;
 
-  // 计算该姿势主体粒子 (tg === 0) 的 pw 与亮度分位数，确保四座星雕（含偏暗的 stardust_chair）拥有统一协调的紫金色光影层次！
   const wSamples = [];
-  const lumSamples = [];
   for (let i = 0; i < count; i++) {
     const p = pts[i];
-    if ((p[7] | 0) === 0) {
-      wSamples.push(p[2]);
-      lumSamples.push((0.2126 * p[3] + 0.7152 * p[4] + 0.0722 * p[5]) / 255);
-    }
+    if ((p[7] | 0) === 0) wSamples.push(p[2]);
   }
   wSamples.sort((a, bVal) => a - bVal);
-  lumSamples.sort((a, bVal) => a - bVal);
   const wP18 = wSamples.length ? wSamples[Math.floor(wSamples.length * 0.18)] : 0.22;
   const wP94 = wSamples.length ? wSamples[Math.floor(wSamples.length * 0.94)] : 0.72;
   const wSpan = Math.max(0.15, wP94 - wP18);
-  const lumP50 = lumSamples.length ? lumSamples[Math.floor(lumSamples.length * 0.50)] : 0.34;
-  // 针对中位亮度偏暗的点云（如 stardust_chair lumP50≈0.233），温和抬升紫晶中调，同时严守暗芯黑度与金边不过曝
-  const darkPoseBoost = smoothstep(0.31, 0.21, lumP50);
 
   for (let i = 0; i < count; i++) {
     const p = pts[i];
@@ -400,44 +445,47 @@ function compileSwarmPose(asset) {
 
     if (isIris) {
       // 严守异色瞳像素锁定（tg=1 洋红 #FF3E9D / tg=2 暖金 #FFC94A），绝不偏色！
-      gr[i] = pr0;
-      gg[i] = pg0;
-      gb[i] = pb0;
+      gvR[i] = pr0; gvG[i] = pg0; gvB[i] = pb0;
+      rvR[i] = pr0; rvG[i] = pg0; rvB[i] = pb0;
     } else if (tg === 3) {
-      // 星饰粒子 (tg=3)：高贵璀璨的香槟天星金 (#FFD66E -> #FFF2BE)
+      // 星饰粒子 (tg=3)：高贵璀璨香槟天星金 (#FFD66E -> #FFF2BE)
       const stL = clamp((pw - 0.45) / 0.55, 0, 1);
-      gr[i] = 255;
-      gg[i] = lerp(214, 242, stL);
-      gb[i] = lerp(110, 188, stL);
+      gvR[i] = 255; gvG[i] = lerp(214, 242, stL); gvB[i] = lerp(110, 188, stL);
+      rvR[i] = 255; rvG[i] = lerp(218, 242, stL); rvB[i] = lerp(124, 192, stL);
     } else {
-      // 主体暗芯星尘 (tg=0)：紫金色 (Violet-Gold) 统一定妆
-      //   - 暗部/中灰发丝裙摆 -> 保留暗芯深度，归拢至宇宙紫晶/皇家紫罗兰 (#3B1D68 -> #B866FF)
-      //   - 轮廓高光边缘/暖调星缘 -> 柔顺跃升至璀璨香槟天星金 (#FFD26A -> #FFF0B8)
       const origLum = (0.2126 * pr0 + 0.7152 * pg0 + 0.0722 * pb0) / 255;
       const normW = clamp((pw - wP18) / wSpan, 0, 1);
+
+      // 1) 'gold_violet' (站 1 原版 V7.2 暖香槟金 + 深紫晶底色)
       const warmHint = clamp((pr0 - pb0 - 4) / 48, 0, 1);
       const rimGold = smoothstep(0.58, 0.94, normW);
       const goldW = clamp(Math.max(rimGold, warmHint * 0.72 * smoothstep(0.28, 0.72, normW)), 0, 1);
 
-      const midBell = smoothstep(0.08, 0.30, normW) * (1 - smoothstep(0.68, 0.92, normW));
-      const adaptiveMidLift = 1 + darkPoseBoost * 0.34 * midBell;
-      const lumScale = clamp(Math.pow(origLum, 0.84) * 1.24 * adaptiveMidLift, 0.10, 1.08);
-      const vioR = lerp(112, 202, normW) * lumScale;
-      const vioG = lerp(48, 102, normW) * lumScale;
-      const vioB = lerp(176, 255, normW) * lumScale;
+      const lumScaleGV = clamp(Math.pow(origLum, 0.84) * 1.24, 0.10, 1.08);
+      const vioR = lerp(112, 202, normW) * lumScaleGV;
+      const vioG = lerp(48, 102, normW) * lumScaleGV;
+      const vioB = lerp(176, 255, normW) * lumScaleGV;
 
       const goldBright = lerp(0.86, 1.0, smoothstep(0.60, 1.0, normW));
       const gldR = lerp(250, 255, rimGold) * goldBright;
       const gldG = lerp(200, 232, rimGold) * goldBright;
       const gldB = lerp(84, 146, rimGold) * goldBright;
 
-      const targR = lerp(vioR, gldR, goldW);
-      const targG = lerp(vioG, gldG, goldW);
-      const targB = lerp(vioB, gldB, goldW);
+      gvR[i] = lerp(pr0, lerp(vioR, gldR, goldW), 0.84);
+      gvG[i] = lerp(pg0, lerp(vioG, gldG, goldW), 0.84);
+      gvB[i] = lerp(pb0, lerp(vioB, gldB, goldW), 0.84);
 
-      gr[i] = lerp(pr0, targR, 0.84);
-      gg[i] = lerp(pg0, targG, 0.84);
-      gb[i] = lerp(pb0, targB, 0.84);
+      // 2) 'royal_violet' (站 2 皇家紫晶主导 #6034C8 -> #A86EFF -> #DCBAFF，仅顶峰 normW > 0.92 微点香槟金!)
+      const lumScaleRV = clamp(Math.pow(origLum, 0.85) * 1.24, 0.10, 1.08);
+      const hiMix = smoothstep(0.66, 0.96, normW);
+      const royR = lerp(lerp(96, 168, normW), 220, hiMix) * lumScaleRV;
+      const royG = lerp(lerp(52, 110, normW), 186, hiMix) * lumScaleRV;
+      const royB = lerp(lerp(200, 255, normW), 255, hiMix) * lumScaleRV;
+      const microGold = smoothstep(0.92, 0.99, normW);
+
+      rvR[i] = lerp(pr0, lerp(royR, 255, microGold), 0.86);
+      rvG[i] = lerp(pg0, lerp(royG, 224, microGold), 0.86);
+      rvB[i] = lerp(pb0, lerp(royB, 138, microGold), 0.86);
     }
   }
 
@@ -451,9 +499,12 @@ function compileSwarmPose(asset) {
     r,
     g,
     b,
-    gr,
-    gg,
-    gb,
+    gvR,
+    gvG,
+    gvB,
+    rvR,
+    rvG,
+    rvB,
     tag,
     edgeFactor,
     leftEye: asset.features?.leftEye || null,
@@ -464,6 +515,12 @@ function compileSwarmPose(asset) {
   };
   POSE_CACHE.set(asset, c);
   return c;
+}
+
+function getPoseGradeChannels(pose, mode) {
+  if (mode === 'gold_violet') return { r: pose.gvR, g: pose.gvG, b: pose.gvB, sat: 1.32 };
+  if (mode === 'royal_violet') return { r: pose.rvR, g: pose.rvG, b: pose.rvB, sat: 1.34 };
+  return { r: pose.r, g: pose.g, b: pose.b, sat: 1.54 };
 }
 
 /**
@@ -507,6 +564,8 @@ export function renderSwarmCorridor3D(ctx, poseAssetA, poseAssetB, w, h, t, cam,
   const {
     stationA = { x: 0, y: 0, z: 3.0, scale: 1.0, rotY: 0 },
     stationB = stationA,
+    poseGradeA = 'original',   // 'gold_violet' | 'royal_violet' | 'original'
+    poseGradeB = poseGradeA,
     flightU = 0,               // 0 = 停驻站 A, (0..1) = 三段式银河星河流动 A -> B, 1 = 停驻站 B
     flightProfile = 'sweep_right', // 'overtake_left' | 'sweep_right' | 'tunnel_sprint'
     entryGather = 1.0,         // 仅站 1 开场：0 -> 1 银河微星有机凝结成站 1
@@ -525,9 +584,20 @@ export function renderSwarmCorridor3D(ctx, poseAssetA, poseAssetB, w, h, t, cam,
 
   if (alpha <= 0.005) return null;
 
+  const chA = getPoseGradeChannels(poseA, poseGradeA);
+  const chB = getPoseGradeChannels(poseB, poseGradeB);
+
   const N = Math.min(poseA.count, poseB.count, MAX_CLOUD_PTS);
   const uCur = clamp(flightU, 0, 1);
   const eCur = clamp(entryGather, 0, 1);
+  const isOpeningGather = uCur <= 0.0005 && eCur < 0.999;
+  const isOvertakeLeft = flightProfile === 'overtake_left';
+  const isSweepRight = flightProfile === 'sweep_right';
+  // 动态航段散落星尘比例（零混色脏褐、边界平滑渐变）
+  const goldShare12 = lerp(0.65, 0.15, smoothstep(0.12, 0.88, uCur));
+  const shift23 = smoothstep(0.10, 0.90, uCur);
+  const goldCut23 = lerp(0.0, 0.10, shift23);
+  const vbCut23 = lerp(0.80, 0.35, shift23);
   const pulse = beat.pulse || 0;
   const rms = beat.rms || 0;
   const high = beat.high || 0;
@@ -854,12 +924,12 @@ export function renderSwarmCorridor3D(ctx, poseAssetA, poseAssetB, w, h, t, cam,
     if (sx < -36 || sx > w + 36 || sy < -36 || sy > h + 36) continue;
 
     // 颜色融合：
-    //   - 站内停驻：统一高贵「紫金色 (Violet-Gold)」人物定妆色（像素锁定异色瞳不变色）
-    //   - 银河自由流动 / 开场飘散 (riverBlend -> 1)：梦幻饱和「紫蓝色 (Violet-Blue)」星尘流色！
-    //   - 双瞳粒子在未达 u=0.80 前强制压入深空紫蓝微砂，绝不提前冒出孤眼斑！
-    let pr = poseA.gr[iA] + (poseB.gr[iB] - poseA.gr[iA]) * colorMix;
-    let pg = poseA.gg[iA] + (poseB.gg[iB] - poseA.gg[iA]) * colorMix;
-    let pb = poseA.gb[iA] + (poseB.gb[iB] - poseA.gb[iA]) * colorMix;
+    //   - 站内停驻：按各站剧本精确呈现（站 1 金紫 / 站 2 皇家紫 / 站 3 & 站 4 原生提取色，异色瞳始终像素锁定）
+    //   - 散落/飞行星河 (riverBlend -> 1)：按航段动态配比的高纯净宝石星砂（零混色脏褐！）
+    //   - 双瞳粒子在未达 u=0.83 前压入深空暗紫底色，绝不提前冒出孤眼斑！
+    let pr = chA.r[iA] + (chB.r[iB] - chA.r[iA]) * colorMix;
+    let pg = chA.g[iA] + (chB.g[iB] - chA.g[iA]) * colorMix;
+    let pb = chA.b[iA] + (chB.b[iB] - chA.b[iA]) * colorMix;
     let pw = poseA.w[iA] + (poseB.w[iB] - poseA.w[iA]) * colorMix;
 
     const isEyeMagActive = (tgA === 1 && eyeVisA > 0.05) || (tgB === 1 && eyeVisB > 0.05);
@@ -880,14 +950,74 @@ export function renderSwarmCorridor3D(ctx, poseAssetA, poseAssetB, w, h, t, cam,
     }
 
     if (galMix > 0.01) {
-      // 飘散/流动粒子专属高饱和「紫蓝色 (Violet-Blue)」调色盘：深皇家靛蓝 + 电光宝石蓝紫 + 璨光长春花蓝 + 星辉蓝紫高光
-      const gR = sD > 0.86 ? 174 : sD > 0.58 ? 104 : sD > 0.25 ? 74 : 42;
-      const gG = sD > 0.86 ? 190 : sD > 0.58 ? 134 : sD > 0.25 ? 86 : 48;
-      const gB = sD > 0.86 ? 255 : sD > 0.58 ? 255 : sD > 0.25 ? 255 : 188;
+      let gR;
+      let gG;
+      let gB;
+      let gW;
+      if (isOpeningGather) {
+        // 开场凝结 (0.00–2.60s)：~65% 暖天星金 + ~35% 深宇宙暗紫
+        if (sD < 0.65) sampleGoldBank(BANK_TMP, sB);
+        else sampleVioletBank(BANK_TMP, sB);
+        gR = BANK_TMP[0]; gG = BANK_TMP[1]; gB = BANK_TMP[2]; gW = BANK_TMP[3];
+      } else if (isOvertakeLeft) {
+        // 飞行 1→2 (6.10–8.45s)：暖天星金 65%->15%，皇家紫晶 35%->85%（仅 0.08 窄带平滑过渡）
+        const toVio = smoothstep(goldShare12 - 0.04, goldShare12 + 0.04, sD);
+        if (toVio <= 0.001) {
+          sampleGoldBank(BANK_TMP, sB);
+          gR = BANK_TMP[0]; gG = BANK_TMP[1]; gB = BANK_TMP[2]; gW = BANK_TMP[3];
+        } else if (toVio >= 0.999) {
+          sampleVioletBank(BANK_TMP, sB);
+          gR = BANK_TMP[0]; gG = BANK_TMP[1]; gB = BANK_TMP[2]; gW = BANK_TMP[3];
+        } else {
+          sampleGoldBank(BANK_TMP, sB);
+          sampleVioletBank(BANK_TMP_B, sB);
+          gR = lerp(BANK_TMP[0], BANK_TMP_B[0], toVio);
+          gG = lerp(BANK_TMP[1], BANK_TMP_B[1], toVio);
+          gB = lerp(BANK_TMP[2], BANK_TMP_B[2], toVio);
+          gW = lerp(BANK_TMP[3], BANK_TMP_B[3], toVio);
+        }
+      } else if (isSweepRight) {
+        // 飞行 2→3 (10.75–12.85s)：出发 80% 皇家紫 / 20% 紫蓝 -> 抵达 65% 紫蓝 / 25% 皇家紫 / 10% 微金星点
+        if (goldCut23 > 0.001 && sD < goldCut23 + 0.03) {
+          const toVio = smoothstep(goldCut23 - 0.03, goldCut23 + 0.03, sD);
+          sampleGoldBank(BANK_TMP, sB);
+          if (toVio <= 0.001) {
+            gR = BANK_TMP[0]; gG = BANK_TMP[1]; gB = BANK_TMP[2]; gW = BANK_TMP[3];
+          } else {
+            sampleVioletBank(BANK_TMP_B, sB);
+            gR = lerp(BANK_TMP[0], BANK_TMP_B[0], toVio);
+            gG = lerp(BANK_TMP[1], BANK_TMP_B[1], toVio);
+            gB = lerp(BANK_TMP[2], BANK_TMP_B[2], toVio);
+            gW = lerp(BANK_TMP[3], BANK_TMP_B[3], toVio);
+          }
+        } else {
+          const toVB = smoothstep(vbCut23 - 0.035, vbCut23 + 0.035, sD);
+          if (toVB <= 0.001) {
+            sampleVioletBank(BANK_TMP, sB);
+            gR = BANK_TMP[0]; gG = BANK_TMP[1]; gB = BANK_TMP[2]; gW = BANK_TMP[3];
+          } else if (toVB >= 0.999) {
+            sampleVioletBlueBank(BANK_TMP, sB);
+            gR = BANK_TMP[0]; gG = BANK_TMP[1]; gB = BANK_TMP[2]; gW = BANK_TMP[3];
+          } else {
+            sampleVioletBank(BANK_TMP, sB);
+            sampleVioletBlueBank(BANK_TMP_B, sB);
+            gR = lerp(BANK_TMP[0], BANK_TMP_B[0], toVB);
+            gG = lerp(BANK_TMP[1], BANK_TMP_B[1], toVB);
+            gB = lerp(BANK_TMP[2], BANK_TMP_B[2], toVB);
+            gW = lerp(BANK_TMP[3], BANK_TMP_B[3], toVB);
+          }
+        }
+      } else {
+        // 飞行 3→4 (16.00–18.25s, tunnel_sprint 斜向彗星丝带)：70% 电光紫蓝 + 20% 宇宙紫 + 10% 香槟微金
+        if (sD < 0.10) sampleGoldBank(BANK_TMP, sB);
+        else if (sD < 0.30) sampleVioletBank(BANK_TMP, sB);
+        else sampleVioletBlueBank(BANK_TMP, sB);
+        gR = BANK_TMP[0]; gG = BANK_TMP[1]; gB = BANK_TMP[2]; gW = BANK_TMP[3];
+      }
       pr = lerp(pr, gR, galMix);
       pg = lerp(pg, gG, galMix);
       pb = lerp(pb, gB, galMix);
-      pw = lerp(pw, sD > 0.86 ? 0.92 : sD > 0.58 ? 0.70 : 0.38, galMix * 0.78);
+      pw = lerp(pw, gW, galMix * 0.78);
     }
 
     const isEye = activeEyeWeight > 0.45 && riverBlend < 0.25;
@@ -926,7 +1056,9 @@ export function renderSwarmCorridor3D(ctx, poseAssetA, poseAssetB, w, h, t, cam,
     }
 
     const luma = 0.2126 * pr + 0.7152 * pg + 0.0722 * pb;
-    const satMult = beamColorMix > 0.5 ? 1.15 : isEye ? 1.42 : isStar ? 1.18 : riverBlend > 0.25 ? 1.32 : 1.32;
+    const settledSat = lerp(chA.sat, chB.sat, colorMix);
+    const bodySat = lerp(settledSat, 1.32, smoothstep(0.10, 0.45, riverBlend));
+    const satMult = beamColorMix > 0.5 ? 1.15 : isEye ? 1.42 : isStar ? 1.22 : bodySat;
     const cr = clamp(luma + (pr - luma) * satMult, 0, 255);
     const cg = clamp(luma + (pg - luma) * satMult, 0, 255);
     const cb = clamp(luma + (pb - luma) * satMult, 0, 255);
@@ -970,7 +1102,7 @@ export function renderSwarmCorridor3D(ctx, poseAssetA, poseAssetB, w, h, t, cam,
       BUCKET_HEAD_DIM[bucket] = i;
     }
 
-    // 银河流动期：在流场内部挑选 ~110 颗晶莹迷你四角星 ✦（复刻参考视频 f_001/f_010/f_015 闪烁星芒！）
+    // 银河流动期：在流场内部挑选 ~110 颗晶莹迷你四角星 ✦（严格呼应各航段宝石配比！）
     if (riverBlend > 0.18 && riverStarCount < MAX_RIVER_STARS && (i % 181 === 0) && pinchEase < 0.1) {
       const stTw = 0.45 + 0.55 * Math.sin(t * TWINKLE_FREQ[i] * 1.15 + TWINKLE_PHASE[i]);
       if (stTw > 0.52) {
@@ -978,7 +1110,17 @@ export function renderSwarmCorridor3D(ctx, poseAssetA, poseAssetB, w, h, t, cam,
         RST_Y[riverStarCount] = sy;
         RST_R[riverStarCount] = (3.4 + sA * 5.8) * clamp(2.6 / rz, 0.65, 1.45);
         RST_A[riverStarCount] = clamp(riverBlend * stTw * lensFade * alpha * 0.92, 0, 0.95);
-        RST_C[riverStarCount] = sB > 0.72 ? 0 : sB > 0.42 ? 1 : sB > 0.16 ? 2 : 3;
+        let colIdx;
+        if (isOpeningGather) {
+          colIdx = sD < 0.26 ? 0 : sD < 0.52 ? 1 : sD < 0.72 ? 2 : 5;
+        } else if (isOvertakeLeft) {
+          colIdx = sD < goldShare12 ? (sB > 0.5 ? 0 : 1) : (sB > 0.5 ? 3 : 4);
+        } else if (isSweepRight) {
+          colIdx = sD < goldCut23 ? 0 : sD < vbCut23 ? (sB > 0.5 ? 3 : 4) : (sB > 0.5 ? 6 : 7);
+        } else {
+          colIdx = sD < 0.12 ? 0 : sD < 0.32 ? (sB > 0.5 ? 3 : 4) : sB > 0.65 ? 6 : sB > 0.30 ? 7 : 8;
+        }
+        RST_C[riverStarCount] = colIdx;
         riverStarCount++;
       }
     }
@@ -993,7 +1135,7 @@ export function renderSwarmCorridor3D(ctx, poseAssetA, poseAssetB, w, h, t, cam,
 
   // 3a. 银河内嵌闪烁小四角星 ✦
   for (let k = 0; k < riverStarCount; k++) {
-    drawCrispCrossFlare(ctx, RST_X[k], RST_Y[k], RST_R[k], RIVER_STAR_COLS[RST_C[k]], RST_A[k]);
+    drawCrispCrossFlare(ctx, RST_X[k], RST_Y[k], RST_R[k], RIVER_STAR_PALETTE[RST_C[k]], RST_A[k]);
   }
 
   // 3b. 画龙点睛双瞳柔光（仅当人像轮廓已成形且 eyeVis > 0.15 时才缓缓亮起！）
@@ -1058,6 +1200,13 @@ export function renderSwarmCorridor3D(ctx, poseAssetA, poseAssetB, w, h, t, cam,
     }
 
     if (settledPose.starPeaks && settledPose.starPeaks.length > 0) {
+      const settledMode = settledPose === poseA ? poseGradeA : poseGradeB;
+      const pkCols =
+        settledMode === 'gold_violet'
+          ? ['#FFD46E', '#FFF0B8', '#D2A6FF']
+          : settledMode === 'royal_violet'
+            ? ['#D4A6FF', '#9C78FF', '#FFE49A']
+            : ['#FFE082', '#D6B8FF', '#96F0FF'];
       const pkCnt = Math.min(settledPose.starPeaks.length, Math.round(14 * flareDensity));
       const flareA = settledFactor * alpha * (1 - pinchEase * 3.5);
       for (let k = 0; k < pkCnt; k++) {
@@ -1068,7 +1217,7 @@ export function renderSwarmCorridor3D(ctx, poseAssetA, poseAssetB, w, h, t, cam,
         if (rightEyePos && Math.hypot(proj.x - rightEyePos.x, proj.y - rightEyePos.y) < 32) continue;
         const twPk = 0.52 + 0.48 * Math.sin(t * (3.5 + (k % 5) * 1.1) + k * 2.1);
         const rPk = (5.2 + twPk * 7.2 + pulse * 3.8 + high * 2.5) * (k < 3 ? 1.32 : 0.88);
-        const colPk = k % 3 === 0 ? '#FFD46E' : k % 3 === 1 ? '#D2A6FF' : '#FFF0B8';
+        const colPk = pkCols[k % 3];
         drawCrispCrossFlare(ctx, proj.x, proj.y, rPk, colPk, clamp((0.40 + twPk * 0.46) * flareA, 0, 0.92));
       }
     }

@@ -188,13 +188,13 @@ function drawPointedCelestialStar(ctx, fingerScreen, t, beat, alpha) {
   ctx.globalCompositeOperation = 'lighter';
 
   const rMain = 20 + pulse * 9 + peak10 * 22;
-  stampGlow(ctx, sx, sy, rMain * 2.2, '#8C72FF', 0.28 * alpha * (1 + peak10 * 0.7), true);
-  stampGlow(ctx, sx, sy, rMain * 0.90, '#FFD874', 0.38 * alpha * (1 + peak10 * 0.6), false);
-  drawCrispCrossFlare(ctx, sx, sy, rMain, '#FFF0C2', 0.92 * alpha);
-  drawCrispCrossFlare(ctx, sx + 26, sy - 16, 6.5 + pulse * 3, '#FFD26A', 0.58 * alpha);
-  drawCrispCrossFlare(ctx, sx - 22, sy + 20, 5.5 + pulse * 2.5, '#B48CFF', 0.52 * alpha);
+  stampGlow(ctx, sx, sy, rMain * 2.2, '#9C6CFF', 0.30 * alpha * (1 + peak10 * 0.7), true);
+  stampGlow(ctx, sx, sy, rMain * 0.86, '#FFE08A', 0.36 * alpha * (1 + peak10 * 0.6), false);
+  drawCrispCrossFlare(ctx, sx, sy, rMain, '#F0E2FF', 0.92 * alpha);
+  drawCrispCrossFlare(ctx, sx + 26, sy - 16, 6.5 + pulse * 3, '#FFE08A', 0.54 * alpha);
+  drawCrispCrossFlare(ctx, sx - 22, sy + 20, 5.5 + pulse * 2.5, '#C494FF', 0.56 * alpha);
 
-  ctx.strokeStyle = rgba('#A48EFF', 0.24 * alpha);
+  ctx.strokeStyle = rgba('#B884FF', 0.25 * alpha);
   ctx.lineWidth = 0.85;
   ctx.setLineDash([4, 6]);
   ctx.beginPath();
@@ -223,7 +223,7 @@ function drawFallenFloorStar(ctx, reachHandScreen, t, beat, alpha) {
   stampGlow(ctx, sx, sy, r * 2.3, PALETTE.eyeGold, (0.28 + burst * 0.36) * alpha, true);
   stampGlow(ctx, sx, sy, r * 0.88, '#FFF4D4', (0.54 + burst * 0.36) * alpha, false);
   drawCrispCrossFlare(ctx, sx, sy, r, '#FFE28A', clamp((0.88 + burst * 0.2) * alpha, 0, 1));
-  drawCrispCrossFlare(ctx, sx - 16, sy - 10, 5.5 + burst * 3, '#C89EFF', 0.54 * alpha);
+  drawCrispCrossFlare(ctx, sx - 16, sy - 10, 5.5 + burst * 3, '#98EEFF', 0.52 * alpha);
   ctx.restore();
 }
 
@@ -324,7 +324,7 @@ export function renderAct1SiliconGenesis(ctx, state) {
     smoothstep(10.75, 12.85, t) * 2.2 +
     smoothstep(16.00, 18.25, t) * 5.2;
 
-  // 单根极细倾斜 3D 星轨环环绕各停驻站腰际（与紫金星雕 + 紫蓝星河严格呼应）
+  // 单根极细倾斜 3D 星轨环环绕各停驻站腰际（与四站 V7.3 色彩剧本精确呼应）
   const orbitRings = [
     {
       cx: STATION_1.x,
@@ -334,9 +334,9 @@ export function renderAct1SiliconGenesis(ctx, state) {
       rz: 1.48,
       tiltX: 0.14 + Math.sin(t * 0.4) * 0.03,
       tiltZ: -0.05,
-      color: '#9B8CFF',
-      beadGlow: '#9C82FF',
-      beadCore: '#FFE69E',
+      color: '#E0BE74',
+      beadGlow: '#FFD472',
+      beadCore: '#FFF0B8',
       alpha: smoothstep(0.8, 2.2, t) * (1 - smoothstep(6.2, 7.2, t)) * 0.58,
       beadAngle: t * 0.65,
     },
@@ -348,9 +348,9 @@ export function renderAct1SiliconGenesis(ctx, state) {
       rz: 1.42,
       tiltX: 0.12,
       tiltZ: 0.06,
-      color: '#C294FF',
-      beadGlow: '#B88CFF',
-      beadCore: '#FFE498',
+      color: '#B884FF',
+      beadGlow: '#A874FF',
+      beadCore: '#FFE49A',
       alpha: smoothstep(7.8, 8.8, t) * (1 - smoothstep(10.8, 11.7, t)) * 0.55,
       beadAngle: t * 0.72 + 1.4,
     },
@@ -362,9 +362,9 @@ export function renderAct1SiliconGenesis(ctx, state) {
       rz: 1.38,
       tiltX: 0.16,
       tiltZ: -0.04,
-      color: '#FFD878',
-      beadGlow: '#FFD068',
-      beadCore: '#FFF2BE',
+      color: '#A6C4FF',
+      beadGlow: '#FFE09E',
+      beadCore: '#FFF4D0',
       alpha: smoothstep(12.2, 13.1, t) * (1 - smoothstep(15.75, 16.45, t)) * 0.52,
       beadAngle: t * 0.68 + 2.8,
     },
@@ -382,11 +382,13 @@ export function renderAct1SiliconGenesis(ctx, state) {
     drawColdPowerWake(ctx, w, h, t);
   }
 
-  // 3. 根据时间确定唯一 24,000 粒子团当前所在的「站位 / 3D 飞行区间」（全程连续无断层！）
+  // 3. 根据时间确定唯一 24,000 粒子团当前所在的「站位 / 3D 飞行区间」与 V7.3 四站色彩剧本
   let poseA = p1;
   let poseB = p1;
   let stA = STATION_1;
   let stB = STATION_1;
+  let poseGradeA = 'gold_violet';
+  let poseGradeB = 'gold_violet';
   let flightU = 0;
   let flightRate = 0;
   let flightProfile = 'overtake_left';
@@ -403,11 +405,13 @@ export function renderAct1SiliconGenesis(ctx, state) {
   let swarmAlpha = 1.0;
 
   if (t < 6.10) {
-    // 站 1：迈步背影闭眼回眸 (0.15s–2.65s 从靴底向上逐层凝结，1.25s/4.00s 重拍微星波)
+    // 站 1：暖香槟金 + 深紫晶 ('gold_violet') 迈步背影闭眼回眸 (0.15s–2.65s 65%金+35%暗紫凝结)
     poseA = p1;
     poseB = p1;
     stA = STATION_1;
     stB = STATION_1;
+    poseGradeA = 'gold_violet';
+    poseGradeB = 'gold_violet';
     flightU = 0;
     const gDur = 2.45;
     entryGather = clamp((t - 0.15) / gDur, 0, 1);
@@ -415,59 +419,71 @@ export function renderAct1SiliconGenesis(ctx, state) {
     swarmAlpha = smoothstep(0.12, 0.45, t);
     shockWaves = buildParticleShockWaves(t, [1.25, 4.00], { cx: 0, cy: 0.25, duration: 0.56, amp: 0.036 });
   } else if (t < 8.45) {
-    // 飞行 1 -> 2：镜头越过站 1，同一团粒子从左右超车涌向左前方，双瞳途中点亮！
+    // 飞行 1 -> 2：金 65%->15% / 皇家紫 35%->85%，由站 1 ('gold_violet') 飞向站 2 ('royal_violet')
     const dur = 2.35;
     poseA = p1;
     poseB = p2;
     stA = STATION_1;
     stB = STATION_2;
+    poseGradeA = 'gold_violet';
+    poseGradeB = 'royal_violet';
     flightU = clamp((t - 6.10) / dur, 0, 1);
     flightRate = 1 / dur;
     flightProfile = 'overtake_left';
   } else if (t < 10.75) {
-    // 站 2 驻留：左侧向左上角指星，10.00s 重拍激发指尖星波！
+    // 站 2 驻留：皇家紫晶主导 + 极微金星饰 ('royal_violet')，异色双瞳首次炽烈点亮！
     poseA = p2;
     poseB = p2;
     stA = STATION_2;
     stB = STATION_2;
+    poseGradeA = 'royal_violet';
+    poseGradeB = 'royal_violet';
     flightU = 1;
     eyeGlowBoost = 1.12 + Math.exp(-Math.pow((t - 10.00) / 0.24, 2)) * 0.42;
     shockWaves = buildParticleShockWaves(t, [10.00], { cx: -0.45, cy: -0.78, duration: 0.55, amp: 0.044 });
   } else if (t < 12.85) {
-    // 飞行 2 -> 3：同一团粒子从左侧画 3D S 形丝带横穿走廊飞向右前方蹲位！
+    // 飞行 2 -> 3：皇家紫 80%->25% / 紫蓝 20%->65% / 微金 0%->10%，飞向原生提取色站 3 ('original')
     const dur = 2.10;
     poseA = p2;
     poseB = p3;
     stA = STATION_2;
     stB = STATION_3;
+    poseGradeA = 'royal_violet';
+    poseGradeB = 'original';
     flightU = clamp((t - 10.75) / dur, 0, 1);
     flightRate = 1 / dur;
     flightProfile = 'sweep_right';
   } else if (t < 16.00) {
-    // 站 3 驻留：右侧蹲下轻拾落星，15.10/15.55s 双军鼓由指尖绽放星尘冲击波！
+    // 站 3 驻留：原生提取冷星尘原色 ('original')，与暖金地面落星形成优雅冷暖对比！
     poseA = p3;
     poseB = p3;
     stA = STATION_3;
     stB = STATION_3;
+    poseGradeA = 'original';
+    poseGradeB = 'original';
     flightU = 1;
     shockWaves = buildParticleShockWaves(t, [15.10, 15.55], { cx: -0.55, cy: 0.78, duration: 0.44, amp: 0.052 });
   } else if (t < 18.25) {
-    // 飞行 3 -> 4 (16.00s 摇滚大落点)：零闪切、零透明度跌落，同一团粒子从站 3 无缝起飞沿 3D 紫蓝星河丝带流向正中站 4！
+    // 飞行 3 -> 4 (16.00s 摇滚大落点)：70% 电光紫蓝 + 20% 宇宙紫 + 10% 香槟微金 3D 斜向彗星丝带 -> 原生站 4！
     const dur = 2.25;
     poseA = p3;
     poseB = p4;
     stA = STATION_3;
     stB = STATION_4;
+    poseGradeA = 'original';
+    poseGradeB = 'original';
     flightU = clamp((t - 16.00) / dur, 0, 1);
     flightRate = 1 / dur;
     flightProfile = 'tunnel_sprint';
     swarmAlpha = 1.0;
   } else {
-    // 站 4 驻留 + 27.07s–29.74s 示波器磁箍坍缩交接 Scene 2！
+    // 站 4 驻留：100% 还原原生空灵蓝紫银星尘 + 精致微金星饰 ('original') -> 27.07s 示波器磁箍交接 Scene 2！
     poseA = p4;
     poseB = p4;
     stA = STATION_4;
     stB = STATION_4;
+    poseGradeA = 'original';
+    poseGradeB = 'original';
     flightU = 1;
 
     const isPinch = t >= 27.07;
@@ -491,6 +507,8 @@ export function renderAct1SiliconGenesis(ctx, state) {
   const swarmRes = renderSwarmCorridor3D(ctx, poseA, poseB, w, h, t, cam, prevCam, {
     stationA: stA,
     stationB: stB,
+    poseGradeA,
+    poseGradeB,
     flightU,
     flightProfile,
     entryGather,
