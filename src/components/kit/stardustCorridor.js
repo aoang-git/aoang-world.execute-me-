@@ -1,13 +1,12 @@
 /**
- * V7.1 Scene 1 单一 24,000 粒子团 × 银河星河自由流动 3D 走廊引擎 (stardustCorridor.js)
- * 吸收专业级动态星砂参考的核心法则，彻底根治「排队飞行感 / 毛刺拉丝 / 人物未成形眼睛先漂浮」：
+ * V7.2 Scene 1 单一 24,000 粒子团 × 紫蓝星河 / 紫金星雕 3D 走廊引擎 (stardustCorridor.js)
  *   1. 全程零毛刺直线拖尾：所有粒子保持清脆多尺度晶莹星砂颗粒 (0.75–2.6px) + 流场内 ~110 颗闪烁迷你四角星 ✦！
  *   2. 打破 Hilbert 队列编队：引入确定性双射混洗 (PERM_B) + 独立高斯径向散度，绝不出现成排方块/梳毛条纹！
- *   3. 真正三段式「风吹消融 -> 独立 3D 银河星河中继态 -> 有机凝结」：
- *        - 离开站 A：双瞳先温和熄灭回归星砂 -> 发梢与裙摆顺风飘散成星雾
- *        - 中段飞行：24,000 粒子化作一条不断裂的 3D S 形银河丝带（核密边疏高斯羽化 + 110 颗 ✦ 星芒 + 蓝青银紫晶莹色温）
- *        - 抵达站 B：银河自然向内收缩凝结出暗芯轮廓 -> 仅在轮廓基本成形后的末段 (u > 0.78) 才「画龙点睛」缓缓点亮洋红/暖金异色双瞳！
- *   4. 停驻态极轻盈微风逸散星屑 (~4% 外缘粒子随微风轻飘消隐) + 单根极细倾斜 3D 天体星轨椭圆环！
+ *   3. 真正三段式「风吹消融 -> 独立 3D 紫蓝银河星河中继态 -> 有机凝结紫金星雕」：
+ *        - 离开站 A：双瞳先温和熄灭回归星砂 -> 发梢与裙摆顺风飘散成紫蓝星雾
+ *        - 中段飞行：24,000 粒子化作一条不断裂的 3D S 形紫蓝银河丝带（核密边疏高斯羽化 + 110 颗 ✦ 星芒 + 皇家靛蓝/紫罗兰/星辉蓝紫）
+ *        - 抵达站 B：银河自然向内收缩凝结出暗芯紫金轮廓 -> 仅在轮廓基本成形后的末段 (u > 0.80) 才「画龙点睛」缓缓点亮洋红/暖金异色双瞳！
+ *   4. 停驻态无缝微风逸散星屑与闪烁相位对齐（零 1 帧跳变）+ 单根极细倾斜 3D 天体星轨椭圆环！
  */
 
 import { PALETTE, rgba } from '../../engine/theme.js';
@@ -79,7 +78,7 @@ for (let i = MAX_CLOUD_PTS - 1; i > 0; i--) {
   PERM_B[j] = tmp;
 }
 
-// 3D 走廊稀疏远景微星（克制安静，绝不拉成杂乱雨丝）
+// 3D 走廊稀疏远景微星（浓郁紫蓝深空色系，零冰青与灰白杂色）
 const AMBIENT_COUNT = 1400;
 const AMB_X = new Float32Array(AMBIENT_COUNT);
 const AMB_Y = new Float32Array(AMBIENT_COUNT);
@@ -87,7 +86,7 @@ const AMB_Z = new Float32Array(AMBIENT_COUNT);
 const AMB_SPD = new Float32Array(AMBIENT_COUNT);
 const AMB_COL = new Uint8Array(AMBIENT_COUNT);
 const AMB_SZ = new Float32Array(AMBIENT_COUNT);
-const AMB_PALETTE = ['#8D76FF', '#6292FF', '#7CEEFF', '#EDF5FF', '#B89CFF', '#FFE49C'];
+const AMB_PALETTE = ['#685BFF', '#466BFF', '#7E88FF', '#B6C2FF', '#5244E8', '#8C8EFF'];
 
 for (let i = 0; i < AMBIENT_COUNT; i++) {
   const ring = hash1D(i, 9001);
@@ -114,14 +113,14 @@ const NEXT_BRIGHT = new Int32Array(MAX_CLOUD_PTS);
 const ACTIVE_DIM_LIST = new Int32Array(BUCKET_COUNT);
 const ACTIVE_BRIGHT_LIST = new Int32Array(BUCKET_COUNT);
 
-// 银河飞行内嵌迷你四角星 ✦ 缓存（最多 130 颗，随银河星尘一起璀璨漂浮！）
+// 银河飞行内嵌迷你四角星 ✦ 缓存（紫蓝梦幻星河色盘）
 const MAX_RIVER_STARS = 130;
 const RST_X = new Float32Array(MAX_RIVER_STARS);
 const RST_Y = new Float32Array(MAX_RIVER_STARS);
 const RST_R = new Float32Array(MAX_RIVER_STARS);
 const RST_A = new Float32Array(MAX_RIVER_STARS);
 const RST_C = new Uint8Array(MAX_RIVER_STARS);
-const RIVER_STAR_COLS = ['#E8FAFF', '#8FF4FF', '#CBB6FF', '#FFE69E'];
+const RIVER_STAR_COLS = ['#C6D2FF', '#7A92FF', '#8E74FF', '#5A78FF'];
 
 const POSE_CACHE = new WeakMap();
 const PROJ_CUR = new Float32Array(3);
@@ -186,9 +185,11 @@ function drawTiltedOrbitRing3D(ctx, w, h, cam, t, ring) {
     rz = 1.35,
     tiltX = 0.14,
     tiltZ = 0.06,
-    color = '#A6C8FF',
+    color = '#A69EFF',
     alpha = 0.45,
     beadAngle = null,
+    beadGlow = '#A88CFF',
+    beadCore = '#FFE6A2',
   } = ring;
 
   const segs = 96;
@@ -236,8 +237,8 @@ function drawTiltedOrbitRing3D(ctx, w, h, cam, t, ring) {
   if (projectWorldPoint(PROJ_CUR, cx + blx2, cy + bly2, cz + blz1, cam, w, h)) {
     const bx = PROJ_CUR[0];
     const by = PROJ_CUR[1];
-    stampGlow(ctx, bx, by, 14, '#7CEEFF', 0.28 * alpha, true);
-    drawCrispCrossFlare(ctx, bx, by, 8.5, '#D8FAFF', 0.85 * alpha);
+    stampGlow(ctx, bx, by, 14, beadGlow, 0.28 * alpha, true);
+    drawCrispCrossFlare(ctx, bx, by, 8.5, beadCore, 0.85 * alpha);
   }
   ctx.restore();
 }
@@ -250,6 +251,7 @@ export function renderCorridorEnvironment(ctx, w, h, t, cam, _prevCam, opts = {}
     floorAlpha = 0.16,
     ambientAlpha = 0.82,
     flowBoost = 1.0,
+    ambientTravel = null, // 单调递增连续航程积分，彻底消除切换加速时的星场瞬移/倒飞！
     orbitRings = null, // [{ cx, cy, cz, rx, rz, tiltX, tiltZ, color, alpha }]
   } = opts;
 
@@ -258,12 +260,13 @@ export function renderCorridorEnvironment(ctx, w, h, t, cam, _prevCam, opts = {}
   // 1. 极淡深空微星背景（纯晶莹星点，零毛刺拉丝！）
   if (ambientAlpha > 0.01) {
     const spanZ = 24.0;
+    const travelPhase = ambientTravel != null ? ambientTravel : t * flowBoost;
     ctx.globalCompositeOperation = 'source-over';
     for (let c = 0; c < AMB_PALETTE.length; c++) {
       ctx.fillStyle = AMB_PALETTE[c];
       for (let i = 0; i < AMBIENT_COUNT; i++) {
         if (AMB_COL[i] !== c) continue;
-        const driftZ = t * AMB_SPD[i] * flowBoost * 0.65;
+        const driftZ = travelPhase * AMB_SPD[i] * 0.65;
         const relZ = (((AMB_Z[i] + driftZ - cam.z) % spanZ) + spanZ) % spanZ + 0.45;
         const wz = cam.z + relZ;
         const wx = AMB_X[i] + Math.sin(t * 0.55 + i * 0.37) * 0.12;
@@ -304,7 +307,7 @@ export function renderCorridorEnvironment(ctx, w, h, t, cam, _prevCam, opts = {}
         const sy = PROJ_CUR[1];
         if (sx < -10 || sx > w + 10 || sy < -10 || sy > h + 10) continue;
         const sz = clamp(2.4 / dz, 0.7, 1.8);
-        ctx.fillStyle = rgba('#7CA8E8', floorAlpha * depthFade * 0.38);
+        ctx.fillStyle = rgba('#6E74E8', floorAlpha * depthFade * 0.38);
         ctx.fillRect(sx - sz * 0.5, sy - sz * 0.5, sz, sz);
       }
     }
@@ -321,7 +324,7 @@ export function renderCorridorEnvironment(ctx, w, h, t, cam, _prevCam, opts = {}
 }
 
 /**
- * 编译 24,000 点暗芯星尘点云为 TypedArray（并计算外缘逸散权重 edgeFactor）
+ * 编译 24,000 点暗芯星尘点云为 TypedArray，预烘焙外缘权重 edgeFactor 与自适应「紫金色 (Violet-Gold)」人物定妆色
  */
 function compileSwarmPose(asset) {
   if (!asset || !Array.isArray(asset.points) || asset.points.length === 0) return null;
@@ -337,6 +340,9 @@ function compileSwarmPose(asset) {
   const r = new Uint8Array(count);
   const g = new Uint8Array(count);
   const b = new Uint8Array(count);
+  const gr = new Float32Array(count);
+  const gg = new Float32Array(count);
+  const gb = new Float32Array(count);
   const tag = new Uint8Array(count);
   const edgeFactor = new Float32Array(count);
 
@@ -349,18 +355,40 @@ function compileSwarmPose(asset) {
       ? (asset.features.leftEye.y + asset.features.rightEye.y) * 0.5
       : -0.45;
 
+  // 计算该姿势主体粒子 (tg === 0) 的 pw 与亮度分位数，确保四座星雕（含偏暗的 stardust_chair）拥有统一协调的紫金色光影层次！
+  const wSamples = [];
+  const lumSamples = [];
+  for (let i = 0; i < count; i++) {
+    const p = pts[i];
+    if ((p[7] | 0) === 0) {
+      wSamples.push(p[2]);
+      lumSamples.push((0.2126 * p[3] + 0.7152 * p[4] + 0.0722 * p[5]) / 255);
+    }
+  }
+  wSamples.sort((a, bVal) => a - bVal);
+  lumSamples.sort((a, bVal) => a - bVal);
+  const wP18 = wSamples.length ? wSamples[Math.floor(wSamples.length * 0.18)] : 0.22;
+  const wP94 = wSamples.length ? wSamples[Math.floor(wSamples.length * 0.94)] : 0.72;
+  const wSpan = Math.max(0.15, wP94 - wP18);
+  const lumP50 = lumSamples.length ? lumSamples[Math.floor(lumSamples.length * 0.50)] : 0.34;
+  // 针对中位亮度偏暗的点云（如 stardust_chair lumP50≈0.233），温和抬升紫晶中调，同时严守暗芯黑度与金边不过曝
+  const darkPoseBoost = smoothstep(0.31, 0.21, lumP50);
+
   for (let i = 0; i < count; i++) {
     const p = pts[i];
     const px = p[0];
     const py = p[1];
     const pw = p[2];
+    const pr0 = p[3];
+    const pg0 = p[4];
+    const pb0 = p[5];
     const tg = p[7] | 0;
     x[i] = px;
     y[i] = py;
     w[i] = pw;
-    r[i] = p[3];
-    g[i] = p[4];
-    b[i] = p[5];
+    r[i] = pr0;
+    g[i] = pg0;
+    b[i] = pb0;
     tag[i] = tg;
 
     const coreD = clamp(Math.hypot(px - eyeCx, (py - eyeCy) * 0.78) / 1.25, 0, 1);
@@ -369,6 +397,48 @@ function compileSwarmPose(asset) {
       ? -0.04 + (SEED_C[i] - 0.5) * 0.025
       : (SEED_C[i] - 0.5) * 0.11 + coreD * 0.12 - 0.05;
     edgeFactor[i] = isIris ? 0 : coreD;
+
+    if (isIris) {
+      // 严守异色瞳像素锁定（tg=1 洋红 #FF3E9D / tg=2 暖金 #FFC94A），绝不偏色！
+      gr[i] = pr0;
+      gg[i] = pg0;
+      gb[i] = pb0;
+    } else if (tg === 3) {
+      // 星饰粒子 (tg=3)：高贵璀璨的香槟天星金 (#FFD66E -> #FFF2BE)
+      const stL = clamp((pw - 0.45) / 0.55, 0, 1);
+      gr[i] = 255;
+      gg[i] = lerp(214, 242, stL);
+      gb[i] = lerp(110, 188, stL);
+    } else {
+      // 主体暗芯星尘 (tg=0)：紫金色 (Violet-Gold) 统一定妆
+      //   - 暗部/中灰发丝裙摆 -> 保留暗芯深度，归拢至宇宙紫晶/皇家紫罗兰 (#3B1D68 -> #B866FF)
+      //   - 轮廓高光边缘/暖调星缘 -> 柔顺跃升至璀璨香槟天星金 (#FFD26A -> #FFF0B8)
+      const origLum = (0.2126 * pr0 + 0.7152 * pg0 + 0.0722 * pb0) / 255;
+      const normW = clamp((pw - wP18) / wSpan, 0, 1);
+      const warmHint = clamp((pr0 - pb0 - 4) / 48, 0, 1);
+      const rimGold = smoothstep(0.58, 0.94, normW);
+      const goldW = clamp(Math.max(rimGold, warmHint * 0.72 * smoothstep(0.28, 0.72, normW)), 0, 1);
+
+      const midBell = smoothstep(0.08, 0.30, normW) * (1 - smoothstep(0.68, 0.92, normW));
+      const adaptiveMidLift = 1 + darkPoseBoost * 0.34 * midBell;
+      const lumScale = clamp(Math.pow(origLum, 0.84) * 1.24 * adaptiveMidLift, 0.10, 1.08);
+      const vioR = lerp(112, 202, normW) * lumScale;
+      const vioG = lerp(48, 102, normW) * lumScale;
+      const vioB = lerp(176, 255, normW) * lumScale;
+
+      const goldBright = lerp(0.86, 1.0, smoothstep(0.60, 1.0, normW));
+      const gldR = lerp(250, 255, rimGold) * goldBright;
+      const gldG = lerp(200, 232, rimGold) * goldBright;
+      const gldB = lerp(84, 146, rimGold) * goldBright;
+
+      const targR = lerp(vioR, gldR, goldW);
+      const targG = lerp(vioG, gldG, goldW);
+      const targB = lerp(vioB, gldB, goldW);
+
+      gr[i] = lerp(pr0, targR, 0.84);
+      gg[i] = lerp(pg0, targG, 0.84);
+      gb[i] = lerp(pb0, targB, 0.84);
+    }
   }
 
   c = {
@@ -381,6 +451,9 @@ function compileSwarmPose(asset) {
     r,
     g,
     b,
+    gr,
+    gg,
+    gb,
     tag,
     edgeFactor,
     leftEye: asset.features?.leftEye || null,
@@ -407,6 +480,21 @@ function evalCubicBezier3D(out3, s, p0, p1, p2, p3) {
   out3[1] = k3 * p0.y + 3 * k2 * s * p1.y + 3 * k * s2 * p2.y + s3 * p3.y;
   out3[2] = k3 * p0.z + 3 * k2 * s * p1.z + 3 * k * s2 * p2.z + s3 * p3.z;
 }
+
+/**
+ * tunnel_sprint 专用高动势 3D 斜向银河丝带主轴：
+ * 克服三次贝塞尔反向控制点相互抵消的问题，让丝带从站 3 (右侧) 凌厉甩向左上，再斜贯全屏扫向右下、优雅旋入正中站 4！
+ */
+function evalSprintRibbon3D(out3, s, p0, p3) {
+  const env = Math.sin(s * Math.PI);
+  const envP = Math.pow(Math.max(0, env), 0.55);
+  const s2 = Math.sin(s * TAU);
+  out3[0] = lerp(p0.x, p3.x, s) - s2 * 1.95 * envP - env * 0.25;
+  out3[1] = lerp(p0.y, p3.y, s) - s2 * 0.82 * envP - env * 0.12;
+  out3[2] = lerp(p0.z, p3.z, s + env * 0.09);
+}
+
+const SPINE_TMP_NEXT = new Float32Array(3);
 
 /**
  * 核心 V7.1 渲染器：单一 24,000 粒子团「风吹消融 -> 3D 银河星河自由流动 -> 有机凝结 -> 画龙点睛点亮双瞳」！
@@ -451,6 +539,7 @@ export function renderSwarmCorridor3D(ctx, poseAssetA, poseAssetB, w, h, t, cam,
   const scA = stationA.scale ?? 1.0;
   const scB = stationB.scale ?? 1.0;
 
+  const isTunnelSprint = flightProfile === 'tunnel_sprint';
   const isInFlight = uCur > 0.0005 && uCur < 0.9995;
   const isSettledA = uCur <= 0.0005;
   const isSettledB = uCur >= 0.9995;
@@ -458,7 +547,11 @@ export function renderSwarmCorridor3D(ctx, poseAssetA, poseAssetB, w, h, t, cam,
   const pinchEase = easeInOutCubic(clamp(pinchAmount, 0, 1));
   const hCollapseEase = easeInOutCubic(clamp(horizCollapse, 0, 1));
 
-  // 为每条航段构造优美连贯的 3D S 形银河主轴控制点（复刻参考视频 f_001/f_010/f_015 斜向星河丝带！）
+  // 平滑的停驻微摆/星雾权重：杜绝在 u=0 与 u=1 边界 1 帧突兀开关！
+  const swayWeightA = (1 - smoothstep(0.0, 0.14, uCur)) * (eCur < 0.999 ? smoothstep(0.65, 1.0, eCur) : 1.0);
+  const swayWeightB = smoothstep(0.86, 1.0, uCur);
+
+  // 为每条航段构造优美连贯的 3D S 形银河主轴控制点
   const p0 = { x: stationA.x, y: stationA.y + 0.05, z: stationA.z };
   const p3 = { x: stationB.x, y: stationB.y + 0.05, z: stationB.z };
   let p1;
@@ -471,12 +564,12 @@ export function renderSwarmCorridor3D(ctx, poseAssetA, poseAssetB, w, h, t, cam,
     p2 = { x: -1.15, y: 0.28, z: lerp(p0.z, p3.z, 0.72) };
     riverRadiusXY = 0.76;
     riverRadiusZ = 0.95;
-  } else if (flightProfile === 'tunnel_sprint') {
-    // 站 3 (+0.76, 13.85) -> 站 4 (0, 21.55)：宽阔深邃的 3D 斜向银河始终奔涌在镜头前方，绝不被镜头甩到身后！
-    p1 = { x: -0.78, y: -0.42, z: lerp(p0.z, p3.z, 0.56) };
-    p2 = { x: 0.62, y: 0.28, z: lerp(p0.z, p3.z, 0.86) };
-    riverRadiusXY = 0.88;
-    riverRadiusZ = 1.05;
+  } else if (isTunnelSprint) {
+    // 站 3 (+0.76, 13.85) -> 站 4 (0, 21.55)：凌厉修长的 3D 斜向紫蓝银河丝带 (minZ >= 1.32, 0 裁剪!)
+    p1 = { x: -1.35, y: -0.54, z: lerp(p0.z, p3.z, 0.34) };
+    p2 = { x: 1.05, y: 0.32, z: lerp(p0.z, p3.z, 0.78) };
+    riverRadiusXY = 0.62;
+    riverRadiusZ = 0.58;
   } else {
     // 'sweep_right' 站 2 (-0.82, 8.85) -> 站 3 (+0.76, 13.85)：从左下斜扫向右上再落入右侧蹲姿的经典银河丝带！
     p1 = { x: -0.35, y: -0.48, z: lerp(p0.z, p3.z, 0.36) };
@@ -485,12 +578,9 @@ export function renderSwarmCorridor3D(ctx, poseAssetA, poseAssetB, w, h, t, cam,
     riverRadiusZ = 0.90;
   }
 
-  // 眼睛点亮全局门控（铁律：人像主体未成形前绝对不点亮双瞳！）
-  //   - 站 A 消融时：u ∈ [0.00, 0.18] 双瞳率先柔和熄灭溶入星砂
-  //   - 中段银河飞行：u ∈ [0.18, 0.80] 全程 0 眼部光晕，绝无孤零零飘浮眼珠！
-  //   - 抵达站 B 凝结时：仅当 u ∈ [0.80, 0.98] 轮廓已基本清晰后再“画龙点睛”缓缓点亮双瞳！
-  const eyeVisA = isSettledA ? smoothstep(0.62, 0.96, eCur) : 1 - smoothstep(0.0, 0.16, uCur);
-  const eyeVisB = isSettledB ? 1.0 : smoothstep(0.80, 0.98, uCur);
+  // 眼睛点亮全局门控（铁律：人像主体未成形前绝对不点亮双瞳，且在 u=0 与 u=1 处严格连续！）
+  const eyeVisA = smoothstep(0.62, 0.96, eCur) * (1 - smoothstep(0.0, 0.16, uCur));
+  const eyeVisB = smoothstep(0.83, 0.99, uCur);
 
   BUCKET_HEAD_DIM.fill(-1);
   BUCKET_HEAD_BRIGHT.fill(-1);
@@ -538,38 +628,39 @@ export function renderSwarmCorridor3D(ctx, poseAssetA, poseAssetB, w, h, t, cam,
     const tgB = poseB.tag[iB];
     const efB = poseB.edgeFactor[iB];
 
-    // 停驻态轻盈空气微摆 + 约 4% 外缘发梢/裙摆微风逸散星屑（复刻参考视频 f_012–f_013 的飘逸生命感！）
+    // 停驻态轻盈空气微摆 + 约 4% 外缘微风逸散星屑（站 A/B 统一频相、按自身粒子索引 iA/iB 寻址并随 settled 权重平滑过渡，彻底根治边界 1 帧闪跳！）
     let wispFade = 1.0;
-    if (isSettledA && tgA === 0) {
-      const swW = smoothstep(0.18, 0.92, efA);
-      const wv = t * 1.85 - ay * 2.6 + ax * 1.4;
+    if (swayWeightA > 0.001 && tgA === 0) {
+      const swW = smoothstep(0.18, 0.92, efA) * swayWeightA;
+      const wv = t * 1.88 - ay * 2.65 + ax * 1.45;
       ax += Math.sin(wv) * 0.011 * swW;
       ay += Math.cos(wv * 0.85) * 0.008 * swW;
-      if (efA > 0.42 && (i % 23 === 0)) {
-        const cyc = (t * (0.28 + sB * 0.24) + sA) % 1.0;
-        const drift = cyc * cyc;
-        ax -= drift * (0.22 + sC * 0.26); // 像参考图向左飘散出细腻星雾尾须！
-        ay -= drift * (0.06 + (sD - 0.5) * 0.12);
+      if (efA > 0.42 && (iA % 23 === 0)) {
+        const cyc = (t * (0.28 + SEED_B[iA] * 0.24) + SEED_A[iA]) % 1.0;
+        const drift = cyc * cyc * swayWeightA;
+        ax -= drift * (0.22 + SEED_C[iA] * 0.26);
+        ay -= drift * (0.06 + (SEED_D[iA] - 0.5) * 0.12);
         az += drift * 0.14;
-        wispFade = 1 - smoothstep(0.48, 1.0, cyc);
+        wispFade *= lerp(1.0, 1 - smoothstep(0.48, 1.0, cyc), swayWeightA);
       }
-    } else if (isSettledB && tgB === 0) {
-      const swW = smoothstep(0.18, 0.92, efB);
-      const wv = t * 1.9 - by * 2.7 + bx * 1.5;
+    }
+    if (swayWeightB > 0.001 && tgB === 0) {
+      const swW = smoothstep(0.18, 0.92, efB) * swayWeightB;
+      const wv = t * 1.88 - by * 2.65 + bx * 1.45;
       bx += Math.sin(wv) * 0.011 * swW;
       by += Math.cos(wv * 0.85) * 0.008 * swW;
-      if (efB > 0.42 && (i % 23 === 0)) {
-        const cyc = (t * (0.28 + sB * 0.24) + sA) % 1.0;
-        const drift = cyc * cyc;
-        bx -= drift * (0.22 + sC * 0.26);
-        by -= drift * (0.06 + (sD - 0.5) * 0.12);
+      if (efB > 0.42 && (iB % 23 === 0)) {
+        const cyc = (t * (0.28 + SEED_B[iB] * 0.24) + SEED_A[iB]) % 1.0;
+        const drift = cyc * cyc * swayWeightB;
+        bx -= drift * (0.22 + SEED_C[iB] * 0.26);
+        by -= drift * (0.06 + (SEED_D[iB] - 0.5) * 0.12);
         bz += drift * 0.14;
-        wispFade = 1 - smoothstep(0.48, 1.0, cyc);
+        wispFade *= lerp(1.0, 1 - smoothstep(0.48, 1.0, cyc), swayWeightB);
       }
-      if (emberLift > 0.01 && (i % 15 === 0)) {
-        const cyc = (t * (0.40 + sB * 0.34) + sA) % 1.0;
-        by -= cyc * cyc * emberLift * 0.58;
-        bx += Math.sin(t * 2.1 + sC * TAU) * 0.07 * cyc * emberLift;
+      if (emberLift > 0.01 && (iB % 15 === 0)) {
+        const cyc = (t * (0.40 + SEED_B[iB] * 0.34) + SEED_A[iB]) % 1.0;
+        by -= cyc * cyc * emberLift * 0.58 * swayWeightB;
+        bx += Math.sin(t * 2.1 + SEED_C[iB] * TAU) * 0.07 * cyc * emberLift * swayWeightB;
       }
     }
 
@@ -651,47 +742,76 @@ export function renderSwarmCorridor3D(ctx, poseAssetA, poseAssetB, w, h, t, cam,
       wz = wbz;
       colorMix = 1;
     } else {
-      // === V7.1 核心：三段式「风吹消融 -> 独立 3D 银河星河 -> 有机凝结」（彻底无队列感！）===
-      // 1) 离开站 A 的剥离因子：外缘发梢/裙摆 + 随机粒子先顺风起飞，核心渐次融化
-      const relStart = clamp((1 - efA) * 0.16 + sA * 0.20, 0, 0.34);
-      const relP = smoothstep(relStart, relStart + 0.36, uCur);
+      // === V7.2 核心：三段式「风吹消融 -> 独立 3D 紫蓝银河星河 -> 有机凝结紫金星雕」===
+      // 1) 离开站 A 的剥离因子（tunnel_sprint 提前并顺滑起飞，确保 100% 粒子在摄像机追近前稳步前涌！）
+      const relStart = isTunnelSprint
+        ? clamp((1 - efA) * 0.08 + sA * 0.12, 0, 0.20)
+        : clamp((1 - efA) * 0.16 + sA * 0.20, 0, 0.34);
+      const relSpan = isTunnelSprint ? 0.24 : 0.36;
+      const relP = smoothstep(relStart, relStart + relSpan, uCur);
 
-      // 2) 凝结入站 B 的收拢因子：完全与站 A 独立打散的有机节奏（杜绝“排成队列对号入座”！）
-      const capStart = clamp(0.44 + efB * 0.14 + sB * 0.20, 0.44, 0.72);
-      const capP = smoothstep(capStart, Math.min(1.0, capStart + 0.30), uCur);
+      // 2) 凝结入站 B 的收拢因子：完全与站 A 独立打散的有机节奏（眼部粒子延迟随面部一起收拢，绝不抢先聚斑！）
+      const efBCap = tgB === 1 || tgB === 2 ? 0.42 : efB;
+      const capStart = isTunnelSprint
+        ? clamp(0.50 + efBCap * 0.14 + sB * 0.16, 0.50, 0.76)
+        : clamp(0.44 + efBCap * 0.14 + sB * 0.20, 0.44, 0.72);
+      const capSpan = isTunnelSprint ? 0.24 : 0.30;
+      const capP = smoothstep(capStart, Math.min(1.0, capStart + capSpan), uCur);
 
-      // 粒子在自由银河中的权重：0 -> 1 (完全化作自由流动的银河!) -> 0 (柔和凝结成站 B!)
+      // 粒子在自由银河中的权重：0 -> 1 (完全化作自由流动的紫蓝银河!) -> 0 (柔和凝结成紫金站 B!)
       const freeInRiver = relP * (1 - capP);
       riverBlend = freeInRiver;
       colorMix = smoothstep(0.32, 0.74, uCur);
 
       // 3) 计算该粒子在「连续 3D S 形银河主轴」上的实时流动位置 R_i(t, u)
-      // 每颗粒子沿星河主轴有独立纵向位置（随 uCur 从 0 优雅滑向 1，拉长成一条绵延宽阔的银河丝带！）
-      const spineS = clamp(uCur * 1.12 + (sC - 0.5) * 0.56 - 0.06, 0, 1);
-      evalCubicBezier3D(SPINE_TMP, spineS, p0, p1, p2, p3);
+      let rX;
+      let rY;
+      let rZ;
+      if (isTunnelSprint) {
+        const spineS = clamp(easeInOutCubic(uCur) * 0.74 + easeOutCubic(uCur) * 0.26 + (sC - 0.34) * 0.52, 0, 1);
+        evalSprintRibbon3D(SPINE_TMP, spineS, p0, p3);
+        evalSprintRibbon3D(SPINE_TMP_NEXT, Math.min(1, spineS + 0.01), p0, p3);
+        const tdx = SPINE_TMP_NEXT[0] - SPINE_TMP[0];
+        const tdy = SPINE_TMP_NEXT[1] - SPINE_TMP[1];
+        const tlen = Math.hypot(tdx, tdy) + 1e-5;
+        const utx = tdx / tlen;
+        const uty = tdy / tlen;
 
-      // 高斯羽化丝带横截面（核密边疏）+ 柔和多频 3D 流体微涡（随时间缓慢流淌，像真实风吹星尘！）
-      const flowAng = spineS * 4.8 + t * 0.85 + sD * TAU;
-      const ribbonTilt = Math.sin(spineS * Math.PI) * 0.45;
-      const radScale = 0.65 + 0.55 * Math.sin(uCur * Math.PI);
-      const rX = (gx * 0.68 + Math.cos(flowAng) * 0.24) * riverRadiusXY * radScale;
-      const rY = (gy * 0.46 + gx * ribbonTilt * 0.35 + Math.sin(flowAng) * 0.20) * riverRadiusXY * radScale;
-      const rZ = gz * 0.58 * riverRadiusZ * radScale;
+        // 沿曲线切向拉伸、法向收束的修长高动势银河丝带截面（告别居中圆球云团！）
+        const flowAng = spineS * 6.5 + t * 1.15 + sD * TAU;
+        const radScale = 0.50 + 0.44 * Math.sin(uCur * Math.PI);
+        const rTang = (gx * 0.36 + Math.cos(flowAng) * 0.12) * riverRadiusXY * radScale;
+        const rNorm = (gy * 0.20 + Math.sin(flowAng) * 0.10) * riverRadiusXY * radScale;
+        rX = utx * rTang - uty * rNorm;
+        rY = uty * rTang + utx * rNorm;
+        rZ = gz * 0.26 * riverRadiusZ * radScale;
+      } else {
+        const spineS = clamp(uCur * 1.12 + (sC - 0.5) * 0.56 - 0.06, 0, 1);
+        evalCubicBezier3D(SPINE_TMP, spineS, p0, p1, p2, p3);
+
+        // 高斯羽化丝带横截面（核密边疏）+ 柔和多频 3D 流体微涡
+        const flowAng = spineS * 4.8 + t * 0.85 + sD * TAU;
+        const ribbonTilt = Math.sin(spineS * Math.PI) * 0.45;
+        const radScale = 0.65 + 0.55 * Math.sin(uCur * Math.PI);
+        rX = (gx * 0.68 + Math.cos(flowAng) * 0.24) * riverRadiusXY * radScale;
+        rY = (gy * 0.46 + gx * ribbonTilt * 0.35 + Math.sin(flowAng) * 0.20) * riverRadiusXY * radScale;
+        rZ = gz * 0.58 * riverRadiusZ * radScale;
+      }
 
       const rx = SPINE_TMP[0] + rX;
       const ry = SPINE_TMP[1] + rY;
       const rzW = SPINE_TMP[2] + rZ;
 
-      // 4) 丝滑混合：站 A (附带微风剥离漂移) -> 自由银河 R_i -> 站 B（零突变、零直线拉扯！）
-      const windLift = relP * (1 - relP) * 0.55;
-      const departX = wax - windLift * (0.45 + sA * 0.55);
-      const departY = way - windLift * (0.18 + (sB - 0.5) * 0.35);
-      const departZ = waz + windLift * 0.35;
+      // 4) 丝滑混合：站 A (附带微风剥离漂移) -> 自由银河 R_i -> 站 B（零突变、零裁剪、零直线拉扯！）
+      const windLift = relP * (1 - relP) * (isTunnelSprint ? 0.62 : 0.55);
+      const departX = wax - windLift * (isTunnelSprint ? 0.65 + sA * 0.55 : 0.45 + sA * 0.55);
+      const departY = way - windLift * (isTunnelSprint ? 0.32 + (sB - 0.5) * 0.32 : 0.18 + (sB - 0.5) * 0.35);
+      const departZ = waz + windLift * (isTunnelSprint ? 0.85 : 0.35);
 
-      const arriveSwirl = capP * (1 - capP) * 0.42;
-      const arriveX = wbx + arriveSwirl * (gx * 0.45);
-      const arriveY = wby + arriveSwirl * (gy * 0.35);
-      const arriveZ = wbz + arriveSwirl * (gz * 0.40);
+      const arriveSwirl = capP * (1 - capP) * (isTunnelSprint ? 0.40 : 0.42);
+      const arriveX = wbx + arriveSwirl * (gx * (isTunnelSprint ? 0.36 : 0.45));
+      const arriveY = wby + arriveSwirl * (gy * (isTunnelSprint ? 0.30 : 0.35));
+      const arriveZ = wbz + arriveSwirl * (gz * (isTunnelSprint ? 0.28 : 0.40));
 
       // 先从 depart 过渡到 river，再从 river 过渡到 arrive
       const mx1 = lerp(departX, rx, relP);
@@ -734,12 +854,12 @@ export function renderSwarmCorridor3D(ctx, poseAssetA, poseAssetB, w, h, t, cam,
     if (sx < -36 || sx > w + 36 || sy < -36 || sy > h + 36) continue;
 
     // 颜色融合：
-    //   - 站内停驻：100% 真实暗芯星尘原画 RGB
-    //   - 银河自由流动中 (riverBlend -> 1)：柔和融入参考视频同款「深靛紫 + 冰蓝青 + 银白星砂」晶莹色泽！
-    //   - 双瞳粒子在未达 u=0.80 前强制按普通银河星砂着色，绝不提前冒出两团红黄眼珠！
-    let pr = poseA.r[iA] + (poseB.r[iB] - poseA.r[iA]) * colorMix;
-    let pg = poseA.g[iA] + (poseB.g[iB] - poseA.g[iA]) * colorMix;
-    let pb = poseA.b[iA] + (poseB.b[iB] - poseA.b[iA]) * colorMix;
+    //   - 站内停驻：统一高贵「紫金色 (Violet-Gold)」人物定妆色（像素锁定异色瞳不变色）
+    //   - 银河自由流动 / 开场飘散 (riverBlend -> 1)：梦幻饱和「紫蓝色 (Violet-Blue)」星尘流色！
+    //   - 双瞳粒子在未达 u=0.80 前强制压入深空紫蓝微砂，绝不提前冒出孤眼斑！
+    let pr = poseA.gr[iA] + (poseB.gr[iB] - poseA.gr[iA]) * colorMix;
+    let pg = poseA.gg[iA] + (poseB.gg[iB] - poseA.gg[iA]) * colorMix;
+    let pb = poseA.gb[iA] + (poseB.gb[iB] - poseA.gb[iA]) * colorMix;
     let pw = poseA.w[iA] + (poseB.w[iB] - poseA.w[iA]) * colorMix;
 
     const isEyeMagActive = (tgA === 1 && eyeVisA > 0.05) || (tgB === 1 && eyeVisB > 0.05);
@@ -747,28 +867,27 @@ export function renderSwarmCorridor3D(ctx, poseAssetA, poseAssetB, w, h, t, cam,
     const activeEyeWeight =
       (tgA === 1 || tgA === 2 ? eyeVisA : 0) + (tgB === 1 || tgB === 2 ? eyeVisB : 0);
 
-    // 若粒子属于眼部槽但当前双瞳尚未到“画龙点睛”阶段，将其柔和压暗并融入深蓝紫微砂（绝不显出亮青/红黄孤眼斑！）
+    // 若粒子属于眼部槽但当前双瞳尚未到“画龙点睛”阶段，将其压入深空暗紫面部底色（杜绝提前出现浅蓝紫眼斑！）
     const isEyeSlot = tgA === 1 || tgA === 2 || tgB === 1 || tgB === 2;
     const suppressEye = isEyeSlot ? clamp(1 - activeEyeWeight, 0, 1) : 0;
-    const galMix = clamp(riverBlend * 0.78, 0, 1);
+    const galMix = clamp(riverBlend * 0.92, 0, 1);
 
     if (suppressEye > 0.02 && riverBlend < 0.55) {
-      // 离场/初凝瞬间先让双瞳静静暗入深空靛紫，等轮廓完全定格再璀璨点亮！
-      pr = lerp(pr, 56, suppressEye * 0.88);
-      pg = lerp(pg, 52, suppressEye * 0.88);
-      pb = lerp(pb, 128, suppressEye * 0.88);
-      pw = lerp(pw, 0.24, suppressEye * 0.85);
+      pr = lerp(pr, 24, suppressEye * 0.94);
+      pg = lerp(pg, 16, suppressEye * 0.94);
+      pb = lerp(pb, 44, suppressEye * 0.94);
+      pw = lerp(pw, 0.12, suppressEye * 0.92);
     }
 
     if (galMix > 0.01) {
-      // 参考视频 f_001/f_010 同款银河星砂调色盘：深蓝紫底砂 + 冰青亮砂 + 银白高光珠
-      const gR = sD > 0.84 ? 228 : sD > 0.56 ? 132 : sD > 0.25 ? 116 : 64;
-      const gG = sD > 0.84 ? 245 : sD > 0.56 ? 218 : sD > 0.25 ? 114 : 62;
-      const gB = sD > 0.84 ? 255 : sD > 0.56 ? 255 : sD > 0.25 ? 236 : 162;
+      // 飘散/流动粒子专属高饱和「紫蓝色 (Violet-Blue)」调色盘：深皇家靛蓝 + 电光宝石蓝紫 + 璨光长春花蓝 + 星辉蓝紫高光
+      const gR = sD > 0.86 ? 174 : sD > 0.58 ? 104 : sD > 0.25 ? 74 : 42;
+      const gG = sD > 0.86 ? 190 : sD > 0.58 ? 134 : sD > 0.25 ? 86 : 48;
+      const gB = sD > 0.86 ? 255 : sD > 0.58 ? 255 : sD > 0.25 ? 255 : 188;
       pr = lerp(pr, gR, galMix);
       pg = lerp(pg, gG, galMix);
       pb = lerp(pb, gB, galMix);
-      pw = lerp(pw, sD > 0.84 ? 0.90 : sD > 0.56 ? 0.66 : 0.34, galMix * 0.75);
+      pw = lerp(pw, sD > 0.86 ? 0.92 : sD > 0.58 ? 0.70 : 0.38, galMix * 0.78);
     }
 
     const isEye = activeEyeWeight > 0.45 && riverBlend < 0.25;
@@ -807,12 +926,15 @@ export function renderSwarmCorridor3D(ctx, poseAssetA, poseAssetB, w, h, t, cam,
     }
 
     const luma = 0.2126 * pr + 0.7152 * pg + 0.0722 * pb;
-    const satMult = beamColorMix > 0.5 ? 1.15 : isEye ? 1.42 : isStar || riverBlend > 0.3 ? 1.24 : 1.54;
+    const satMult = beamColorMix > 0.5 ? 1.15 : isEye ? 1.42 : isStar ? 1.18 : riverBlend > 0.25 ? 1.32 : 1.32;
     const cr = clamp(luma + (pr - luma) * satMult, 0, 255);
     const cg = clamp(luma + (pg - luma) * satMult, 0, 255);
     const cb = clamp(luma + (pb - luma) * satMult, 0, 255);
 
-    const tw = 0.80 + 0.20 * Math.sin(t * TWINKLE_FREQ[i] + TWINKLE_PHASE[i]);
+    // 闪烁相位沿粒子自身索引 (iA -> iB) 平滑插值，确保 u=0/1 边界与停驻站 100% 零闪烁跳变！
+    const twA = 0.80 + 0.20 * Math.sin(t * TWINKLE_FREQ[iA] + TWINKLE_PHASE[iA]);
+    const twB = 0.80 + 0.20 * Math.sin(t * TWINKLE_FREQ[iB] + TWINKLE_PHASE[iB]);
+    const tw = lerp(twA, twB, colorMix);
     const targetLift = (pw > 0.62 ? 1.18 : 1.24) * tw * lensFade;
     const maxCh = Math.max(cr, cg, cb, 1);
     const propScale = maxCh * targetLift > 255 ? 255 / maxCh : targetLift;
@@ -946,7 +1068,7 @@ export function renderSwarmCorridor3D(ctx, poseAssetA, poseAssetB, w, h, t, cam,
         if (rightEyePos && Math.hypot(proj.x - rightEyePos.x, proj.y - rightEyePos.y) < 32) continue;
         const twPk = 0.52 + 0.48 * Math.sin(t * (3.5 + (k % 5) * 1.1) + k * 2.1);
         const rPk = (5.2 + twPk * 7.2 + pulse * 3.8 + high * 2.5) * (k < 3 ? 1.32 : 0.88);
-        const colPk = k % 3 === 0 ? '#FFE082' : k % 3 === 1 ? '#D6B8FF' : '#96F0FF';
+        const colPk = k % 3 === 0 ? '#FFD46E' : k % 3 === 1 ? '#D2A6FF' : '#FFF0B8';
         drawCrispCrossFlare(ctx, proj.x, proj.y, rPk, colPk, clamp((0.40 + twPk * 0.46) * flareA, 0, 0.92));
       }
     }
