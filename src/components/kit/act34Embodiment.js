@@ -623,8 +623,9 @@ function renderLorenzButterflyStudio(ctx, lorenz, cx, cy, t, beat, rx, ry, rz, p
   const dt = Math.max(0, t - 66.65);
   const pulse = beat?.pulse || 0;
   const N = lorenz.count;
-  // Serene, unhurried silk flow speed (`155` steps/sec)
-  const headIdx = ((Math.floor(dt * 155) % N) + N) % N;
+  // Serene, unhurried silk flow speed (`155` steps/sec) — strictly non-wrapping balanced dual-wing slice [2860 .. N-1]
+  // (`<= 4.6%` wing imbalance across the entire Act III, and NEVER crosses the non-closed RK4 seam 7199 -> 0!)
+  const headIdx = clamp(2860 + Math.floor(dt * 155), LORENZ_WINDOW_LEN, N - 1);
 
   // 1. Twin Equilibrium Core Astrolabes (`C-` luminous purple-magenta left, `C+` warm gold right)
   drawEquilibriumAstrolabe(ctx, lorenz.cMinus, pxPerUnit, rx, ry, rz, cx, cy, t, '#C86EFF', '#FF66B8', -1, alpha);
@@ -683,11 +684,17 @@ function renderLorenzButterflyStudio(ctx, lorenz, cx, cy, t, beat, rx, ry, rz, p
     const depthMod = clamp(0.75 + (ribS[mid] - 0.85) * 0.45, 0.58, 1.12);
     const effA = tailFade * depthMod * innerCoilRestraint * alpha;
 
-    // Trace chunk polyline once, stroke 3 restrained silk passes
+    // Trace chunk polyline once (with defensive discontinuity guard), stroke 3 restrained silk passes
     ctx.beginPath();
     ctx.moveTo(ribX[c0], ribY[c0]);
     for (let k = c0 + 1; k <= c1; k++) {
-      ctx.lineTo(ribX[k], ribY[k]);
+      const dxSeg = ribX[k] - ribX[k - 1];
+      const dySeg = ribY[k] - ribY[k - 1];
+      if (dxSeg * dxSeg + dySeg * dySeg > 5600) {
+        ctx.moveTo(ribX[k], ribY[k]);
+      } else {
+        ctx.lineTo(ribX[k], ribY[k]);
+      }
     }
 
     // Pass 1: outer soft silk aura (restrained 0.12 peak!)
