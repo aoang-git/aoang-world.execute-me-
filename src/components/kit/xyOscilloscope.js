@@ -2340,7 +2340,7 @@ export function renderScreenSpaceLineartOverlay(ctx, state, screenSpace, alpha =
  * 绘制 62.20–66.55s 逃逸出曲面 CRT 玻璃前景的 280 颗星尘微粒与菱形星 glint（物理打破第四面墙深度平面！）
  */
 function drawEscapingForegroundStardust(ctx, w, h, t, beat, drawX, drawY, drawW, drawH, feat, peakSurge) {
-  const escapeEnv = smoothstep(62.18, 63.15, t) * (1 - smoothstep(66.48, 66.58, t));
+  const escapeEnv = smoothstep(62.18, 63.15, t);
   if (escapeEnv <= 0.01) return;
 
   const dt = Math.max(0, t - 62.18);
@@ -2441,7 +2441,6 @@ function drawClimaxTiltedMicroTear(ctx, img, drawX, drawY, drawW, drawH, w, h, t
     { t0: 61.22, t1: 61.33, count: 4, maxShift: 26 },
     { t0: 62.14, t1: 62.26, count: 5, maxShift: 32 },
     { t0: 65.84, t1: 66.02, count: 5, maxShift: 34 },
-    { t0: 66.35, t1: 66.52, count: 6, maxShift: 42 },
   ];
   let active = null;
   let env = 0;
@@ -2660,9 +2659,9 @@ function drawClimaxCrtSurfaceOptics(ctx, w, h, t, swayX, swayY, shutoffRoll, bur
     ctx.fillRect(-halfD, by + barHalf * 0.5, diag, barHalf * 1.3);
   }
 
-  // 4. 稀疏模拟 RF 脉冲“彗星”短丝（仅在重拍刺激点与 65.87s+ 过载前兆闪现，绝不污染常驻画面！）
-  const preOutage = smoothstep(65.75, 66.48, t);
-  const dropoutEnv = clamp(Math.max(0, chorusKick - 0.72) * 0.95 + preOutage * 1.15, 0, 1.1) * burstOpen;
+  // 4. 稀疏模拟 RF 脉冲“彗星”短丝（仅在重拍刺激点闪现，66.15s 后安静收束让位给纯黑星尘暗房淡出！）
+  const preOutage = smoothstep(65.75, 66.02, t) * (1 - smoothstep(66.05, 66.22, t));
+  const dropoutEnv = clamp(Math.max(0, chorusKick - 0.72) * 0.95 + preOutage * 0.85, 0, 1.0) * burstOpen;
   if (dropoutEnv > 0.08) {
     const sCount = Math.floor(3 + dropoutEnv * 14);
     ctx.save();
@@ -2685,21 +2684,6 @@ function drawClimaxCrtSurfaceOptics(ctx, w, h, t, swayX, swayY, shutoffRoll, bur
       }
     }
     ctx.restore();
-  }
-
-  // 5. 66.36–66.44s 退场前 4 帧瞬时模拟雪花失锁闪切（26% 半透明叠加，提前铺垫 66.54s 断电！）
-  if (t >= 66.36 && t <= 66.44) {
-    const uSnow = (t - 66.36) / 0.08;
-    const snowA = Math.sin(uSnow * Math.PI) * 0.28;
-    if (snowA > 0.02) {
-      const snowCanvas = getAnalogSnowCanvas(tick, 0.35);
-      ctx.save();
-      ctx.globalAlpha = snowA;
-      ctx.globalCompositeOperation = 'screen';
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(snowCanvas, -w * 0.65, -h * 0.65, w * 1.3, h * 1.3);
-      ctx.restore();
-    }
   }
 
   ctx.restore();
@@ -2773,7 +2757,7 @@ export function renderFisheyeCrtClimax(ctx, state) {
   const pushP = easeInOutCubic(clamp(dt / 2.80, 0, 1));
   const easeBackP = easeInOutCubic(clamp((t - 62.20) / 4.20, 0, 1));
   const baseBreath = lerp(1.0, 1.055, pushP) - easeBackP * 0.032;
-  const vHoldTremor = smoothstep(65.82, 66.48, t) * Math.sin(t * 58.0) * 4.2;
+  const vHoldTremor = smoothstep(65.82, 66.10, t) * (1 - smoothstep(66.12, 66.50, t)) * Math.sin(t * 58.0) * 3.2;
   const liveScale = baseBreath + hvSagBoost + chorusKick * 0.0095 + Math.sin(dt * 1.65) * 0.006 * pushP;
   const swayX = Math.sin(dt * 1.35) * 5.2 * pushP + rfNoise(t, 11, 8801) * chorusKick * 2.2;
   const swayY = Math.cos(dt * 1.05) * 3.4 * pushP + rfNoise(t, 29, 8807) * chorusKick * 1.8 + vHoldTremor;
@@ -2911,11 +2895,21 @@ export function renderFisheyeCrtClimax(ctx, state) {
   }
   ctx.restore();
 
-  // 5. 真实曲面 CRT 玻璃表面物理光学层（-26.5° 倾斜扫描线 + 视差内刻线 + 滚动光栅激发亮带 + 磁化外晕 + 稀疏 RF 彗星丝）
-  //    位于逃逸星尘下方，建立“人脸 -> 曲面玻璃刻线 -> 前景飘出星尘”三层空间纵深！
+  // 5. 真实曲面 CRT 玻璃表面物理光学层（-26.5° 倾斜扫描线 + 视差内刻线 + 滚动光栅激发亮带 + 磁化外晕）
   drawClimaxCrtSurfaceOptics(ctx, w, h, t, swayX, swayY, shutoffRoll, burstOpen, chorusKick, peakSurge);
 
-  // 6. 62.20–66.55s (SATISFACTION): 280 颗星尘 + 18 颗近景虚焦大光斑飘浮于曲面玻璃「前方」！
+  // 5B. 66.15–66.65s 纯净暗房黑曜石柔和淡隐（彻底取消重复的 CRT 水平偏转断电白线，平滑退隐入 #04040A 虚空并保留前景逃逸星尘！）
+  if (t >= 66.15) {
+    const fadeToVoid = easeInOutCubic(clamp((t - 66.15) / 0.50, 0, 1));
+    if (fadeToVoid > 0.005) {
+      ctx.save();
+      ctx.fillStyle = `rgba(4, 4, 10, ${fadeToVoid.toFixed(4)})`;
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+    }
+  }
+
+  // 6. 62.20–66.65s (SATISFACTION): 280 颗星尘 + 18 颗近景虚焦大光斑飘浮于曲面玻璃与黑曜石虚空「前方」，无缝衔接入 Act III！
   drawEscapingForegroundStardust(ctx, w, h, t, beat, drawX, drawY, drawW, drawH, feat, peakSurge);
 
   // 结束开屏倾斜裁剪窗，并在 59.40–59.485s 叠加沿同一斜轴消散的全屏炽白开机余辉亮线与十字星芒！
@@ -2945,47 +2939,6 @@ export function renderFisheyeCrtClimax(ctx, state) {
       drawStarSpark(ctx, 0, 0, lerp(152, 110, burstOpen) * resScale, '#FFFFFF', 0.96 * flashDecay, 0);
       ctx.restore();
     }
-  }
-
-  // 8. 66.54–66.65s 全屏倾斜 -26.5° CRT 偏转断电转场（与 59.39s 首尾呼应，利落切入 Act III！）
-  if (t >= 66.54) {
-    const flashP = easeInOutCubic(clamp((t - 66.54) / 0.105, 0, 1));
-    const diag = Math.hypot(w, h) * 1.25;
-    const halfD = diag * 0.5;
-    const openH = Math.max(3, lerp(diag, 3.0, Math.pow(flashP, 0.72)));
-    const halfOpen = openH * 0.5;
-    const resScale = w / 1280;
-
-    ctx.save();
-    ctx.translate(w * 0.5, h * 0.5);
-    ctx.rotate(shutoffRoll);
-
-    ctx.fillStyle = '#030507';
-    const barH = Math.max(0, halfD - halfOpen);
-    if (barH > 0.5) {
-      ctx.fillRect(-halfD, -halfD, diag, barH);
-      ctx.fillRect(-halfD, halfOpen, diag, barH);
-    }
-
-    const beamA = smoothstep(0.12, 0.75, flashP);
-    if (beamA > 0.01) {
-      ctx.globalCompositeOperation = 'lighter';
-      const bandHalf = lerp(64, 38, flashP);
-      const fGrad = ctx.createLinearGradient(0, -bandHalf, 0, bandHalf);
-      fGrad.addColorStop(0.0, 'rgba(60, 242, 255, 0)');
-      fGrad.addColorStop(0.5, rgba('#E8FFF5', 0.96 * beamA));
-      fGrad.addColorStop(1.0, 'rgba(60, 242, 255, 0)');
-      ctx.fillStyle = fGrad;
-      ctx.fillRect(-halfD, -bandHalf, diag, bandHalf * 2);
-
-      const coreH = lerp(2.6, 4.6, flashP);
-      ctx.fillStyle = rgba('#FFFFFF', 0.99 * beamA);
-      ctx.fillRect(-halfD, -coreH * 0.5, diag, coreH);
-
-      stampGlow(ctx, 0, 0, lerp(44, 132, flashP) * resScale, '#9EFFDC', 0.90 * beamA, true);
-      drawStarSpark(ctx, 0, 0, lerp(36, 146, flashP) * resScale, '#FFFFFF', 0.98 * beamA, 0);
-    }
-    ctx.restore();
   }
 
   ctx.restore();
