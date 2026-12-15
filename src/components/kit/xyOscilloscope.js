@@ -2410,7 +2410,325 @@ function drawEscapingForegroundStardust(ctx, w, h, t, beat, drawX, drawY, drawW,
     }
   }
 
+  // 近景浅景深虚焦大光斑（18 颗缓慢飘过镜头前平面的柔焦星尘球，强化打破第四面墙的空间景深！）
+  const bokehN = Math.floor(lerp(6, 18, progressRamp));
+  for (let b = 0; b < bokehN; b++) {
+    const p = ESCAPE_DUST[(b * 13 + 7) % ESCAPE_DUST_N];
+    const life = p.life * 1.45;
+    const u = ((dt + p.spawnDelay * 1.2) % life) / life;
+    const side = b % 2 === 0 ? -1 : 1;
+    const ox = w * (0.5 + side * (0.18 + hash1D(b, 8311) * 0.28));
+    const oy = h * (0.28 + hash1D(b, 8317) * 0.52);
+    const travel = easeOutCubic(u) * (220 + p.speed * 260);
+    const px = ox + Math.cos(p.angle) * travel + side * u * 110;
+    const py = oy - u * (120 + hash1D(b, 8329) * 140) + Math.sin(u * 3.2 + p.phase) * 28;
+    const fade = Math.sin(u * Math.PI) * escapeEnv;
+    const bAlpha = fade * (0.11 + peakSurge * 0.07);
+    if (bAlpha < 0.012 || px < -90 || px > w + 90 || py < -90 || py > h + 90) continue;
+    const bRad = lerp(18, 46, u) * (w / 1280);
+    stampGlow(ctx, px, py, bRad, p.color, bAlpha, true);
+  }
+
   ctx.restore();
+}
+
+/**
+ * 59.40–66.54s 局部倾斜 H-Sync 微撕裂（仅在重鼓点与退场前兆闪现 2–4 帧，沿 -26.5° 扫描轴切片错位！）
+ */
+function drawClimaxTiltedMicroTear(ctx, img, drawX, drawY, drawW, drawH, w, h, t, shutoffRoll) {
+  if (!img) return;
+  const wins = [
+    { t0: 61.22, t1: 61.33, count: 4, maxShift: 26 },
+    { t0: 62.14, t1: 62.26, count: 5, maxShift: 32 },
+    { t0: 65.84, t1: 66.02, count: 5, maxShift: 34 },
+    { t0: 66.35, t1: 66.52, count: 6, maxShift: 42 },
+  ];
+  let active = null;
+  let env = 0;
+  for (const win of wins) {
+    if (t >= win.t0 && t <= win.t1) {
+      const u = (t - win.t0) / (win.t1 - win.t0);
+      active = win;
+      env = Math.sin(u * Math.PI);
+      break;
+    }
+  }
+  if (!active || env < 0.08) return;
+
+  const tick = Math.floor(t * 60);
+  const diag = Math.hypot(w, h) * 1.25;
+  const cosR = Math.cos(shutoffRoll);
+  const sinR = Math.sin(shutoffRoll);
+
+  for (let i = 0; i < active.count; i++) {
+    const bandY = (hash1D(tick * 31 + i * 19, 9403) - 0.5) * h * 0.92;
+    const bandH = (10 + hash1D(tick * 17 + i * 29, 9419) * 22) * (h / 720);
+    const dir = hash1D(tick * 23 + i * 11, 9431) > 0.5 ? 1 : -1;
+    const shift = dir * (0.4 + 0.6 * hash1D(tick * 41 + i * 7, 9439)) * active.maxShift * env * (w / 1280);
+
+    ctx.save();
+    ctx.translate(w * 0.5, h * 0.5);
+    ctx.rotate(shutoffRoll);
+    ctx.beginPath();
+    ctx.rect(-diag * 0.5, bandY - bandH * 0.5, diag, bandH);
+    ctx.clip();
+    ctx.rotate(-shutoffRoll);
+    ctx.translate(-w * 0.5, -h * 0.5);
+
+    // 显式使用 0.98 不透明度：既让撕裂带柔和融合扫描线，又彻底规避 Blink Canvas2D 旋转裁剪下的全幅 Overdraw 误剔除 Bug！
+    ctx.globalAlpha = 0.98;
+    ctx.drawImage(img, drawX + shift * cosR, drawY + shift * sinR, drawW, drawH);
+    ctx.restore();
+
+    // 撕裂带顶缘极细磷光高压闪线
+    if (i < 2) {
+      ctx.save();
+      ctx.translate(w * 0.5, h * 0.5);
+      ctx.rotate(shutoffRoll);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = rgba(i === 0 ? '#9EFFDC' : '#FF7EB8', 0.34 * env);
+      ctx.fillRect(-diag * 0.5, bandY - bandH * 0.5, diag, 1.4);
+      ctx.restore();
+    }
+  }
+}
+
+/**
+ * 59.40–66.54s 轮廓矢量磷光扫光幽灵（复用 0.00px 对齐的 fisheye_crt_contours，在重拍瞬间沿对角波前点亮底层矢量骨架！）
+ */
+function drawClimaxVectorGhostSweep(ctx, contours, drawX, drawY, drawW, drawH, w, h, t, shutoffRoll, burstOpen) {
+  if (!contours || !Array.isArray(contours.strokes) || burstOpen < 0.5) return;
+  const sweeps = [
+    { t0: 61.18, t1: 61.72, dir: 1, halo: '#16C85E', body: '#52FFA8', core: '#ECFFF6', peakA: 0.72 },
+    { t0: 62.12, t1: 62.68, dir: -1, halo: '#E83294', body: '#FF70BA', core: '#FFF3D4', peakA: 0.68 },
+    { t0: 65.80, t1: 66.36, dir: 1, halo: '#22D874', body: '#7CFFC0', core: '#FFFFFF', peakA: 0.82 },
+  ];
+  let sw = null;
+  let u = 0;
+  for (const s of sweeps) {
+    if (t >= s.t0 && t <= s.t1) {
+      sw = s;
+      u = (t - s.t0) / (s.t1 - s.t0);
+      break;
+    }
+  }
+  if (!sw) return;
+
+  const env = Math.sin(u * Math.PI) * burstOpen;
+  if (env < 0.02) return;
+
+  const diag = Math.hypot(w, h) * 1.25;
+  const bandW = w * 0.26;
+  const pos = sw.dir > 0 ? lerp(-w * 0.62, w * 0.62, u) : lerp(w * 0.62, -w * 0.62, u);
+  const resScale = w / 1280;
+
+  ctx.save();
+  // 裁剪在斜向行进的光波带内，仅点亮波前扫过的轮廓线段（绝不整张糊在脸上！）
+  ctx.translate(w * 0.5, h * 0.5);
+  ctx.rotate(shutoffRoll + Math.PI * 0.14);
+  ctx.beginPath();
+  ctx.rect(pos - bandW * 0.5, -diag * 0.5, bandW, diag);
+  ctx.clip();
+  ctx.rotate(-(shutoffRoll + Math.PI * 0.14));
+  ctx.translate(-w * 0.5, -h * 0.5);
+
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  const drawPass = (col, lw, a) => {
+    ctx.strokeStyle = rgba(col, a);
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    for (let i = 0; i < contours.strokes.length; i++) {
+      const pts = contours.strokes[i].pts;
+      if (!pts || pts.length < 2) continue;
+      ctx.moveTo(drawX + pts[0][0] * drawW, drawY + pts[0][1] * drawH);
+      for (let k = 1; k < pts.length; k++) {
+        ctx.lineTo(drawX + pts[k][0] * drawW, drawY + pts[k][1] * drawH);
+      }
+    }
+    ctx.stroke();
+  };
+
+  const effA = sw.peakA * env;
+  drawPass(sw.halo, 5.2 * resScale, 0.30 * effA);
+  drawPass(sw.body, 1.85 * resScale, 0.78 * effA);
+  drawPass(sw.core, 0.85 * resScale, 0.72 * effA);
+  ctx.restore();
+}
+
+/**
+ * 59.40–66.54s 曲面显像管物理表面光学层（位于逃逸星尘下方，营造玻璃与前景景深分层！）：
+ *   1) 沿 -26.5° 显像管倾角对齐的微细 CRT 扫描线
+ *   2) 带轻微视差的前景玻璃内刻线（5.8% 透明度 Tektronix 10x8 分度暗网）
+ *   3) 沿 -26.5° 缓慢滚过的两道光栅刷新激发亮带 (Rolling Shutter / Hum Bar)
+ *   4) 62.2–65.9s 玻璃外圈磁化彩虹微晕 (Magnet Purity Shimmer)
+ *   5) 重拍与退场前兆的稀疏倾斜 RF 脉冲“彗星”短丝 + 66.37–66.43s 瞬时信号雪花前兆
+ */
+function drawClimaxCrtSurfaceOptics(ctx, w, h, t, swayX, swayY, shutoffRoll, burstOpen, chorusKick, peakSurge) {
+  if (burstOpen <= 0.02) return;
+  const diag = Math.hypot(w, h) * 1.3;
+  const halfD = diag * 0.5;
+  const tick = Math.floor(t * 60);
+
+  // 1. 倾斜 -26.5° CRT 扫描线 + 视差玻璃内刻线 + 滚动光栅激发亮带
+  ctx.save();
+  ctx.translate(w * 0.5, h * 0.5);
+  ctx.rotate(shutoffRoll);
+
+  const tile = getCrtScanlineTile();
+  const pat = ctx.createPattern(tile, 'repeat');
+  if (pat) {
+    ctx.save();
+    ctx.globalAlpha = 0.095 * burstOpen;
+    ctx.fillStyle = pat;
+    ctx.fillRect(-halfD, -halfD, diag, diag);
+    ctx.restore();
+  }
+
+  // 2. 极克制前景玻璃视差 10x8 分度刻线（反向跟随镜头微晃，拉开玻璃与脸部的物理纵深！）
+  const gratAlpha = 0.058 * burstOpen * (1 - smoothstep(66.46, 66.56, t));
+  if (gratAlpha > 0.005) {
+    const pxOff = -swayX * 0.45;
+    const pyOff = -swayY * 0.45;
+    const gw = w * 0.86;
+    const gh = h * 0.94;
+    const gx0 = -gw * 0.5 + pxOff;
+    const gy0 = -gh * 0.5 + pyOff;
+    ctx.save();
+    ctx.strokeStyle = rgba('#78F5B4', gratAlpha);
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    for (let i = 0; i <= 10; i++) {
+      const lx = gx0 + (i / 10) * gw;
+      ctx.moveTo(lx, gy0);
+      ctx.lineTo(lx, gy0 + gh);
+    }
+    for (let j = 0; j <= 8; j++) {
+      const ly = gy0 + (j / 8) * gh;
+      ctx.moveTo(gx0, ly);
+      ctx.lineTo(gx0 + gw, ly);
+    }
+    // 中央细刻度针
+    for (let i = 0; i <= 40; i++) {
+      const tx = gx0 + (i / 40) * gw;
+      const th = i % 4 === 0 ? 5.5 : 2.8;
+      ctx.moveTo(tx, pyOff - th);
+      ctx.lineTo(tx, pyOff + th);
+    }
+    for (let j = 0; j <= 32; j++) {
+      const ty = gy0 + (j / 32) * gh;
+      const tw = j % 4 === 0 ? 5.5 : 2.8;
+      ctx.moveTo(pxOff - tw, ty);
+      ctx.lineTo(pxOff + tw, ty);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 3. 两道缓慢滑落的倾斜光栅刷新激发亮带（Rolling Shutter Hum Bar：打破静态感、完全不脏脸！）
+  const barWindows = [
+    { t0: 59.75, t1: 62.65, col: '#D8FFF0', strength: 1.0 },
+    { t0: 63.05, t1: 66.15, col: '#FFE8D2', strength: 0.92 },
+  ];
+  for (const bw of barWindows) {
+    if (t < bw.t0 || t > bw.t1) continue;
+    const u = (t - bw.t0) / (bw.t1 - bw.t0);
+    const barEnv = Math.sin(u * Math.PI) * burstOpen * bw.strength;
+    const by = lerp(-h * 0.62, h * 0.62, u);
+    const barHalf = h * 0.14;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const bGrad = ctx.createLinearGradient(0, by - barHalf, 0, by + barHalf);
+    bGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0)');
+    bGrad.addColorStop(0.45, rgba(bw.col, 0.085 * barEnv));
+    bGrad.addColorStop(0.50, rgba('#FFFFFF', 0.12 * barEnv));
+    bGrad.addColorStop(0.55, rgba(bw.col, 0.085 * barEnv));
+    bGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = bGrad;
+    ctx.fillRect(-halfD, by - barHalf, diag, barHalf * 2);
+    ctx.restore();
+
+    // 紧随亮带之后的微弱暗场同步拖尾
+    const darkGrad = ctx.createLinearGradient(0, by + barHalf * 0.5, 0, by + barHalf * 1.8);
+    darkGrad.addColorStop(0.0, 'rgba(2, 4, 8, 0)');
+    darkGrad.addColorStop(0.5, `rgba(2, 4, 8, ${(0.075 * barEnv).toFixed(3)})`);
+    darkGrad.addColorStop(1.0, 'rgba(2, 4, 8, 0)');
+    ctx.fillStyle = darkGrad;
+    ctx.fillRect(-halfD, by + barHalf * 0.5, diag, barHalf * 1.3);
+  }
+
+  // 4. 稀疏模拟 RF 脉冲“彗星”短丝（仅在重拍刺激点与 65.87s+ 过载前兆闪现，绝不污染常驻画面！）
+  const preOutage = smoothstep(65.75, 66.48, t);
+  const dropoutEnv = clamp(Math.max(0, chorusKick - 0.72) * 0.95 + preOutage * 1.15, 0, 1.1) * burstOpen;
+  if (dropoutEnv > 0.08) {
+    const sCount = Math.floor(3 + dropoutEnv * 14);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < sCount; i++) {
+      const sy = (hash1D(tick * 29 + i * 17, 9511) - 0.5) * h * 0.96;
+      const sx = (hash1D(tick * 43 + i * 23, 9521) - 0.5) * w * 1.05;
+      const slen = (32 + hash1D(tick * 19 + i * 13, 9533) * 165) * (w / 1280);
+      const isDark = hash1D(tick * 53 + i * 7, 9547) < 0.25;
+      if (isDark) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = `rgba(3, 5, 8, ${(0.55 * dropoutEnv).toFixed(3)})`;
+        ctx.fillRect(sx, sy, slen, 1.6);
+        ctx.restore();
+      } else {
+        const col = i % 5 === 0 ? '#FF7EB8' : i % 5 === 1 ? '#FFD270' : '#E8FFF6';
+        ctx.fillStyle = rgba(col, (0.28 + hash1D(i, 9551) * 0.38) * dropoutEnv);
+        ctx.fillRect(sx, sy, slen, 1.3 + (i % 2) * 0.5);
+      }
+    }
+    ctx.restore();
+  }
+
+  // 5. 66.36–66.44s 退场前 4 帧瞬时模拟雪花失锁闪切（26% 半透明叠加，提前铺垫 66.54s 断电！）
+  if (t >= 66.36 && t <= 66.44) {
+    const uSnow = (t - 66.36) / 0.08;
+    const snowA = Math.sin(uSnow * Math.PI) * 0.28;
+    if (snowA > 0.02) {
+      const snowCanvas = getAnalogSnowCanvas(tick, 0.35);
+      ctx.save();
+      ctx.globalAlpha = snowA;
+      ctx.globalCompositeOperation = 'screen';
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(snowCanvas, -w * 0.65, -h * 0.65, w * 1.3, h * 1.3);
+      ctx.restore();
+    }
+  }
+
+  ctx.restore();
+
+  // 6. 62.20–65.95s 曲面玻璃外圈磁化彩虹微晕（Magnet Purity Shimmer — 仅贴附四周边缘，中心面部完全洁净！）
+  const purityEnv = smoothstep(62.20, 63.10, t) * (1 - smoothstep(65.60, 66.25, t)) * burstOpen;
+  if (purityEnv > 0.02) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const rotA = (t - 62.20) * 0.85;
+    const mx = w * (0.5 + Math.cos(rotA) * 0.44);
+    const my = h * (0.5 + Math.sin(rotA) * 0.44);
+    const mGrad = ctx.createRadialGradient(mx, my, 16, mx, my, w * 0.34);
+    mGrad.addColorStop(0.0, rgba('#3CF2FF', 0.14 * purityEnv));
+    mGrad.addColorStop(0.45, rgba('#FF4EA8', 0.075 * purityEnv));
+    mGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = mGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    const mx2 = w * (0.5 - Math.cos(rotA * 0.9) * 0.45);
+    const my2 = h * (0.5 - Math.sin(rotA * 0.9) * 0.42);
+    const mGrad2 = ctx.createRadialGradient(mx2, my2, 16, mx2, my2, w * 0.34);
+    mGrad2.addColorStop(0.0, rgba('#FFC94A', 0.13 * purityEnv));
+    mGrad2.addColorStop(0.48, rgba('#9B6BFF', 0.065 * purityEnv));
+    mGrad2.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = mGrad2;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
 }
 
 /**
@@ -2451,13 +2769,14 @@ export function renderFisheyeCrtClimax(ctx, state) {
     Math.exp(-Math.pow((t - 65.87) / 0.15, 2)) * 1.28;
   const peakSurge = Math.exp(-Math.pow((t - 65.87) / 0.32, 2));
 
-  // 1. 计算实图 1:1 cover 基准矩形 + HV Sag 胀屏 + STIMULATIONS 推进呼吸 -> SATISFACTION 舒缓光学回拉
+  // 1. 计算实图 1:1 cover 基准矩形 + HV Sag 胀屏 + STIMULATIONS 推进呼吸 -> SATISFACTION 舒缓光学回拉 + 65.87s+ V-Hold 微颤
   const pushP = easeInOutCubic(clamp(dt / 2.80, 0, 1));
   const easeBackP = easeInOutCubic(clamp((t - 62.20) / 4.20, 0, 1));
   const baseBreath = lerp(1.0, 1.055, pushP) - easeBackP * 0.032;
-  const liveScale = baseBreath + hvSagBoost + chorusKick * 0.0085 + Math.sin(dt * 1.65) * 0.006 * pushP;
+  const vHoldTremor = smoothstep(65.82, 66.48, t) * Math.sin(t * 58.0) * 4.2;
+  const liveScale = baseBreath + hvSagBoost + chorusKick * 0.0095 + Math.sin(dt * 1.65) * 0.006 * pushP;
   const swayX = Math.sin(dt * 1.35) * 5.2 * pushP + rfNoise(t, 11, 8801) * chorusKick * 2.2;
-  const swayY = Math.cos(dt * 1.05) * 3.4 * pushP + rfNoise(t, 29, 8807) * chorusKick * 1.8;
+  const swayY = Math.cos(dt * 1.05) * 3.4 * pushP + rfNoise(t, 29, 8807) * chorusKick * 1.8 + vHoldTremor;
 
   const aspect = img ? img.naturalWidth / Math.max(1, img.naturalHeight) : contours?.aspect || 1024 / 542;
   const baseH = h;
@@ -2515,20 +2834,31 @@ export function renderFisheyeCrtClimax(ctx, state) {
     }
     ctx.restore();
 
-    // 59.40–59.62s RGB 三枪磁吸收敛色散 (15px -> 0px) + 重拍峰值微边彩
+    // 2B. 重拍瞬间局部 -26.5° 倾斜 H-Sync 微撕裂（在三色电子枪发散前执行，物理顺序更真实且避免 Skia 合成管线冲突！）
+    drawClimaxTiltedMicroTear(ctx, img, drawX, drawY, drawW, drawH, w, h, t, shutoffRoll);
+
+    // 59.40–59.62s RGB 三枪磁吸收敛 + 重拍径向边缘会聚弹跳（中心面部保持锐利，仅外圈发丝/猫耳/星饰产生真实凸面径向色散！）
     const snapOff = (1 - convergeP) * 14.0;
-    const kickFringe = Math.max(0, chorusKick - 0.55) * 4.2;
-    const fOff = snapOff + kickFringe;
-    if (fOff > 0.35) {
-      const fAlpha = clamp((1 - convergeP) * 0.26 + Math.max(0, chorusKick - 0.55) * 0.14, 0, 0.32);
+    const kickRadial = Math.max(0, chorusKick - 0.58) * 0.014;
+    if (snapOff > 0.35 || kickRadial > 0.0012) {
+      const fAlpha = clamp((1 - convergeP) * 0.25 + Math.max(0, chorusKick - 0.58) * 0.16, 0, 0.30);
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = fAlpha;
-      ctx.drawImage(img, drawX - fOff, drawY - fOff * 0.35, drawW, drawH);
-      ctx.drawImage(img, drawX + fOff, drawY + fOff * 0.35, drawW, drawH);
+      const sOut = 1.0 + kickRadial;
+      const sIn = 1.0 - kickRadial;
+      const ow = drawW * sOut;
+      const oh = drawH * sOut;
+      const iw = drawW * sIn;
+      const ih = drawH * sIn;
+      ctx.drawImage(img, drawX + (drawW - ow) * 0.5 - snapOff, drawY + (drawH - oh) * 0.5 - snapOff * 0.35, ow, oh);
+      ctx.drawImage(img, drawX + (drawW - iw) * 0.5 + snapOff, drawY + (drawH - ih) * 0.5 + snapOff * 0.35, iw, ih);
       ctx.restore();
     }
   }
+
+  // 2C. 重拍轮廓矢量磷光扫光幽灵（61.2s / 62.2s / 65.9s 沿对角波前掠过发丝与星瞳，贯通前半段示波器视觉血脉！）
+  drawClimaxVectorGhostSweep(ctx, contours, drawX, drawY, drawW, drawH, w, h, t, shutoffRoll, burstOpen);
 
   // 3. 精准锁定新版示波器鱼眼图坐标的异色双瞳 4-Point 星芒衍射爆发 (✦) + 顶部星饰闪耀！
   const feat = contours?.features || {
@@ -2581,18 +2911,11 @@ export function renderFisheyeCrtClimax(ctx, state) {
   }
   ctx.restore();
 
-  // 5. 真实曲面 CRT 玻璃光学扫描线层 (alpha ~0.11) — 位于逃逸星尘下方，营造玻璃景深分层！
-  const tile = getCrtScanlineTile();
-  const pat = ctx.createPattern(tile, 'repeat');
-  if (pat) {
-    ctx.save();
-    ctx.globalAlpha = 0.11 * burstOpen;
-    ctx.fillStyle = pat;
-    ctx.fillRect(0, 0, w, h);
-    ctx.restore();
-  }
+  // 5. 真实曲面 CRT 玻璃表面物理光学层（-26.5° 倾斜扫描线 + 视差内刻线 + 滚动光栅激发亮带 + 磁化外晕 + 稀疏 RF 彗星丝）
+  //    位于逃逸星尘下方，建立“人脸 -> 曲面玻璃刻线 -> 前景飘出星尘”三层空间纵深！
+  drawClimaxCrtSurfaceOptics(ctx, w, h, t, swayX, swayY, shutoffRoll, burstOpen, chorusKick, peakSurge);
 
-  // 6. 62.20–66.55s (SATISFACTION): 280 颗紫/青/洋红/金星尘与菱形星光从双眸与发丝逸出，飘浮于曲面玻璃「前方」！
+  // 6. 62.20–66.55s (SATISFACTION): 280 颗星尘 + 18 颗近景虚焦大光斑飘浮于曲面玻璃「前方」！
   drawEscapingForegroundStardust(ctx, w, h, t, beat, drawX, drawY, drawW, drawH, feat, peakSurge);
 
   // 结束开屏倾斜裁剪窗，并在 59.40–59.485s 叠加沿同一斜轴消散的全屏炽白开机余辉亮线与十字星芒！
@@ -2624,30 +2947,44 @@ export function renderFisheyeCrtClimax(ctx, state) {
     }
   }
 
-  // 8. 66.54–66.65s 锐利 CRT 水平偏转闪断转场（干净利落切入 Act III）
+  // 8. 66.54–66.65s 全屏倾斜 -26.5° CRT 偏转断电转场（与 59.39s 首尾呼应，利落切入 Act III！）
   if (t >= 66.54) {
-    const flashP = clamp((t - 66.54) / 0.11, 0, 1);
-    const collapseH = Math.max(3, h * (1 - easeOutCubic(flashP) * 0.96));
-    const barH = (h - collapseH) * 0.5;
-
-    ctx.fillStyle = '#04050B';
-    ctx.fillRect(0, 0, w, barH);
-    ctx.fillRect(0, h - barH, w, barH);
+    const flashP = easeInOutCubic(clamp((t - 66.54) / 0.105, 0, 1));
+    const diag = Math.hypot(w, h) * 1.25;
+    const halfD = diag * 0.5;
+    const openH = Math.max(3, lerp(diag, 3.0, Math.pow(flashP, 0.72)));
+    const halfOpen = openH * 0.5;
+    const resScale = w / 1280;
 
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const cy = h * 0.5;
-    const beamH = lerp(6, 2.2, flashP);
-    const fGrad = ctx.createLinearGradient(0, cy - 32, 0, cy + 32);
-    fGrad.addColorStop(0.0, 'rgba(60, 242, 255, 0)');
-    fGrad.addColorStop(0.5, rgba('#E8FFF5', 0.95));
-    fGrad.addColorStop(1.0, 'rgba(60, 242, 255, 0)');
-    ctx.fillStyle = fGrad;
-    ctx.fillRect(0, cy - 32, w, 64);
+    ctx.translate(w * 0.5, h * 0.5);
+    ctx.rotate(shutoffRoll);
 
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, cy - beamH * 0.5, w, beamH);
-    drawStarSpark(ctx, w * 0.5, cy, lerp(36, 98, flashP), '#A8FFE0', 0.96, 0);
+    ctx.fillStyle = '#030507';
+    const barH = Math.max(0, halfD - halfOpen);
+    if (barH > 0.5) {
+      ctx.fillRect(-halfD, -halfD, diag, barH);
+      ctx.fillRect(-halfD, halfOpen, diag, barH);
+    }
+
+    const beamA = smoothstep(0.12, 0.75, flashP);
+    if (beamA > 0.01) {
+      ctx.globalCompositeOperation = 'lighter';
+      const bandHalf = lerp(64, 38, flashP);
+      const fGrad = ctx.createLinearGradient(0, -bandHalf, 0, bandHalf);
+      fGrad.addColorStop(0.0, 'rgba(60, 242, 255, 0)');
+      fGrad.addColorStop(0.5, rgba('#E8FFF5', 0.96 * beamA));
+      fGrad.addColorStop(1.0, 'rgba(60, 242, 255, 0)');
+      ctx.fillStyle = fGrad;
+      ctx.fillRect(-halfD, -bandHalf, diag, bandHalf * 2);
+
+      const coreH = lerp(2.6, 4.6, flashP);
+      ctx.fillStyle = rgba('#FFFFFF', 0.99 * beamA);
+      ctx.fillRect(-halfD, -coreH * 0.5, diag, coreH);
+
+      stampGlow(ctx, 0, 0, lerp(44, 132, flashP) * resScale, '#9EFFDC', 0.90 * beamA, true);
+      drawStarSpark(ctx, 0, 0, lerp(36, 146, flashP) * resScale, '#FFFFFF', 0.98 * beamA, 0);
+    }
     ctx.restore();
   }
 
