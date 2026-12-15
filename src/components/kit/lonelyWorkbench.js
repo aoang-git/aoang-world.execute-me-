@@ -11,14 +11,14 @@ import { PALETTE, FONTS, rgba } from '../../engine/theme.js';
 import { clamp, easeInOutCubic, easeOutBack, easeOutCubic, hash1D, lerp, smoothstep, TAU } from '../../engine/math.js';
 import { stampGlow } from '../opticalDarkroom.js';
 
-// 统一世界坐标系几何基准（1920 x 1080 逻辑舞台）
-const SCOPE_TILT = -0.078; // -4.47° 戏剧性斜置工作台示波器视角
-const SCOPE_CX = 1006;
-const SCOPE_CY = 548;
-const CRT_LOCAL_X = -148;
-const CRT_LOCAL_Y = -12;
-const CRT_W = 644;
-const CRT_H = 448;
+// 统一世界坐标系几何基准（1920 x 1080 逻辑舞台，严格匹配 LiDAR 实验室桌面右半区水平布局）
+const SCOPE_TILT = 0.0; // 水平摆正，与 lidar_room_1_normal.jpg 桌面实景完全统一
+const SCOPE_CX = 890;
+const SCOPE_CY = 524;
+const CRT_LOCAL_X = -140;
+const CRT_LOCAL_Y = -10;
+const CRT_W = 602;
+const CRT_H = 420;
 
 const COS_T = Math.cos(SCOPE_TILT);
 const SIN_T = Math.sin(SCOPE_TILT);
@@ -33,6 +33,9 @@ export const WORKBENCH_GEOM = Object.freeze({
   crtH: CRT_H,
   crtWorldX: SCOPE_CX + CRT_LOCAL_X * COS_T - CRT_LOCAL_Y * SIN_T,
   crtWorldY: SCOPE_CY + CRT_LOCAL_X * SIN_T + CRT_LOCAL_Y * COS_T,
+  // 推镜终点略偏右以把深黑边框与右排绿灯按键纳入画面右缘，严丝合缝匹配新版示波器鱼眼图！
+  bezelFocusX: SCOPE_CX + CRT_LOCAL_X + 64,
+  bezelFocusY: SCOPE_CY + CRT_LOCAL_Y,
 });
 
 // 48 颗预计算冷台灯光锥内部确定性微尘种子（零运行时分配）
@@ -160,18 +163,18 @@ export function computeAutonomousKnobStates(t, beat) {
 
   const sTrig1 = stepTwist(t, 30.28, 0.42, 0.98);
   const sTrig2 = stepTwist(t, 39.50, 0.36, -0.75);
-  const sTrig3 = stepTwist(t, 44.62, 0.35, 0.62);
+  const sTrig3 = stepTwist(t, 46.68, 0.35, 0.68); // 精准踩在歌词唱出 "DC" (46.68s)
 
   const sCh1a = stepTwist(t, 33.52, 0.45, -1.18);
   const sCh1b = stepTwist(t, 37.20, 0.40, 0.78);
   const sCh1c = stepTwist(t, 41.05, 0.55, 1.05); // GAIN -> INF
-  const sCh1d = stepTwist(t, 44.62, 0.42, -0.78); // AC -> DC settle
-  const sCh1e = stepTwist(t, 45.55, 0.42, 0.58); // Full-wave rect
+  const sCh1d = stepTwist(t, 46.68, 0.38, -0.78); // AC -> DC 半波整流切入 (46.68s "DC")
+  const sCh1e = stepTwist(t, 47.24, 0.46, 0.64); // RC 电容滤波拉平直流
 
   const sCh2a = stepTwist(t, 33.52, 0.45, 1.18);
   const sCh2b = stepTwist(t, 37.20, 0.40, -0.82);
   const sCh2c = stepTwist(t, 41.05, 0.55, -0.92);
-  const sCh2d = stepTwist(t, 46.85, 0.45, 0.68); // RC capacitor smooth
+  const sCh2d = stepTwist(t, 47.24, 0.48, 0.72); // RC capacitor smooth
 
   const sTime1 = stepTwist(t, 31.68, 0.45, 0.92);
   const sTime2 = stepTwist(t, 37.20, 0.42, 1.48);
@@ -181,7 +184,7 @@ export function computeAutonomousKnobStates(t, beat) {
   const sPh3 = stepTwist(t, 35.85, 0.32, 0.54);
   const sPh4 = stepTwist(t, 36.32, 0.32, 0.54);
   const sPh5 = stepTwist(t, 36.78, 0.32, 0.54);
-  const sPh6 = stepTwist(t, 46.85, 0.45, 0.92);
+  const sPh6 = stepTwist(t, 47.24, 0.48, 0.92);
 
   const useChroma = chromaInvasion > 0.15;
   const clampWarn = clampLock > 0.12;
@@ -278,242 +281,633 @@ function drawMidnightRoomAndDesk(ctx, w, h, t, beat, lighting) {
     ctx.restore();
   }
 
-  // 2. 极克制远景实验室墙板缝与静音设备架轮廓（不抢夺前景视觉主导权）
+  // 2. 极克制远景实验室墙板缝 + 同款 LiDAR 房间上方置物架与收纳盒/文档剪影（低对比 ≤ 22%，强化空间延续感）
   ctx.save();
-  ctx.strokeStyle = rgba('#5D84BC', 0.055 * coldMod);
+  ctx.strokeStyle = rgba('#5D84BC', 0.045 * coldMod);
   ctx.lineWidth = 1;
   ctx.beginPath();
-  for (let x = 180; x <= 1820; x += 260) {
+  for (let x = 220; x <= 1820; x += 280) {
     ctx.moveTo(x, 0);
-    ctx.lineTo(x, 708);
+    ctx.lineTo(x, 735);
   }
-  ctx.moveTo(0, 220);
-  ctx.lineTo(w, 220);
-  ctx.moveTo(0, 515);
-  ctx.lineTo(w, 515);
+  ctx.moveTo(0, 480);
+  ctx.lineTo(w, 480);
   ctx.stroke();
 
-  // 远景右侧空置实验架剪影
-  ctx.fillStyle = rgba('#040710', 0.82);
-  ctx.fillRect(1560, 140, 320, 568);
-  ctx.strokeStyle = rgba('#4E73A8', 0.08 * lampFlicker);
-  ctx.strokeRect(1560, 140, 320, 568);
-  for (let sy = 250; sy <= 590; sy += 110) {
-    ctx.beginPath();
-    ctx.moveTo(1560, sy);
-    ctx.lineTo(1880, sy);
-    ctx.stroke();
-  }
-  // 远景待机电源极微弱休眠指示点
-  ctx.fillStyle = rgba('#FF5A4E', 0.28 * (0.65 + 0.35 * Math.sin(t * 1.4)));
+  // 后墙上方置物架横板（与 lidar_room_1_normal.jpg 同款右段置物架、两个零件盒与一排竖放手册）
+  const shelfY = 178;
+  ctx.fillStyle = '#070B14';
+  ctx.fillRect(340, shelfY, 1520, 14);
+  ctx.strokeStyle = rgba('#7EB4F0', 0.14 * coldMod + phosphorFlood * 0.10);
+  ctx.lineWidth = 1.1;
   ctx.beginPath();
-  ctx.arc(1602, 202, 2.4, 0, TAU);
+  ctx.moveTo(340, shelfY);
+  ctx.lineTo(1860, shelfY);
+  ctx.stroke();
+
+  // 置物架左侧与右侧钢制立柱支架
+  ctx.fillStyle = '#060911';
+  ctx.fillRect(365, shelfY + 14, 10, 544);
+  ctx.fillRect(1826, shelfY + 14, 10, 544);
+  ctx.strokeStyle = rgba('#5A80B4', 0.09 * coldMod);
+  ctx.strokeRect(365, shelfY + 14, 10, 544);
+  ctx.strokeRect(1826, shelfY + 14, 10, 544);
+
+  // 置物架上的暗影收纳盒 (左两只，带极淡冷顶高光)
+  for (const box of [
+    { x: 540, w: 195, h: 112 },
+    { x: 775, w: 225, h: 128 },
+    { x: 1095, w: 190, h: 106 },
+  ]) {
+    ctx.fillStyle = '#060912';
+    ctx.fillRect(box.x, shelfY - box.h, box.w, box.h);
+    ctx.strokeStyle = rgba('#6D97CE', 0.11 * coldMod);
+    ctx.lineWidth = 1;
+    ctx.strokeRect(box.x, shelfY - box.h, box.w, box.h);
+    // 盒身抠手孔剪影
+    ctx.fillStyle = '#03050A';
+    ctx.fillRect(box.x + box.w * 0.5 - 22, shelfY - box.h * 0.56, 44, 12);
+  }
+  // 置物架最右侧一排竖立的工程手册/文件夹（呼应 lidar_room 右上角书排）
+  let bx = 1350;
+  for (let i = 0; i < 11; i++) {
+    const bw = 24 + (i % 3) * 8;
+    const bh = 112 + (i % 4) * 14;
+    ctx.fillStyle = i % 2 === 0 ? '#070B15' : '#050810';
+    ctx.fillRect(bx, shelfY - bh, bw, bh);
+    ctx.strokeStyle = rgba('#6A94CA', 0.095 * coldMod);
+    ctx.strokeRect(bx, shelfY - bh, bw, bh);
+    bx += bw + 4;
+  }
+
+  // 最左边缘若隐若现的关机电脑显示器暗影（与 lidar_room 中央显示器位置对应，保持极低存在感）
+  ctx.fillStyle = '#050810';
+  traceRoundedRect(ctx, -40, 268, 212, 368, 10);
+  ctx.fill();
+  ctx.strokeStyle = rgba('#78A8E2', 0.16 * coldMod);
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  // 显示器内屏哑光暗玻璃
+  ctx.fillStyle = '#030509';
+  ctx.fillRect(-30, 282, 186, 336);
+  // 显示器支架阴影
+  ctx.fillStyle = '#060A13';
+  ctx.fillRect(10, 636, 42, 100);
+  ctx.fillRect(-20, 730, 125, 12);
+  // 右下角极微弱休眠橙红小 LED
+  ctx.fillStyle = rgba('#FF6848', 0.34 * (0.65 + 0.35 * Math.sin(t * 1.4)));
+  ctx.beginPath();
+  ctx.arc(146, 626, 2.2, 0, TAU);
   ctx.fill();
   ctx.restore();
 
-  // 3. 斜面工作台台面（y = 708 起向前倾展）
-  const deskY = 708;
+  // 3. 水平实验工作台台面（y = 735 起向前倾展）
+  const deskY = 735;
   const deskGrad = ctx.createLinearGradient(0, deskY, 0, h + 160);
-  deskGrad.addColorStop(0.0, '#0D1322');
-  deskGrad.addColorStop(0.18, '#090E1A');
-  deskGrad.addColorStop(0.72, '#060912');
-  deskGrad.addColorStop(1.0, '#03050A');
+  deskGrad.addColorStop(0.0, '#0C111E');
+  deskGrad.addColorStop(0.18, '#080C16');
+  deskGrad.addColorStop(0.72, '#050810');
+  deskGrad.addColorStop(1.0, '#030409');
   ctx.fillStyle = deskGrad;
   ctx.fillRect(-320, deskY, w + 640, h - deskY + 260);
 
-  // 工作台后缘锐利冷光高光边线（受台灯照射区域最亮，过驱时染翠白光缘）
+  // 工作台后缘锐利冷光高光边线（受屏外上方冷光照射，过驱时染翠白光缘）
   const edgeGrad = ctx.createLinearGradient(120, deskY, 1780, deskY);
-  edgeGrad.addColorStop(0.0, rgba('#6DA4E8', 0.06 * lampFlicker));
-  edgeGrad.addColorStop(0.24, rgba(phosphorFlood > 0.3 ? '#B4FFD8' : '#9EC9FF', (0.32 * coldMod + phosphorFlood * 0.24)));
-  edgeGrad.addColorStop(0.55, rgba(phosphorFlood > 0.3 ? '#88FFBF' : '#7FB4F2', (0.18 * coldMod + phosphorFlood * 0.28)));
-  edgeGrad.addColorStop(1.0, rgba('#4A6E9E', 0.04 * lampFlicker));
+  edgeGrad.addColorStop(0.0, rgba('#6DA4E8', 0.08 * lampFlicker));
+  edgeGrad.addColorStop(0.28, rgba(phosphorFlood > 0.3 ? '#B4FFD8' : '#9EC9FF', 0.30 * coldMod + phosphorFlood * 0.24));
+  edgeGrad.addColorStop(0.58, rgba(phosphorFlood > 0.3 ? '#88FFBF' : '#7FB4F2', 0.20 * coldMod + phosphorFlood * 0.28));
+  edgeGrad.addColorStop(1.0, rgba('#4A6E9E', 0.06 * lampFlicker));
   ctx.strokeStyle = edgeGrad;
-  ctx.lineWidth = 1.6;
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(-120, deskY);
   ctx.lineTo(w + 120, deskY);
   ctx.stroke();
 
-  // 4. 防静电深蓝灰 ESD 桌面工作垫 + 透视细网格（仅冷台灯光锥落点清晰可见）
+  // 4. 防静电深蓝灰 ESD 桌面工作垫 + 透视细网格
   ctx.save();
   ctx.beginPath();
-  ctx.moveTo(310, 738);
-  ctx.lineTo(1640, 738);
-  ctx.lineTo(1780, 1026);
-  ctx.lineTo(190, 1026);
+  ctx.moveTo(220, 760);
+  ctx.lineTo(1760, 760);
+  ctx.lineTo(1880, 1036);
+  ctx.lineTo(100, 1036);
   ctx.closePath();
-  ctx.fillStyle = '#070C17';
+  ctx.fillStyle = '#060A13';
   ctx.fill();
-  ctx.strokeStyle = rgba(phosphorFlood > 0.35 ? '#7CFFB8' : '#7EB2F0', 0.14 * coldMod + phosphorFlood * 0.14);
-  ctx.lineWidth = 1.1;
+  ctx.strokeStyle = rgba(phosphorFlood > 0.35 ? '#7CFFB8' : '#7EB2F0', 0.13 * coldMod + phosphorFlood * 0.14);
+  ctx.lineWidth = 1.0;
   ctx.stroke();
 
   ctx.clip();
-  // 透视细网格
-  ctx.strokeStyle = rgba(phosphorFlood > 0.35 ? '#66FFA8' : '#82B6F2', 0.075 * coldMod + phosphorFlood * 0.08);
+  ctx.strokeStyle = rgba(phosphorFlood > 0.35 ? '#66FFA8' : '#82B6F2', 0.065 * coldMod + phosphorFlood * 0.08);
   ctx.lineWidth = 0.85;
   ctx.beginPath();
   for (let i = 0; i <= 14; i++) {
     const u = i / 14;
-    const tx = lerp(310, 1640, u);
-    const bx = lerp(190, 1780, u);
-    ctx.moveTo(tx, 738);
-    ctx.lineTo(bx, 1026);
+    const tx = lerp(220, 1760, u);
+    const bx = lerp(100, 1880, u);
+    ctx.moveTo(tx, 760);
+    ctx.lineTo(bx, 1036);
   }
   for (let j = 1; j <= 6; j++) {
     const v = j / 7;
-    const py = lerp(738, 1026, v * v * 0.4 + v * 0.6);
-    ctx.moveTo(190, py);
-    ctx.lineTo(1780, py);
+    const py = lerp(760, 1036, v * v * 0.4 + v * 0.6);
+    ctx.moveTo(100, py);
+    ctx.lineTo(1880, py);
   }
   ctx.stroke();
   ctx.restore();
 
-  // 5. 示波器底部柔和投射阴影
+  // 5. 示波器与右侧高精度电流表底部柔和投射阴影
   ctx.save();
-  const shadowGrad = ctx.createRadialGradient(1040, 822, 120, 1040, 830, 620);
-  shadowGrad.addColorStop(0.0, 'rgba(2, 3, 7, 0.88)');
-  shadowGrad.addColorStop(0.65, 'rgba(2, 4, 9, 0.48)');
+  const shadowGrad = ctx.createRadialGradient(890, 818, 120, 890, 824, 540);
+  shadowGrad.addColorStop(0.0, 'rgba(2, 3, 7, 0.90)');
+  shadowGrad.addColorStop(0.68, 'rgba(2, 4, 9, 0.50)');
   shadowGrad.addColorStop(1.0, 'rgba(2, 4, 9, 0)');
   ctx.fillStyle = shadowGrad;
   ctx.beginPath();
-  ctx.ellipse(1045, 830, 560, 88, -0.04, 0, TAU);
+  ctx.ellipse(890, 824, 510, 62, 0, 0, TAU);
+  ctx.fill();
+
+  const amShadow = ctx.createRadialGradient(1614, 816, 40, 1614, 820, 260);
+  amShadow.addColorStop(0.0, 'rgba(2, 3, 7, 0.88)');
+  amShadow.addColorStop(0.7, 'rgba(2, 4, 9, 0.45)');
+  amShadow.addColorStop(1.0, 'rgba(2, 4, 9, 0)');
+  ctx.fillStyle = amShadow;
+  ctx.beginPath();
+  ctx.ellipse(1614, 820, 240, 44, 0, 0, TAU);
   ctx.fill();
   ctx.restore();
 
-  // 6. 冷色台灯光斑落桌 + 翠绿荧光屏桌面反光 + 致盲翠白泛光 + 异色洋红琥珀溢光
+  // 6. 屏外上方冷光落桌 + 翠绿荧光屏桌面反光 + 致盲翠白泛光 + 异色洋红琥珀溢光
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
 
-  // 台灯冷蓝光池（受 52.4–55.2s 电压骤降闪烁调制）
+  // 屏外上方冷蓝台灯落桌光池（受 52.4–55.2s 电压骤降闪烁调制）
   const coldAlpha = clamp((1 - warmSpill * 0.78) * lampFlicker * (1 - phosphorFlood * 0.35), 0.1, 1);
-  const lampPool = ctx.createRadialGradient(540, 830, 20, 640, 860, 580);
-  lampPool.addColorStop(0.0, rgba('#9EC9FF', 0.16 * coldAlpha));
-  lampPool.addColorStop(0.45, rgba('#6DA5EE', 0.065 * coldAlpha));
+  const lampPool = ctx.createRadialGradient(780, 835, 30, 820, 860, 680);
+  lampPool.addColorStop(0.0, rgba('#9EC9FF', 0.14 * coldAlpha));
+  lampPool.addColorStop(0.45, rgba('#6DA5EE', 0.055 * coldAlpha));
   lampPool.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = lampPool;
-  ctx.fillRect(100, 708, 1300, 380);
+  ctx.fillRect(100, deskY, 1500, 360);
 
-  // 翠绿磷光屏幕前缘反光（随波形亮度呼吸，被异色入侵与暖光平滑接替）
+  // 翠绿磷光屏幕前缘反光（以水平摆正的 CRT 屏幕中心 x=750 为中心）
   const greenBounce = (1 - warmSpill) * (1 - chromaSpill * 0.72) * clamp(beamPower, 0.15, 1.2);
   if (greenBounce > 0.02) {
-    const gPool = ctx.createRadialGradient(845, 818, 12, 845, 848, 390);
+    const gPool = ctx.createRadialGradient(750, 818, 12, 750, 848, 390);
     gPool.addColorStop(0.0, rgba('#2BFF7A', 0.13 * greenBounce));
     gPool.addColorStop(0.45, rgba('#19B85B', 0.055 * greenBounce));
     gPool.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = gPool;
-    ctx.fillRect(420, 720, 860, 340);
+    ctx.fillRect(320, 735, 860, 340);
   }
 
-  // 48.3–51.9s 致盲级翡翠白磷光桌面泛滥（控制范围于桌面中上区，确保底部歌词锐利可读）
+  // 48.3–51.9s 致盲级翡翠白磷光桌面泛滥
   if (phosphorFlood > 0.01) {
-    const floodPool = ctx.createRadialGradient(855, 792, 24, 865, 820, 620);
+    const floodPool = ctx.createRadialGradient(760, 800, 24, 780, 828, 620);
     floodPool.addColorStop(0.0, rgba('#E8FFF4', 0.42 * phosphorFlood));
     floodPool.addColorStop(0.32, rgba('#52FFA4', 0.24 * phosphorFlood));
     floodPool.addColorStop(0.68, rgba('#1FD872', 0.09 * phosphorFlood));
     floodPool.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = floodPool;
-    ctx.fillRect(160, 708, 1460, 290);
+    ctx.fillRect(120, deskY, 1460, 290);
   }
 
-  // 55.6–59.35s 异色入侵桌面反光（紫罗兰 + 洋红 + 暖金双频交错漫射）
+  // 55.6–59.35s 异色入侵桌面反光
   if (chromaSpill > 0.01) {
-    const cPoolL = ctx.createRadialGradient(780, 816, 16, 780, 842, 460);
+    const cPoolL = ctx.createRadialGradient(690, 818, 16, 690, 845, 440);
     cPoolL.addColorStop(0.0, rgba('#FF3E9D', 0.22 * chromaSpill));
     cPoolL.addColorStop(0.45, rgba('#9B5CFF', 0.11 * chromaSpill));
     cPoolL.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = cPoolL;
-    ctx.fillRect(280, 708, 1020, 340);
+    ctx.fillRect(220, deskY, 960, 340);
 
-    const cPoolR = ctx.createRadialGradient(940, 816, 16, 940, 842, 460);
+    const cPoolR = ctx.createRadialGradient(840, 818, 16, 840, 845, 440);
     cPoolR.addColorStop(0.0, rgba('#FFC94A', 0.20 * chromaSpill));
     cPoolR.addColorStop(0.45, rgba('#FF6E98', 0.09 * chromaSpill));
     cPoolR.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = cPoolR;
-    ctx.fillRect(420, 708, 1060, 340);
+    ctx.fillRect(360, deskY, 1020, 340);
   }
 
   // 59.35s+ 屏内炽暖琥珀洋红光反照桌面
   if (warmSpill > 0.01) {
-    const wPool = ctx.createRadialGradient(880, 815, 18, 880, 840, 520);
+    const wPool = ctx.createRadialGradient(780, 815, 18, 780, 840, 520);
     wPool.addColorStop(0.0, rgba('#FFB85C', 0.24 * warmSpill));
     wPool.addColorStop(0.42, rgba('#FF4E9E', 0.13 * warmSpill));
     wPool.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = wPool;
-    ctx.fillRect(340, 708, 1120, 380);
+    ctx.fillRect(260, deskY, 1120, 380);
   }
   ctx.restore();
 
-  // 7. 桌面左端静默未动过的冷咖啡杯（无手、无热气，强化“所有人都已离开的凌晨三点实验室”）
-  drawSolitaryCoffeeMug(ctx, 248, 792, lighting);
+  // 7. 桌面左侧金属笔筒与精密工具（严格对应 lidar_room_1_normal.jpg 示波器左侧笔筒位置）
+  drawDeskPenHolder(ctx, 294, 756, lighting);
 }
 
 /**
- * 孤独冷咖啡杯剪影（矢量赛璐珞风格 + 台灯冷边高光 + 磷光过驱反光）
+ * 桌面左侧实验笔筒（内插精密起子、记号笔、探针、绘图笔与镊子，受屏外上方冷光与过驱反光照射）
  */
-function drawSolitaryCoffeeMug(ctx, x, y, lighting) {
+function drawDeskPenHolder(ctx, x, y, lighting) {
   const { warmSpill = 0, phosphorFlood = 0, lampFlicker = 1 } = lighting;
   const coldMod = clamp((1 - warmSpill * 0.5) * lampFlicker, 0.16, 1);
   const rimCol = phosphorFlood > 0.35 ? '#B2FFD6' : '#A8D4FF';
-  const rimAlpha = clamp(0.44 * coldMod + phosphorFlood * 0.32, 0.1, 0.82);
+  const rimAlpha = clamp(0.46 * coldMod + phosphorFlood * 0.30, 0.12, 0.85);
 
   ctx.save();
   ctx.translate(x, y);
 
-  // 向左拉长的冷光投射阴影
-  ctx.fillStyle = 'rgba(2, 4, 9, 0.72)';
+  // 向右下微倾的桌面投影
+  ctx.fillStyle = 'rgba(2, 4, 9, 0.78)';
   ctx.beginPath();
-  ctx.ellipse(-42, 44, 66, 15, -0.08, 0, TAU);
+  ctx.ellipse(18, 52, 68, 16, 0.04, 0, TAU);
   ctx.fill();
 
-  // 杯柄（右侧受台灯微照）
-  ctx.strokeStyle = '#182236';
-  ctx.lineWidth = 7.5;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.arc(30, 8, 16, -Math.PI * 0.45, Math.PI * 0.45);
-  ctx.stroke();
-  ctx.strokeStyle = rgba(rimCol, rimAlpha * 0.78);
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.arc(30, 8, 19.5, -Math.PI * 0.42, Math.PI * 0.32);
-  ctx.stroke();
+  // 笔筒内部斜插的 6 支工程工具与笔（绘制在筒身前缘之后）
+  const tools = [
+    { x0: -24, y0: -48, angle: -0.24, len: 92, w: 6.5, body: '#1A2438', tip: '#9AC8FF', cap: '#2E4368' }, // 绘图铅笔
+    { x0: -13, y0: -50, angle: -0.11, len: 108, w: 7.5, body: '#1E2534', tip: '#C8D8EC', cap: '#38588A' }, // 精密起子
+    { x0: -2, y0: -51, angle: 0.03, len: 98, w: 8.5, body: '#141B29', tip: '#E8A84C', cap: '#283652' },  // 示波探针笔
+    { x0: 11, y0: -50, angle: 0.14, len: 114, w: 6.0, body: '#222A3A', tip: '#DCEAFF', cap: '#4B5E7E' },  // 金属标尺/镊子
+    { x0: 22, y0: -48, angle: 0.25, len: 86, w: 7.0, body: '#181F2E', tip: '#FF5C8D', cap: '#352642' },   // 记号笔
+  ];
+  for (const tl of tools) {
+    ctx.save();
+    ctx.translate(tl.x0, tl.y0);
+    ctx.rotate(tl.angle);
+    // 笔杆主体
+    ctx.fillStyle = tl.body;
+    traceRoundedRect(ctx, -tl.w * 0.5, -tl.len, tl.w, tl.len + 16, 2);
+    ctx.fill();
+    // 顶部笔帽/金属头
+    ctx.fillStyle = tl.cap;
+    ctx.fillRect(-tl.w * 0.5, -tl.len, tl.w, 16);
+    ctx.fillStyle = rgba(tl.tip, 0.72 * coldMod + phosphorFlood * 0.25);
+    ctx.fillRect(-tl.w * 0.35, -tl.len - 6, tl.w * 0.7, 7);
+    // 左侧冷光高光边
+    ctx.strokeStyle = rgba(rimCol, rimAlpha * 0.75);
+    ctx.lineWidth = 1.0;
+    ctx.beginPath();
+    ctx.moveTo(-tl.w * 0.5, -tl.len);
+    ctx.lineTo(-tl.w * 0.5, 10);
+    ctx.stroke();
+    ctx.restore();
+  }
 
-  // 哑光深灰陶瓷杯身
-  const mugGrad = ctx.createLinearGradient(-30, -34, 34, 44);
-  mugGrad.addColorStop(0.0, '#0C111D');
-  mugGrad.addColorStop(0.68, '#141D2E');
-  mugGrad.addColorStop(1.0, '#22314A');
-  ctx.fillStyle = mugGrad;
+  // 哑光深炭黑金属网纹笔筒本体
+  const cupGrad = ctx.createLinearGradient(-44, -52, 46, 52);
+  cupGrad.addColorStop(0.0, '#1C2536');
+  cupGrad.addColorStop(0.32, '#111724');
+  cupGrad.addColorStop(0.78, '#0A0E17');
+  cupGrad.addColorStop(1.0, '#070A11');
+  ctx.fillStyle = cupGrad;
   ctx.beginPath();
-  ctx.moveTo(-29, -32);
-  ctx.lineTo(-26, 38);
-  ctx.quadraticCurveTo(0, 48, 26, 38);
-  ctx.lineTo(29, -32);
+  ctx.moveTo(-42, -52);
+  ctx.lineTo(-37, 46);
+  ctx.quadraticCurveTo(0, 58, 37, 46);
+  ctx.lineTo(42, -52);
   ctx.closePath();
   ctx.fill();
 
-  // 杯口与沉静深色冷咖啡液面
-  ctx.fillStyle = '#162033';
+  // 笔筒表面精细冲孔竖向微网格纹理（工业实验室金属笔筒质感）
+  ctx.save();
+  ctx.clip();
+  ctx.strokeStyle = rgba('#6D92C4', 0.08 * coldMod + phosphorFlood * 0.08);
+  ctx.lineWidth = 0.9;
   ctx.beginPath();
-  ctx.ellipse(0, -32, 29, 8.5, 0, 0, TAU);
-  ctx.fill();
-  ctx.fillStyle = '#070A10';
-  ctx.beginPath();
-  ctx.ellipse(0, -30.5, 24, 6.2, 0, 0, TAU);
-  ctx.fill();
+  for (let gx = -36; gx <= 36; gx += 8) {
+    ctx.moveTo(gx, -46);
+    ctx.lineTo(gx * 0.92, 50);
+  }
+  for (let gy = -36; gy <= 40; gy += 10) {
+    ctx.moveTo(-42, gy);
+    ctx.lineTo(42, gy);
+  }
+  ctx.stroke();
+  ctx.restore();
 
-  // 杯缘与右侧锐利冷蓝/磷光反光高光丝
-  ctx.strokeStyle = rgba(rimCol, rimAlpha);
+  // 笔筒顶缘金属滚边与深暗内口
+  ctx.fillStyle = '#070A12';
+  ctx.beginPath();
+  ctx.ellipse(0, -52, 42, 9.5, 0, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = rgba(rimCol, rimAlpha * 0.95);
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.ellipse(0, -52, 42, 9.5, 0, 0, TAU);
+  ctx.stroke();
+
+  // 左侧冷光轮廓高光 + 右侧来自示波器屏幕的微弱反光丝
+  ctx.strokeStyle = rgba(rimCol, rimAlpha * 0.72);
   ctx.lineWidth = 1.3;
   ctx.beginPath();
-  ctx.ellipse(0, -32, 29, 8.5, 0, -Math.PI * 0.32, Math.PI * 0.32);
+  ctx.moveTo(-41, -48);
+  ctx.lineTo(-36.5, 43);
   ctx.stroke();
 
+  const screenSideCol = phosphorFlood > 0.2 ? '#7CFFC0' : '#38F59A';
+  ctx.strokeStyle = rgba(screenSideCol, 0.24 + phosphorFlood * 0.35);
+  ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.moveTo(27.5, -28);
-  ctx.lineTo(25, 34);
+  ctx.moveTo(40.5, -46);
+  ctx.lineTo(36, 42);
   ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * 右侧台式高精度电流表（严格呼应 lidar_room_1_normal.jpg 示波器右侧仪器 + 实时联动 AC/DC / 限幅过载 / 逆向电流！）
+ */
+function drawBenchtopAmmeter(ctx, cx, cy, t, beat, lighting) {
+  const { warmSpill = 0, phosphorFlood = 0, chromaSpill = 0, lampFlicker = 1 } = lighting;
+  const coldStrength = clamp((1 - warmSpill * 0.72) * lampFlicker, 0.16, 1);
+
+  const w = 412;
+  const h = 342;
+  const hw = w * 0.5;
+  const hh = h * 0.5;
+
+  // 确定性电流表读数与状态机（与示波器全剧目实时耦合！）
+  const powered = smoothstep(29.85, 30.25, t);
+  const isInf = t >= 40.90 && t < 43.25;
+  const isClamp = t >= 43.25 && t < 44.55;
+  const isAcStage = t >= 44.55 && t < 46.68;
+  const isDcStage = t >= 46.68 && t < 48.30;
+  const isDizzy = t >= 48.30 && t < 51.90;
+  const isRev = t >= 51.90 && t < 55.60;
+  const isChroma = t >= 55.60;
+
+  let modeTag = 'AC RMS';
+  let displayStr = ' 0.420 A';
+  let subStr = 'AUTO  RNG 2A   NPLC 1.0';
+  let vfdCol = '#4CF6C8';
+  let warnLed = false;
+  let barFrac = 0.22;
+
+  const bass = beat?.bass || 0;
+  const pulse = beat?.pulse || 0;
+  const tickVal = hash1D(Math.floor(t * 14), 8821) - 0.5;
+
+  if (powered < 0.2) {
+    displayStr = ' --.--- A';
+    subStr = 'INIT  SELF-TEST...';
+    barFrac = 0.04;
+  } else if (isInf) {
+    const p = smoothstep(40.90, 43.15, t);
+    const cur = lerp(1.12, 9.86, p * p) + bass * 0.35 + tickVal * 0.08;
+    modeTag = 'AC PEAK';
+    displayStr = `+${cur.toFixed(3)} A`;
+    subStr = 'RNG 10A  SURGE_TRACK';
+    vfdCol = '#FFB64C';
+    warnLed = p > 0.65;
+    barFrac = clamp(cur / 10.0, 0.1, 1.0);
+  } else if (isClamp) {
+    modeTag = 'CLAMP!';
+    displayStr = ' OVLD  A';
+    subStr = 'I_MAX ±9.99A // LIMIT';
+    vfdCol = '#FF5C3E';
+    warnLed = true;
+    barFrac = 1.0;
+  } else if (isAcStage) {
+    const acHit = Math.exp(-Math.pow((t - 46.00) / 0.18, 2)); // 唱出 "AC" 时脉冲微升
+    const cur = 1.420 + Math.sin(t * 9.5) * 0.18 + acHit * 0.48 + bass * 0.12;
+    modeTag = 'AC ~';
+    displayStr = `~${cur.toFixed(3)} A`;
+    subStr = 'CPL: AC 60Hz  TRUE RMS';
+    vfdCol = '#4CEEFF';
+    barFrac = clamp(cur / 5.0, 0.15, 0.65);
+  } else if (isDcStage) {
+    // 46.68s "DC" 瞬间切入半波直流 -> 47.22s RC 滤波平滑收敛至 +5.000 A！
+    const smoothP = easeInOutCubic(smoothstep(47.22, 48.10, t));
+    const halfWaveRipple = (1 - smoothP) * Math.max(0, Math.sin((t - 46.68) * 18.0)) * 0.85;
+    const cur = lerp(1.592 + halfWaveRipple, 5.000 + tickVal * 0.004, smoothP);
+    modeTag = 'DC =';
+    displayStr = `+${cur.toFixed(3)} A`;
+    subStr = smoothP > 0.45 ? 'RC_FILT: LOCK  RIP 12mV' : 'HALF_WAVE_DC // DIODE';
+    vfdCol = '#FFC05C';
+    barFrac = clamp(cur / 6.0, 0.25, 0.86);
+  } else if (isDizzy) {
+    const p = smoothstep(48.30, 51.40, t);
+    const cur = lerp(6.8, 18.64, p) + pulse * 1.4;
+    modeTag = 'DC MAX';
+    displayStr = `${cur.toFixed(2)} A`;
+    subStr = 'BEAM_DRV OVERDRIVE';
+    vfdCol = '#DCFFF0';
+    warnLed = p > 0.55;
+    barFrac = clamp(cur / 20.0, 0.4, 1.0);
+  } else if (isRev) {
+    const cur = -2.048 - Math.sin(t * 7.2) * 0.14 - bass * 0.12;
+    modeTag = 'REV DC';
+    displayStr = `${cur.toFixed(3)} A`;
+    subStr = 'POL: INVERT // dt < 0';
+    vfdCol = '#6CEAFF';
+    barFrac = 0.48;
+  } else if (isChroma) {
+    const cur = 4.28 + Math.sin(t * 11.0) * 0.65 + pulse * 0.42;
+    modeTag = 'CH1+2';
+    displayStr = `±${cur.toFixed(2)} A`;
+    subStr = 'SYNC_DRIFT // UNITE';
+    vfdCol = Math.sin(t * 6.0) > 0 ? '#FF6EB8' : '#FFD068';
+    barFrac = clamp(cur / 6.0, 0.4, 0.95);
+  } else {
+    const cur = 0.418 + bass * 0.085 + tickVal * 0.012;
+    modeTag = 'AC RMS';
+    displayStr = ` ${cur.toFixed(3)} A`;
+    subStr = 'AUTO  RNG 2A   NPLC 1.0';
+    vfdCol = '#4CF6C8';
+    barFrac = clamp(cur / 1.5, 0.18, 0.5);
+  }
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // 1. 3/4 顶面外壳深度斜坡
+  ctx.fillStyle = '#0A0D14';
+  ctx.beginPath();
+  ctx.moveTo(-hw + 10, -hh);
+  ctx.lineTo(-hw + 30, -hh - 22);
+  ctx.lineTo(hw - 12, -hh - 22);
+  ctx.lineTo(hw, -hh + 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = rgba(phosphorFlood > 0.35 ? '#9EFFCA' : '#78ACE8', 0.30 * coldStrength + phosphorFlood * 0.20);
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  // 橡胶支脚（与示波器齐平落于桌面）
+  ctx.fillStyle = '#05070C';
+  traceRoundedRect(ctx, -hw + 28, hh - 3, 52, 14, 4);
+  ctx.fill();
+  traceRoundedRect(ctx, hw - 80, hh - 3, 52, 14, 4);
+  ctx.fill();
+
+  // 2. 哑光炭黑工业机箱前面板（与新版示波器配色严格一致）
+  const bodyGrad = ctx.createLinearGradient(-hw, -hh, hw, hh);
+  bodyGrad.addColorStop(0.0, '#141922');
+  bodyGrad.addColorStop(0.42, '#0C0F16');
+  bodyGrad.addColorStop(1.0, '#07090E');
+  traceRoundedRect(ctx, -hw, -hh, w, h, 14);
+  ctx.fillStyle = bodyGrad;
+  ctx.fill();
+
+  const rimGrad = ctx.createLinearGradient(-hw, -hh, hw, hh);
+  rimGrad.addColorStop(0.0, rgba(phosphorFlood > 0.35 ? '#BEFFDC' : '#9EC9FF', 0.52 * coldStrength + phosphorFlood * 0.25));
+  rimGrad.addColorStop(0.45, rgba('#5474A2', 0.28 * coldStrength));
+  rimGrad.addColorStop(1.0, rgba('#243045', 0.38));
+  ctx.strokeStyle = rimGrad;
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+
+  // 顶栏极克制仪器铭牌
+  ctx.font = `600 9.5px ${FONTS.mono}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = rgba('#82A2CE', 0.56);
+  ctx.fillText('KEITH-6485 // PRECISION AMMETER', -hw + 18, -hh + 20);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = rgba('#6986AE', 0.45);
+  ctx.fillText('7½ DIGIT', hw - 18, -hh + 20);
+
+  // 3. 嵌入式 VFD 荧光数字显示屏
+  const dx = -hw + 18;
+  const dy = -hh + 36;
+  const dw = w - 36;
+  const dh = 128;
+
+  traceRoundedRect(ctx, dx, dy, dw, dh, 8);
+  ctx.fillStyle = '#04080B';
+  ctx.fill();
+  ctx.strokeStyle = rgba('#3A5070', 0.55);
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  // VFD 屏内微弱荧光基底泛光
+  if (powered > 0.1) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const vg = ctx.createRadialGradient(0, dy + dh * 0.48, 12, 0, dy + dh * 0.48, dw * 0.52);
+    vg.addColorStop(0.0, rgba(vfdCol, 0.14 * powered));
+    vg.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(dx + 2, dy + 2, dw - 4, dh - 4);
+    ctx.restore();
+
+    // 左上模式胶囊 (AC ~ / DC = / CLAMP!)
+    traceRoundedRect(ctx, dx + 12, dy + 10, 68, 20, 3);
+    ctx.fillStyle = rgba(vfdCol, 0.18 * powered);
+    ctx.fill();
+    ctx.strokeStyle = rgba(vfdCol, 0.72 * powered);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.font = `700 10px ${FONTS.mono}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = rgba(vfdCol, 0.95 * powered);
+    ctx.fillText(modeTag, dx + 46, dy + 20.5);
+
+    // 右上 4-WIRE / FILTER 指示字
+    ctx.font = `600 9.5px ${FONTS.mono}`;
+    ctx.textAlign = 'right';
+    ctx.fillStyle = rgba('#82A8B8', 0.65 * powered);
+    ctx.fillText(isDcStage ? 'FILT: RC_ON' : 'SENS: 10nA', dx + dw - 12, dy + 20);
+
+    // 硕大清晰高精度主数字读数
+    ctx.font = `700 42px ${FONTS.mono}`;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = rgba(vfdCol, 0.25 * powered);
+    ctx.fillText(displayStr, dx + dw - 16, dy + 68);
+    ctx.restore();
+    ctx.fillStyle = rgba(vfdCol, 0.96 * powered);
+    ctx.fillText(displayStr, dx + dw - 16, dy + 68);
+
+    // 底部 24 格实时电流水平条形刻度图 + 子状态字
+    const bx0 = dx + 12;
+    const by0 = dy + dh - 30;
+    const bw = dw - 24;
+    const segs = 24;
+    const litSegs = Math.round(barFrac * segs);
+    for (let i = 0; i < segs; i++) {
+      const sx = bx0 + (i / segs) * bw;
+      const sw = bw / segs - 2.5;
+      ctx.fillStyle = i < litSegs ? rgba(i > 19 ? '#FF5E42' : vfdCol, 0.85 * powered) : rgba('#2A3C48', 0.35);
+      ctx.fillRect(sx, by0, sw, 6);
+    }
+
+    ctx.font = `600 9.5px ${FONTS.mono}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'bottom';
+    ctx.fillStyle = rgba(vfdCol, 0.66 * powered);
+    ctx.fillText(subStr, dx + 12, dy + dh - 6);
+  }
+
+  // 4. 下半区：4 枚功能小键 + 量程小旋钮 + 3 个香蕉头输入端子 (HI A / LO / GND)
+  const keyY = dy + dh + 18;
+  const dcSwitchFlash = t >= 46.68 && t <= 47.24 ? Math.sin(clamp((t - 46.68) / 0.56, 0, 1) * Math.PI) : 0;
+  drawHardwareButton(ctx, -hw + 18, keyY, 76, 24, isDcStage ? 'DC =' : 'AC ~', isDcStage ? '#FFC05C' : '#4CEEFF', powered * (0.85 + dcSwitchFlash * 0.4));
+  drawHardwareButton(ctx, -hw + 102, keyY, 76, 24, 'RANGE', '#38F59A', powered * 0.72);
+  drawHardwareButton(ctx, -hw + 186, keyY, 76, 24, 'FILTER', isDcStage ? '#FFC05C' : '#38F59A', powered * (isDcStage ? 1.0 : 0.45));
+  drawHardwareButton(ctx, -hw + 270, keyY, 82, 24, warnLed ? 'CLAMP' : 'ZERO', warnLed ? '#FF5238' : '#3CF2FF', warnLed ? 1.0 : powered * 0.55);
+
+  // 底排左侧小型精度旋钮 + 右侧 3 个安全护套香蕉头端子
+  const botY = hh - 56;
+  drawRotaryEncoderKnob(ctx, -hw + 64, botY - 4, 21, 'NULL', {
+    angle: -0.6 + (isDcStage ? 1.15 : 0) + (isRev ? -1.4 : 0),
+    activity: dcSwitchFlash > 0.05 ? dcSwitchFlash : isClamp ? 0.8 : 0.08,
+    warn: warnLed,
+    accentHex: isDcStage ? '#FFC05C' : null,
+  });
+
+  const drawBananaJack = (jx, jy, ringCol, lbl) => {
+    ctx.save();
+    ctx.translate(jx, jy);
+    ctx.fillStyle = '#06080E';
+    ctx.beginPath();
+    ctx.arc(0, 0, 15, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = rgba(ringCol, 0.78);
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 11.5, 0, TAU);
+    ctx.stroke();
+    ctx.fillStyle = '#182130';
+    ctx.beginPath();
+    ctx.arc(0, 0, 6.2, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#05070C';
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.2, 0, TAU);
+    ctx.fill();
+    ctx.font = `600 9.5px ${FONTS.mono}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = rgba('#8CA6CC', 0.72);
+    ctx.fillText(lbl, 0, 19);
+    ctx.restore();
+  };
+
+  drawBananaJack(26, botY, '#E84A5F', 'HI 10A');
+  drawBananaJack(92, botY, '#687C9C', 'LO COM');
+  drawBananaJack(158, botY, '#36C87E', 'GUARD');
+
+  // 来自左侧示波器屏幕的微弱反光漫射到电流表左侧边框
+  if (phosphorFlood > 0.03 || chromaSpill > 0.03 || warmSpill > 0.03) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const sc = warmSpill > 0.3 ? '#FF9E5E' : chromaSpill > 0.15 ? '#FF52A8' : '#7CFFC0';
+    const sa = warmSpill > 0.3 ? 0.18 * warmSpill : chromaSpill > 0.15 ? 0.16 * chromaSpill : 0.24 * phosphorFlood;
+    const edgeG = ctx.createLinearGradient(-hw, 0, -hw + 72, 0);
+    edgeG.addColorStop(0, rgba(sc, sa));
+    edgeG.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = edgeG;
+    traceRoundedRect(ctx, -hw, -hh, 72, h, 14);
+    ctx.fill();
+    ctx.restore();
+  }
 
   ctx.restore();
 }
@@ -529,8 +923,8 @@ function drawDrapedCoaxCables(ctx, scopeTransform, lighting) {
     y: scopeTransform.cy + lx * SIN_T + ly * COS_T,
   });
 
-  const p1 = toWorld(252, 256); // CH1 X BNC jack
-  const p2 = toWorld(322, 256); // CH2 Y BNC jack
+  const p1 = toWorld(228, 224); // CH1 X BNC jack
+  const p2 = toWorld(294, 224); // CH2 Y BNC jack
 
   const rimHex = phosphorFlood > 0.35 ? '#96FFC8' : '#7CB4F0';
   const cables = [
@@ -581,224 +975,99 @@ function drawDrapedCoaxCables(ctx, scopeTransform, lighting) {
 }
 
 /**
- * 绘制建筑师长臂折叠台灯（左上方优雅探向示波器）+ 体积冷光锥 + 48 颗光锥内悬浮微尘
+ * 绘制来自屏幕外左上方的午夜冷光体积光束 + 48 颗悬浮微尘（无画内台灯实体，与 LiDAR 房间左区台灯空间严格一致！）
  */
-function drawArchitectDeskLamp(ctx, t, lighting) {
+function drawOverheadOffscreenLight(ctx, t, lighting) {
   const { warmSpill = 0, phosphorFlood = 0, lampFlicker = 1 } = lighting;
   const coldStrength = clamp((1 - warmSpill * 0.72) * lampFlicker, 0.14, 1);
-  // 紧贴曲面 CRT 玻璃的起止两段 (29.74–30.55s 交接 & 57.25–58.35s 推进贴屏) 柔和收起外部光锥，避免斜切全屏玻璃
-  const coneEnvelope = smoothstep(29.88, 30.55, t) * (1 - smoothstep(57.25, 58.35, t));
+  // 紧贴曲面 CRT 玻璃的起止两段柔和收起外部光锥，避免斜切全屏玻璃
+  const coneEnvelope = smoothstep(29.88, 30.55, t) * (1 - smoothstep(56.85, 58.00, t));
   const coneStrength = coldStrength * coneEnvelope * (1 - phosphorFlood * 0.42);
+  if (coneStrength <= 0.01) return;
 
-  // 台灯机械关节关键点（桌面左侧夹具 -> 下臂 -> 肘部枢轴 -> 上臂 -> 倾斜灯罩）
-  const base = { x: 112, y: 742 };
-  const elbow = { x: 138, y: 294 };
-  const wrist = { x: 382, y: 156 };
-  const shadeCenter = { x: 432, y: 204 };
-  const shadeAngle = 0.72; // 指向右下角示波器顶缘与旋钮面板
-
-  // 1. 先绘制体积冷光锥（位于灯罩下口与示波器前景上方，营造深邃午夜氛围）
-  const cosA = Math.cos(shadeAngle);
-  const sinA = Math.sin(shadeAngle);
-  // 灯罩开口两端点（法线方向偏移）
-  const mouthCx = shadeCenter.x + cosA * 38;
-  const mouthCy = shadeCenter.y + sinA * 38;
+  // 光源位于画面外左上方 (LiDAR 房间电脑显示器更左侧的建筑师台灯位置)
+  const srcX = 110;
+  const srcY = -170;
+  const beamAngle = 0.96; // 斜向下右照射笔筒、示波器顶缘与桌面
+  const cosA = Math.cos(beamAngle);
+  const sinA = Math.sin(beamAngle);
   const perpX = -sinA;
   const perpY = cosA;
-  const mouthHalf = 46;
 
-  const pL0 = { x: mouthCx + perpX * mouthHalf, y: mouthCy + perpY * mouthHalf };
-  const pR0 = { x: mouthCx - perpX * mouthHalf, y: mouthCy - perpY * mouthHalf };
+  const mouthHalf = 210;
+  const coneLen = 1320;
+  const farHalf = 740;
+  const farCx = srcX + cosA * coneLen;
+  const farCy = srcY + sinA * coneLen;
 
-  // 光锥落点远端（覆盖桌面与示波器上边缘）
-  const coneLen = 980;
-  const farHalf = 420;
-  const farCx = mouthCx + cosA * coneLen;
-  const farCy = mouthCy + sinA * coneLen;
+  const pL0 = { x: srcX + perpX * mouthHalf, y: srcY + perpY * mouthHalf };
+  const pR0 = { x: srcX - perpX * mouthHalf, y: srcY - perpY * mouthHalf };
   const pL1 = { x: farCx + perpX * farHalf, y: farCy + perpY * farHalf };
   const pR1 = { x: farCx - perpX * farHalf, y: farCy - perpY * farHalf };
 
-  if (coneStrength > 0.01) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-
-    // 外层柔和冷蓝体积光束
-    const coneGrad = ctx.createLinearGradient(mouthCx, mouthCy, farCx, farCy);
-    coneGrad.addColorStop(0.0, rgba('#B8DCFF', 0.24 * coneStrength));
-    coneGrad.addColorStop(0.22, rgba('#8EC2FF', 0.125 * coneStrength));
-    coneGrad.addColorStop(0.58, rgba('#6DA4EC', 0.048 * coneStrength));
-    coneGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
-
-    ctx.fillStyle = coneGrad;
-    ctx.beginPath();
-    ctx.moveTo(pL0.x, pL0.y);
-    ctx.lineTo(pL1.x, pL1.y);
-    ctx.lineTo(pR1.x, pR1.y);
-    ctx.lineTo(pR0.x, pR0.y);
-    ctx.closePath();
-    ctx.fill();
-
-    // 核心聚焦亮束（增强灯罩出光口立体感）
-    const coreGrad = ctx.createLinearGradient(mouthCx, mouthCy, mouthCx + cosA * 460, mouthCy + sinA * 460);
-    coreGrad.addColorStop(0.0, rgba('#DFF0FF', 0.28 * coneStrength));
-    coreGrad.addColorStop(0.35, rgba('#A6D1FF', 0.08 * coneStrength));
-    coreGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = coreGrad;
-    ctx.beginPath();
-    ctx.moveTo(mouthCx + perpX * 26, mouthCy + perpY * 26);
-    ctx.lineTo(mouthCx + cosA * 480 + perpX * 165, mouthCy + sinA * 480 + perpY * 165);
-    ctx.lineTo(mouthCx + cosA * 480 - perpX * 165, mouthCy + sinA * 480 - perpY * 165);
-    ctx.lineTo(mouthCx - perpX * 26, mouthCy - perpY * 26);
-    ctx.closePath();
-    ctx.fill();
-
-    // 2. 光锥内部 ~48 颗确定性缓慢漂浮冷微尘（严格裁剪于光锥之内）
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(pL0.x, pL0.y);
-    ctx.lineTo(pL1.x, pL1.y);
-    ctx.lineTo(pR1.x, pR1.y);
-    ctx.lineTo(pR0.x, pR0.y);
-    ctx.closePath();
-    ctx.clip();
-
-    for (let i = 0; i < DUST_COUNT; i++) {
-      // u 沿光束轴向缓慢下沉/对流，v 在宽度方向微幅正弦漂移
-      const vPos = (DUST_V[i] + t * DUST_SPEED[i] * 0.65) % 1;
-      const uPos = clamp(DUST_U[i] + Math.sin(t * 0.55 + DUST_PHASE[i]) * 0.06, 0.05, 0.95);
-      const leftX = lerp(pL0.x, pL1.x, vPos);
-      const leftY = lerp(pL0.y, pL1.y, vPos);
-      const rightX = lerp(pR0.x, pR1.x, vPos);
-      const rightY = lerp(pR0.y, pR1.y, vPos);
-      const mx = lerp(leftX, rightX, uPos);
-      const my = lerp(leftY, rightY, uPos);
-
-      const edgeSoft = Math.sin(uPos * Math.PI) * (1 - vPos * 0.68);
-      const twinkle = 0.55 + 0.45 * Math.sin(t * 1.9 + DUST_PHASE[i] * 2.0);
-      const ma = edgeSoft * twinkle * 0.58 * coneStrength;
-      if (ma < 0.02) continue;
-
-      ctx.fillStyle = rgba('#D4ECFF', ma);
-      ctx.beginPath();
-      ctx.arc(mx, my, DUST_R[i], 0, TAU);
-      ctx.fill();
-    }
-    ctx.restore();
-    ctx.restore();
-  }
-
-  // 3. 绘制台灯机械矢量骨架（赛璐珞暗蓝哑光金属 + 锐利冷高光描边）
   ctx.save();
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
+  ctx.globalCompositeOperation = 'lighter';
 
-  // 桌边金属底座夹具
-  ctx.fillStyle = '#0D1320';
-  ctx.strokeStyle = rgba('#78AEEC', 0.36 * coldStrength);
-  ctx.lineWidth = 1.3;
-  traceRoundedRect(ctx, base.x - 38, base.y - 14, 76, 28, 6);
-  ctx.fill();
-  ctx.stroke();
+  // 1. 柔和宽幅屏外顶光体积束
+  const coneGrad = ctx.createLinearGradient(srcX, srcY, farCx, farCy);
+  coneGrad.addColorStop(0.0, rgba('#C2E2FF', 0.17 * coneStrength));
+  coneGrad.addColorStop(0.28, rgba('#8EC2FF', 0.095 * coneStrength));
+  coneGrad.addColorStop(0.65, rgba('#689EE6', 0.036 * coneStrength));
+  coneGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
 
-  // 下部双平行连杆（建筑师弹簧台灯经典剪影）
-  const drawStrut = (a, b, offsetPx, widthPx) => {
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
-    const len = Math.hypot(dx, dy) || 1;
-    const nx = (-dy / len) * offsetPx;
-    const ny = (dx / len) * offsetPx;
-    ctx.strokeStyle = '#121A2A';
-    ctx.lineWidth = widthPx;
-    ctx.beginPath();
-    ctx.moveTo(a.x + nx, a.y + ny);
-    ctx.lineTo(b.x + nx, b.y + ny);
-    ctx.stroke();
-    ctx.strokeStyle = rgba('#8AC0FF', 0.34 * coldStrength);
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.moveTo(a.x + nx + 1.5, a.y + ny);
-    ctx.lineTo(b.x + nx + 1.5, b.y + ny);
-    ctx.stroke();
-  };
-
-  drawStrut(base, elbow, -8, 6.5);
-  drawStrut(base, elbow, 8, 6.5);
-  // 下臂外侧微细张力弹簧线
-  ctx.strokeStyle = rgba('#6D9CD6', 0.25 * coldStrength);
-  ctx.lineWidth = 1.1;
+  ctx.fillStyle = coneGrad;
   ctx.beginPath();
-  ctx.moveTo(base.x + 18, base.y - 38);
-  ctx.lineTo(elbow.x + 16, elbow.y + 185);
-  ctx.stroke();
-
-  // 上臂双杆
-  drawStrut(elbow, wrist, -6, 6);
-  drawStrut(elbow, wrist, 6, 5);
-  // 腕部支架延伸至灯罩顶颈
-  drawStrut(wrist, { x: shadeCenter.x - cosA * 46, y: shadeCenter.y - sinA * 46 }, 0, 7);
-
-  // 3 枚机加工枢轴螺栓
-  for (const jt of [base, elbow, wrist]) {
-    ctx.fillStyle = '#141E30';
-    ctx.beginPath();
-    ctx.arc(jt.x, jt.y, 13.5, 0, TAU);
-    ctx.fill();
-    ctx.strokeStyle = rgba('#92C5FF', 0.48 * coldStrength);
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
-    ctx.fillStyle = '#263856';
-    ctx.beginPath();
-    ctx.arc(jt.x, jt.y, 5, 0, TAU);
-    ctx.fill();
-  }
-
-  // 4. 倾斜锥形台灯罩 + 内嵌冰蓝微炽灯口
-  ctx.save();
-  ctx.translate(shadeCenter.x, shadeCenter.y);
-  ctx.rotate(shadeAngle);
-
-  // 灯罩后颈散热筒
-  ctx.fillStyle = '#101828';
-  ctx.strokeStyle = rgba('#82B8F8', 0.42 * coldStrength);
-  ctx.lineWidth = 1.3;
-  traceRoundedRect(ctx, -56, -15, 28, 30, 6);
-  ctx.fill();
-  ctx.stroke();
-
-  // 锥形灯罩本体
-  const shadeGrad = ctx.createLinearGradient(-32, -48, 42, 48);
-  shadeGrad.addColorStop(0.0, '#1C283E');
-  shadeGrad.addColorStop(0.45, '#11192A');
-  shadeGrad.addColorStop(1.0, '#090E18');
-  ctx.fillStyle = shadeGrad;
-  ctx.beginPath();
-  ctx.moveTo(-30, -16);
-  ctx.quadraticCurveTo(0, -34, 38, -48);
-  ctx.lineTo(38, 48);
-  ctx.quadraticCurveTo(0, 34, -30, 16);
+  ctx.moveTo(pL0.x, pL0.y);
+  ctx.lineTo(pL1.x, pL1.y);
+  ctx.lineTo(pR1.x, pR1.y);
+  ctx.lineTo(pR0.x, pR0.y);
   ctx.closePath();
   ctx.fill();
 
-  // 灯罩上缘锐利高光轮廓
-  ctx.strokeStyle = rgba('#A8D4FF', 0.56 * coldStrength);
-  ctx.lineWidth = 1.5;
+  // 核心冷白光脊
+  const coreGrad = ctx.createLinearGradient(srcX, srcY, srcX + cosA * 760, srcY + sinA * 760);
+  coreGrad.addColorStop(0.0, rgba('#E2F2FF', 0.16 * coneStrength));
+  coreGrad.addColorStop(0.45, rgba('#9EC9FF', 0.055 * coneStrength));
+  coreGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = coreGrad;
   ctx.beginPath();
-  ctx.moveTo(-29, -16);
-  ctx.quadraticCurveTo(0, -34, 38, -48);
-  ctx.stroke();
-
-  // 灯罩发光口椭圆（冰蓝微白内壁 + 灯丝亮核）
-  ctx.fillStyle = rgba('#CFE8FF', 0.90 * coldStrength);
-  ctx.beginPath();
-  ctx.ellipse(38, 0, 10, 46, 0, 0, TAU);
+  ctx.moveTo(srcX + perpX * 85, srcY + perpY * 85);
+  ctx.lineTo(srcX + cosA * 760 + perpX * 320, srcY + sinA * 760 + perpY * 320);
+  ctx.lineTo(srcX + cosA * 760 - perpX * 320, srcY + sinA * 760 - perpY * 320);
+  ctx.lineTo(srcX - perpX * 85, srcY - perpY * 85);
+  ctx.closePath();
   ctx.fill();
 
+  // 2. 光锥内部 48 颗缓慢漂浮的冷光微尘
   ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  stampGlow(ctx, 36, 0, 48, '#9EC9FF', 0.52 * coldStrength, true);
-  stampGlow(ctx, 34, 0, 18, '#E2F3FF', 0.85 * coldStrength, false);
-  ctx.restore();
+  ctx.beginPath();
+  ctx.moveTo(pL0.x, pL0.y);
+  ctx.lineTo(pL1.x, pL1.y);
+  ctx.lineTo(pR1.x, pR1.y);
+  ctx.lineTo(pR0.x, pR0.y);
+  ctx.closePath();
+  ctx.clip();
 
+  for (let i = 0; i < DUST_COUNT; i++) {
+    const vPos = (DUST_V[i] + t * DUST_SPEED[i] * 0.55) % 1;
+    const uPos = clamp(DUST_U[i] + Math.sin(t * 0.52 + DUST_PHASE[i]) * 0.05, 0.06, 0.94);
+    const leftX = lerp(pL0.x, pL1.x, vPos);
+    const leftY = lerp(pL0.y, pL1.y, vPos);
+    const rightX = lerp(pR0.x, pR1.x, vPos);
+    const rightY = lerp(pR0.y, pR1.y, vPos);
+    const mx = lerp(leftX, rightX, uPos);
+    const my = lerp(leftY, rightY, uPos);
+
+    const edgeSoft = Math.sin(uPos * Math.PI) * (1 - vPos * 0.65);
+    const twinkle = 0.55 + 0.45 * Math.sin(t * 1.9 + DUST_PHASE[i] * 2.0);
+    const ma = edgeSoft * twinkle * 0.52 * coneStrength;
+    if (ma < 0.02) continue;
+
+    ctx.fillStyle = rgba('#D4ECFF', ma);
+    ctx.beginPath();
+    ctx.arc(mx, my, DUST_R[i], 0, TAU);
+    ctx.fill();
+  }
   ctx.restore();
   ctx.restore();
 }
@@ -996,11 +1265,11 @@ function drawBncPort(ctx, x, y, label, plugged = false) {
 }
 
 /**
- * 绘制自切换背光 AC / DC 耦合翘板按键（44.62s 自主机械咔嗒切至 DC 琥珀发光 + 闪晕）
+ * 绘制自切换背光 AC / DC 耦合翘板按键（严格对齐歌词唱出 "DC" 的 46.68s 自主机械咔嗒切至 DC 琥珀发光 + 闪晕！）
  */
 function drawAcDcCouplingSwitch(ctx, x, y, w, h, t) {
-  const isDc = t >= 44.62;
-  const snapFlash = t >= 44.62 && t <= 45.18 ? Math.sin(clamp((t - 44.62) / 0.56, 0, 1) * Math.PI) : 0;
+  const isDc = t >= 46.68;
+  const snapFlash = t >= 46.68 && t <= 47.24 ? Math.sin(clamp((t - 46.68) / 0.56, 0, 1) * Math.PI) : 0;
   const halfW = w * 0.5;
 
   ctx.save();
@@ -1053,87 +1322,85 @@ function drawAcDcCouplingSwitch(ctx, x, y, w, h, t) {
 }
 
 /**
- * 绘制右侧全自动仪器控制面板（含 6 枚自旋转旋钮、AC/DC 自切换耦合键与 4 个 BNC 端口）
+ * 绘制右侧全自动仪器控制面板（含 6 枚自旋转旋钮、AC/DC 自切换耦合键与 4 个 BNC 端口，严格对齐新版鱼眼图示波器按钮！）
  */
 function drawControlPanel(ctx, t, beat, knobs, lighting) {
   const { warmSpill = 0, phosphorFlood = 0, chromaSpill = 0 } = lighting;
-  const px = 204;
-  const py = -262;
-  const pw = 282;
-  const ph = 524;
+  const px = 186;
+  const py = -242;
+  const pw = 264;
+  const ph = 484;
 
-  // 控制区沉入面板底板
+  // 控制区沉入面板底板（深炭黑工业漆面，无缝呼应新版鱼眼实图边框）
   traceRoundedRect(ctx, px, py, pw, ph, 10);
-  ctx.fillStyle = '#090D17';
+  ctx.fillStyle = '#07090E';
   ctx.fill();
-  ctx.strokeStyle = rgba('#3A527A', 0.42);
+  ctx.strokeStyle = rgba('#324462', 0.42);
   ctx.lineWidth = 1.1;
   ctx.stroke();
 
   // 分区丝印分隔线与大纲标题
-  ctx.strokeStyle = rgba('#3A537C', 0.34);
+  ctx.strokeStyle = rgba('#364968', 0.34);
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(px + 14, -142);
-  ctx.lineTo(px + pw - 14, -142);
-  ctx.moveTo(px + 14, 14);
-  ctx.lineTo(px + pw - 14, 14);
-  ctx.moveTo(px + 14, 174);
-  ctx.lineTo(px + pw - 14, 174);
+  ctx.moveTo(px + 12, -130);
+  ctx.lineTo(px + pw - 12, -130);
+  ctx.moveTo(px + 12, 16);
+  ctx.lineTo(px + pw - 12, 16);
+  ctx.moveTo(px + 12, 164);
+  ctx.lineTo(px + pw - 12, 164);
   ctx.stroke();
 
-  ctx.font = `600 10.5px ${FONTS.mono}`;
+  ctx.font = `600 10px ${FONTS.mono}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.fillStyle = rgba('#82A4D4', 0.66);
-  ctx.fillText('ACQUIRE // TRIGGER', px + 16, py + 12);
-  ctx.fillText('VERTICAL  CH1 / INT / CH2', px + 16, -132);
-  ctx.fillText('HORIZONTAL // XY PHASE', px + 16, 24);
-  ctx.fillText('INPUT  1MΩ // 18pF', px + 16, 184);
+  ctx.fillText('ACQUIRE // TRIGGER', px + 14, py + 11);
+  ctx.fillText('VERTICAL  CH1 / INT / CH2', px + 14, -120);
+  ctx.fillText('HORIZONTAL // XY PHASE', px + 14, 25);
+  ctx.fillText('INPUT  1MΩ // 18pF', px + 14, 173);
 
   // 硬件指示按键状态
   const powered = smoothstep(29.82, 30.18, t);
-  const unlockMode = (t >= 39.78 && t < 44.62) || (t >= 55.60 && t < 59.00);
+  const unlockMode = (t >= 39.78 && t < 44.62) || (t >= 55.60 && t < 58.95);
   const clampMode = t >= 43.25 && t < 44.62;
   const unlockFlicker = unlockMode ? 0.45 + 0.55 * Math.abs(Math.sin(t * 28.0 + (beat?.pulse || 0) * 4)) : 0;
   const trigPulse = clamp(0.65 + (beat?.pulse || 0) * 0.35, 0, 1);
 
-  drawHardwareButton(ctx, px + 16, py + 34, 82, 26, 'RUN/STOP', '#38F59A', powered);
+  drawHardwareButton(ctx, px + 14, py + 31, 78, 24, 'RUN/STOP', '#38F59A', powered);
   const isYtPhase = (t >= 37.2 && t < 39.8) || (t >= 44.51 && t < 48.30) || (t >= 51.90 && t < 55.60);
-  drawHardwareButton(ctx, px + 106, py + 34, 78, 26, 'XY MODE', '#3CF2FF', powered * (isYtPhase ? 0.45 : 1.0));
+  drawHardwareButton(ctx, px + 98, py + 31, 74, 24, 'XY MODE', '#3CF2FF', powered * (isYtPhase ? 0.45 : 1.0));
   drawHardwareButton(
     ctx,
-    px + 16,
-    py + 68,
-    82,
-    26,
+    px + 14,
+    py + 62,
+    78,
+    24,
     clampMode ? 'CLIP' : unlockMode ? 'UNLOCK' : "TRIG'D",
     clampMode ? '#FF5238' : unlockMode ? '#FFB03B' : '#38F59A',
     unlockMode ? unlockFlicker : powered * trigPulse
   );
-  // 新增背光 AC / DC 耦合翘板切换键（44.62s 自主机械咔嗒从 AC 蓝光切至 DC 琥珀光）
-  drawAcDcCouplingSwitch(ctx, px + 106, py + 68, 78, 26, t);
+  // 背光 AC / DC 耦合翘板切换键（精准在 46.68s 唱出 "DC" 时机械咔嗒切至 DC 琥珀光）
+  drawAcDcCouplingSwitch(ctx, px + 98, py + 62, 74, 24, t);
 
-  // 6 枚全自动机械旋钮（中置新增微型 INTENS 旋钮，48.30–51.85s 顺时针狂转至 MAX）
-  drawRotaryEncoderKnob(ctx, px + 232, py + 66, 25, 'TRIG LVL', knobs.trig);
-  drawRotaryEncoderKnob(ctx, px + 64, -72, 26.5, 'CH1 V/DIV', knobs.ch1);
-  drawRotaryEncoderKnob(ctx, px + 141, -76, 17.5, 'INTENS', knobs.intens);
-  drawRotaryEncoderKnob(ctx, px + 218, -72, 26.5, 'CH2 V/DIV', knobs.ch2);
-  drawRotaryEncoderKnob(ctx, px + 76, 92, 31, 'TIME/DIV', knobs.timeDiv);
-  drawRotaryEncoderKnob(ctx, px + 206, 92, 26, 'PHASE', knobs.phase);
+  // 6 枚全自动机械旋钮
+  drawRotaryEncoderKnob(ctx, px + 216, py + 60, 23, 'TRIG LVL', knobs.trig);
+  drawRotaryEncoderKnob(ctx, px + 58, -64, 24, 'CH1 V/DIV', knobs.ch1);
+  drawRotaryEncoderKnob(ctx, px + 132, -68, 16, 'INTENS', knobs.intens);
+  drawRotaryEncoderKnob(ctx, px + 204, -64, 24, 'CH2 V/DIV', knobs.ch2);
+  drawRotaryEncoderKnob(ctx, px + 70, 88, 28, 'TIME/DIV', knobs.timeDiv);
+  drawRotaryEncoderKnob(ctx, px + 192, 88, 24, 'PHASE', knobs.phase);
 
-  // 竖排 CH1 / CH2 通道启用小按键（55.6s+ 染为洋红 CH1 / 暖金 CH2！）
-  const ch1Col = t >= 55.60 ? '#FF3E9D' : '#38F59A';
-  const ch2Col = t >= 55.60 ? '#FFC94A' : '#3CF2FF';
-  drawHardwareButton(ctx, px + 34, -16, 72, 20, 'CH1 ON', ch1Col, powered);
-  drawHardwareButton(ctx, px + 176, -16, 72, 20, 'CH2 ON', ch2Col, powered);
+  // 通道启用小按键（统一保留经典绿灯风格，与新版鱼眼示波器右侧按钮呼应！）
+  drawHardwareButton(ctx, px + 28, -12, 68, 19, 'CH1 ON', '#38F59A', powered);
+  drawHardwareButton(ctx, px + 164, -12, 68, 19, 'CH2 ON', '#38F59A', powered);
 
   // 底部 4 个 BNC 同轴接口（CH1 X 与 CH2 Y 已接入悬垂电缆）
-  const bncY = 232;
-  drawBncPort(ctx, px + 48, bncY, 'CH1 X', true);
-  drawBncPort(ctx, px + 118, bncY, 'CH2 Y', true);
-  drawBncPort(ctx, px + 184, bncY, 'CH3', false);
-  drawBncPort(ctx, px + 244, bncY, 'EXT', false);
+  const bncY = 216;
+  drawBncPort(ctx, px + 42, bncY, 'CH1 X', true);
+  drawBncPort(ctx, px + 108, bncY, 'CH2 Y', true);
+  drawBncPort(ctx, px + 170, bncY, 'CH3', false);
+  drawBncPort(ctx, px + 228, bncY, 'EXT', false);
 
   // 屏幕过驱翠白光 / 异色入侵紫金光 / 暖琥珀光侧映到控制面板左缘
   if (phosphorFlood > 0.02 || chromaSpill > 0.02 || warmSpill > 0.02) {
@@ -1147,18 +1414,18 @@ function drawControlPanel(ctx, t, beat, knobs, lighting) {
         : chromaSpill > 0.15
           ? 0.18 * chromaSpill
           : 0.26 * phosphorFlood;
-    const wEdge = ctx.createLinearGradient(px, 0, px + 96, 0);
+    const wEdge = ctx.createLinearGradient(px, 0, px + 88, 0);
     wEdge.addColorStop(0, rgba(spillCol, spillA));
     wEdge.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = wEdge;
-    traceRoundedRect(ctx, px, py, 96, ph, 10);
+    traceRoundedRect(ctx, px, py, 88, ph, 10);
     ctx.fill();
     ctx.restore();
   }
 }
 
 /**
- * 绘制斜置台式示波器机箱 + 曲面 CRT 凹框 + 调用内部荧光屏绘制回调
+ * 绘制水平摆正台式示波器机箱 + 曲面 CRT 凹框 + 调用内部荧光屏绘制回调
  */
 function drawOscilloscopeChassis(ctx, t, beat, knobs, lighting, drawScreenContent) {
   const { warmSpill = 0, beamPower = 0.85, phosphorFlood = 0, chromaSpill = 0, lampFlicker = 1 } = lighting;
@@ -1166,91 +1433,91 @@ function drawOscilloscopeChassis(ctx, t, beat, knobs, lighting, drawScreenConten
   ctx.translate(SCOPE_CX, SCOPE_CY);
   ctx.rotate(SCOPE_TILT);
 
-  const cw = 1020;
-  const ch = 604;
+  const cw = 940;
+  const ch = 556;
   const hw = cw * 0.5;
   const hh = ch * 0.5;
   const coldStrength = clamp((1 - warmSpill * 0.72) * lampFlicker, 0.16, 1);
 
-  // 1. 3/4 顶面与左侧机身立体斜坡外壳（赋予真实台式仪器厚度感）
-  ctx.fillStyle = '#0D1320';
+  // 1. 3/4 顶面立体斜坡外壳（深炭黑工业漆面，与新版鱼眼示波器壳体材质统一）
+  ctx.fillStyle = '#0A0D13';
   ctx.beginPath();
   ctx.moveTo(-hw + 14, -hh);
-  ctx.lineTo(-hw + 52, -hh - 34);
-  ctx.lineTo(hw - 16, -hh - 34);
+  ctx.lineTo(-hw + 44, -hh - 28);
+  ctx.lineTo(hw - 14, -hh - 28);
   ctx.lineTo(hw, -hh + 6);
   ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = rgba(phosphorFlood > 0.35 ? '#9EFFCA' : '#7EB6F5', 0.36 * coldStrength + phosphorFlood * 0.24);
-  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = rgba(phosphorFlood > 0.35 ? '#9EFFCA' : '#7EB6F5', 0.34 * coldStrength + phosphorFlood * 0.24);
+  ctx.lineWidth = 1.3;
   ctx.stroke();
 
   // 顶盖散热百叶窗细槽
-  ctx.strokeStyle = rgba('#04070E', 0.9);
-  ctx.lineWidth = 2.6;
+  ctx.strokeStyle = rgba('#04050A', 0.92);
+  ctx.lineWidth = 2.4;
   ctx.beginPath();
-  for (let vx = -360; vx <= 340; vx += 26) {
-    ctx.moveTo(vx, -hh - 24);
-    ctx.lineTo(vx + 14, -hh - 10);
+  for (let vx = -330; vx <= 320; vx += 26) {
+    ctx.moveTo(vx, -hh - 20);
+    ctx.lineTo(vx + 12, -hh - 8);
   }
   ctx.stroke();
 
   // 机身底部橡胶支脚
-  ctx.fillStyle = '#060911';
-  traceRoundedRect(ctx, -hw + 66, hh - 4, 88, 22, 6);
+  ctx.fillStyle = '#05070B';
+  traceRoundedRect(ctx, -hw + 58, hh - 4, 82, 18, 5);
   ctx.fill();
-  traceRoundedRect(ctx, hw - 154, hh - 4, 88, 22, 6);
+  traceRoundedRect(ctx, hw - 140, hh - 4, 82, 18, 5);
   ctx.fill();
 
-  // 2. 前面板主壳体（深岩灰工业金属质感）
+  // 2. 前面板主壳体（深哑光黑曜石工业金属，匹配新版鱼眼实图边框）
   const bodyGrad = ctx.createLinearGradient(-hw, -hh, hw, hh);
-  bodyGrad.addColorStop(0.0, '#182133');
-  bodyGrad.addColorStop(0.35, '#101624');
-  bodyGrad.addColorStop(1.0, '#090D16');
-  traceRoundedRect(ctx, -hw, -hh, cw, ch, 18);
+  bodyGrad.addColorStop(0.0, '#131822');
+  bodyGrad.addColorStop(0.35, '#0B0E15');
+  bodyGrad.addColorStop(1.0, '#06080D');
+  traceRoundedRect(ctx, -hw, -hh, cw, ch, 16);
   ctx.fillStyle = bodyGrad;
   ctx.fill();
 
-  // 顶部受台灯冷光照射的锐利金属高光边线
+  // 顶部受屏外冷光照射的锐利金属高光边线
   const rimGrad = ctx.createLinearGradient(-hw, -hh, hw, hh);
-  rimGrad.addColorStop(0.0, rgba(phosphorFlood > 0.35 ? '#C4FFE0' : '#AED7FF', 0.62 * coldStrength + phosphorFlood * 0.25));
-  rimGrad.addColorStop(0.45, rgba('#5A82B8', 0.32 * coldStrength));
-  rimGrad.addColorStop(1.0, rgba('#273752', 0.42));
+  rimGrad.addColorStop(0.0, rgba(phosphorFlood > 0.35 ? '#C4FFE0' : '#A6D2FF', 0.58 * coldStrength + phosphorFlood * 0.25));
+  rimGrad.addColorStop(0.45, rgba('#5474A2', 0.30 * coldStrength));
+  rimGrad.addColorStop(1.0, rgba('#202B3F', 0.42));
   ctx.strokeStyle = rimGrad;
-  ctx.lineWidth = 1.6;
+  ctx.lineWidth = 1.5;
   ctx.stroke();
 
   // 四个机身内六角定位螺钉
   for (const [sx, sy] of [
-    [-hw + 18, -hh + 18],
-    [hw - 18, -hh + 18],
-    [-hw + 18, hh - 18],
-    [hw - 18, hh - 18],
+    [-hw + 16, -hh + 16],
+    [hw - 16, -hh + 16],
+    [-hw + 16, hh - 16],
+    [hw - 16, hh - 16],
   ]) {
-    ctx.fillStyle = '#0B101B';
+    ctx.fillStyle = '#090C13';
     ctx.beginPath();
-    ctx.arc(sx, sy, 5.2, 0, TAU);
+    ctx.arc(sx, sy, 4.8, 0, TAU);
     ctx.fill();
-    ctx.strokeStyle = rgba('#789AC8', 0.35);
+    ctx.strokeStyle = rgba('#6F8BB5', 0.32);
     ctx.lineWidth = 1;
     ctx.stroke();
   }
 
   // 3. 左侧深凹曲面 CRT 遮光框与内斜壁
-  const hoodX = CRT_LOCAL_X - CRT_W * 0.5 - 24;
-  const hoodY = CRT_LOCAL_Y - CRT_H * 0.5 - 24;
-  const hoodW = CRT_W + 48;
-  const hoodH = CRT_H + 48;
+  const hoodX = CRT_LOCAL_X - CRT_W * 0.5 - 22;
+  const hoodY = CRT_LOCAL_Y - CRT_H * 0.5 - 22;
+  const hoodW = CRT_W + 44;
+  const hoodH = CRT_H + 44;
 
-  traceRoundedRect(ctx, hoodX, hoodY, hoodW, hoodH, 24);
+  traceRoundedRect(ctx, hoodX, hoodY, hoodW, hoodH, 22);
   const hoodGrad = ctx.createLinearGradient(hoodX, hoodY, hoodX + hoodW, hoodY + hoodH);
-  hoodGrad.addColorStop(0.0, '#070A12');
-  hoodGrad.addColorStop(0.5, '#0D1320');
-  hoodGrad.addColorStop(1.0, '#182235');
+  hoodGrad.addColorStop(0.0, '#05070B');
+  hoodGrad.addColorStop(0.5, '#090C14');
+  hoodGrad.addColorStop(1.0, '#121825');
   ctx.fillStyle = hoodGrad;
   ctx.fill();
-  ctx.strokeStyle = rgba('#6F9AD0', 0.28 * coldStrength);
-  ctx.lineWidth = 1.3;
+  ctx.strokeStyle = rgba('#6A90C4', 0.24 * coldStrength);
+  ctx.lineWidth = 1.2;
   ctx.stroke();
 
   // 内壁受屏幕发出的翠绿 / 过驱炽白 / 异色紫金 / 暖琥珀微光反照
@@ -1381,17 +1648,20 @@ export function renderLonelyWorkbench(ctx, state, opts = {}) {
   ctx.scale(camZoom, camZoom);
   ctx.translate(-camFocusX, -camFocusY);
 
-  // 1. 深夜实验室内景 + 工作台 + 防静电网格垫 + 孤寂冷咖啡杯
+  // 1. 深夜实验室内景 + 置物架 + 左边显示器暗影 + 水平工作台 + 左侧金属笔筒
   drawMidnightRoomAndDesk(ctx, w, h, t, beat, lighting);
 
   // 2. 垂落桌前的同轴 BNC 电缆
   drawDrapedCoaxCables(ctx, { cx: SCOPE_CX, cy: SCOPE_CY }, lighting);
 
-  // 3. 3/4 斜置台式示波器机箱 + 全自动自转旋钮 + 曲面 CRT 内容
+  // 3. 右侧台式高精度电流表（与示波器齐平落于桌面，实时联动电流状态）
+  drawBenchtopAmmeter(ctx, 1614, 632, t, beat, lighting);
+
+  // 4. 水平摆正台式示波器机箱 + 全自动自转旋钮 + 曲面 CRT 内容
   drawOscilloscopeChassis(ctx, t, beat, knobs, lighting, drawScreenContent);
 
-  // 4. 左上方探出的建筑师折叠冷光台灯 + 体积光锥 + 光锥内漂浮微尘
-  drawArchitectDeskLamp(ctx, t, lighting);
+  // 5. 屏外左上方冷蓝体积光束与 48 颗悬浮微尘（无画内台灯实体）
+  drawOverheadOffscreenLight(ctx, t, lighting);
 
   ctx.restore();
 }
