@@ -6,12 +6,12 @@
  */
 
 import { PALETTE, FONTS, rgba } from '../engine/theme.js';
-import { clamp, easeOutCubic, hash1D, lerp, TAU } from '../engine/math.js';
+import { clamp, easeInOutCubic, easeOutCubic, hash1D, lerp, TAU } from '../engine/math.js';
 import { stampGlow } from './opticalDarkroom.js';
 import { getAct56PlateWindow } from './motifs/tactileAndKinematics.js';
 
 function isAnyPrintPlateActive(t) {
-  if ((t >= 3.98 && t <= 4.15) || (t >= 15.98 && t <= 16.15)) {
+  if ((t >= 3.98 && t <= 4.15) || (t >= 15.98 && t <= 16.15) || (t >= 68.39 && t <= 68.56)) {
     return true;
   }
   return Boolean(getAct56PlateWindow(t));
@@ -377,8 +377,9 @@ export function drawSpatialLyricAndMicroprint(ctx, state) {
         ? PALETTE.warmDawnGold
         : PALETTE.phosphorCyan;
 
-  // 1. 派发四种非侵入式协议黑话微印载体（V5.0 Act I、Act II 及 Act V Scene 5A+5B 拥有专属遥测读数，屏蔽旧边栏/角标微印防止画面污染）
-  if (act.id !== 'act1_silicon_genesis' && act.id !== 'act2_crt_mirror' && !isNeonDarkroomAct5) {
+  // 1. 派发四种非侵入式协议黑话微印载体（V5.0–V7.0 Act I–IV 及 Act V Scene 5A+5B 拥有专属纯净构图与遥测，屏蔽旧边栏/角标微印防止画面污染）
+  const isPureV7Act34 = act.id === 'act3_sensory_overdrive' || act.id === 'act4_haptic_metabolism';
+  if (act.id !== 'act1_silicon_genesis' && act.id !== 'act2_crt_mirror' && !isPureV7Act34 && !isNeonDarkroomAct5) {
     switch (lyric.carrier) {
       case 'margin':
         drawMarginCarrier(ctx, w, h, t, lyric, accentHex);
@@ -396,10 +397,11 @@ export function drawSpatialLyricAndMicroprint(ctx, state) {
     }
   }
 
-  // 2. 物理化无边框空间歌词排版（无底盒、微弱发光骨架；V5.0 Act I/II/IV/Scene 5A+5B 采用干净利落的整句光学显影，杜绝截断残字）
+  // 2. 物理化无边框空间歌词排版（无底盒、微弱发光骨架；V5.0–V7.0 Act I/II/III/IV/Scene 5A+5B 采用干净利落的整句光学显影，杜绝截断残字）
   const isCleanPhraseAct =
     act.id === 'act1_silicon_genesis' ||
     act.id === 'act2_crt_mirror' ||
+    act.id === 'act3_sensory_overdrive' ||
     act.id === 'act4_haptic_metabolism' ||
     isNeonDarkroomAct5;
   const fadeIn = easeOutCubic(clamp((t - lyric.start) / (isCleanPhraseAct ? 0.20 : 0.45), 0, 1));
@@ -440,21 +442,31 @@ export function drawSpatialLyricAndMicroprint(ctx, state) {
   }
   const contentW = Math.max(engMetrics.width, cnWidth);
 
+  // Act IV Shots 1–3 (`74.00–83.15s`): foreground character occupies right half, so shift lyric center cleanly into left dark negative space (`w * 0.285`),
+  // then smoothly ease back to `w * 0.50` across `83.15–84.10s` for centered floating Shot 4 & Stage 4D kneeling condensation!
+  let lyricCenterX = w * 0.5;
+  if (t >= 74.00 && t < 83.15) {
+    lyricCenterX = w * 0.285;
+  } else if (t >= 83.15 && t < 84.10) {
+    const recenterP = easeInOutCubic(clamp((t - 83.15) / (84.10 - 83.15), 0, 1));
+    lyricCenterX = lerp(w * 0.285, w * 0.5, recenterP);
+  }
+
   // 极细光学托底光丝（1px 渐变，绝不使用黑色半透明矩形框）
   const filamentW = Math.min(w * 0.54, contentW + 84);
-  const fGrad = ctx.createLinearGradient(w * 0.5 - filamentW * 0.5, baseY + filamentOffsetY, w * 0.5 + filamentW * 0.5, baseY + filamentOffsetY);
+  const fGrad = ctx.createLinearGradient(lyricCenterX - filamentW * 0.5, baseY + filamentOffsetY, lyricCenterX + filamentW * 0.5, baseY + filamentOffsetY);
   fGrad.addColorStop(0, rgba(accentHex, 0));
   fGrad.addColorStop(0.5, rgba(accentHex, 0.24 * alpha));
   fGrad.addColorStop(1, rgba(accentHex, 0));
   ctx.strokeStyle = fGrad;
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(w * 0.5 - filamentW * 0.5, baseY + filamentOffsetY + floatY);
-  ctx.lineTo(w * 0.5 + filamentW * 0.5, baseY + filamentOffsetY + floatY);
+  ctx.moveTo(lyricCenterX - filamentW * 0.5, baseY + filamentOffsetY + floatY);
+  ctx.lineTo(lyricCenterX + filamentW * 0.5, baseY + filamentOffsetY + floatY);
   ctx.stroke();
 
-  // 柔和微发光层 + 清晰银白本体（Act II 鱼眼暖背景 & Scene 5A+5B 暗室霓虹地板倒影上方叠加无框柔羽暗晕与微投影，确保中英双语歌词均锐利可读）
-  const isWarmFisheyeBackdrop = (act.id === 'act2_crt_mirror' && t >= 57.20 && t <= 66.60) || isNeonDarkroomAct5;
+  // 柔和微发光层 + 清晰银白本体（Act II 鱼眼暖背景、Act IV 星尘暗室 & Scene 5A+5B 暗室霓虹上方叠加无框柔羽暗晕与微投影，确保中英双语歌词均锐利可读）
+  const isWarmFisheyeBackdrop = (act.id === 'act2_crt_mirror' && t >= 57.20 && t <= 66.60) || act.id === 'act4_haptic_metabolism' || isNeonDarkroomAct5;
   ctx.font = `600 24px ${FONTS.mono}`;
 
   if (isWarmFisheyeBackdrop) {
@@ -462,7 +474,7 @@ export function drawSpatialLyricAndMicroprint(ctx, state) {
     const featherRx = Math.min(w * 0.36, contentW * 0.62 + 95);
     const featherRy = 58;
     ctx.save();
-    ctx.translate(w * 0.5, featherCenterY);
+    ctx.translate(lyricCenterX, featherCenterY);
     ctx.scale(featherRx / featherRy, 1);
     const featherGrad = ctx.createRadialGradient(0, 0, 6, 0, 0, featherRy);
     featherGrad.addColorStop(0.0, `rgba(5, 7, 15, ${(0.56 * alpha).toFixed(3)})`);
@@ -480,35 +492,35 @@ export function drawSpatialLyricAndMicroprint(ctx, state) {
     ctx.shadowOffsetX = 0;
     ctx.shadowOffsetY = 2;
     ctx.fillStyle = rgba(PALETTE.silverWhite, 0.98 * alpha);
-    ctx.fillText(shown, w * 0.5, baseY + floatY);
+    ctx.fillText(shown, lyricCenterX, baseY + floatY);
 
     if (hasCn) {
       ctx.font = `500 15px ${FONTS.ui}`;
       ctx.shadowBlur = 10;
       ctx.fillStyle = rgba(PALETTE.silverWhite, 0.88 * alpha);
-      ctx.fillText(shownCn, w * 0.5, cnY + floatY);
+      ctx.fillText(shownCn, lyricCenterX, cnY + floatY);
     }
     ctx.restore();
   } else {
     ctx.fillStyle = rgba(accentHex, 0.22 * alpha);
-    ctx.fillText(shown, w * 0.5, baseY + floatY + 1);
+    ctx.fillText(shown, lyricCenterX, baseY + floatY + 1);
 
     ctx.fillStyle = rgba(PALETTE.silverWhite, 0.92 * alpha);
-    ctx.fillText(shown, w * 0.5, baseY + floatY);
+    ctx.fillText(shown, lyricCenterX, baseY + floatY);
 
     if (hasCn) {
       ctx.font = `500 15px ${FONTS.ui}`;
       ctx.fillStyle = rgba(accentHex, 0.16 * alpha);
-      ctx.fillText(shownCn, w * 0.5, cnY + floatY + 1);
+      ctx.fillText(shownCn, lyricCenterX, cnY + floatY + 1);
 
       ctx.fillStyle = rgba(PALETTE.silverWhite, 0.74 * alpha);
-      ctx.fillText(shownCn, w * 0.5, cnY + floatY);
+      ctx.fillText(shownCn, lyricCenterX, cnY + floatY);
     }
   }
 
   // 正在显影时的光学粒子光标（仅非 V5.0 整句显影幕次）
   if (!isCleanPhraseAct && lyric.progress < 0.98) {
-    const cursorX = w * 0.5 + engMetrics.width * 0.5 + 8;
+    const cursorX = lyricCenterX + engMetrics.width * 0.5 + 8;
     ctx.globalCompositeOperation = 'lighter';
     stampGlow(ctx, cursorX, baseY + floatY, 7 + beat.pulse * 4, accentHex, 0.85 * alpha, false);
   }

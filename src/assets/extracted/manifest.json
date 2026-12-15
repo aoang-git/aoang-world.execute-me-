@@ -101,6 +101,27 @@
       "url": "/src/assets/extracted/scene1_squat_cloud.json",
       "count": 24000,
       "source": "scene1_squat_dark.jpg"
+    },
+    "act4_offer_cloud": {
+      "key": "act4_offer_cloud",
+      "type": "point_cloud",
+      "url": "/src/assets/extracted/act4_offer_cloud.json",
+      "count": 24000,
+      "source": "act4_offer_dark.jpg"
+    },
+    "act4_clasp_cloud": {
+      "key": "act4_clasp_cloud",
+      "type": "point_cloud",
+      "url": "/src/assets/extracted/act4_clasp_cloud.json",
+      "count": 24000,
+      "source": "act4_clasp_dark.jpg"
+    },
+    "act4_kneel_cloud": {
+      "key": "act4_kneel_cloud",
+      "type": "point_cloud",
+      "url": "/src/assets/extracted/act4_kneel_cloud.json",
+      "count": 24000,
+      "source": "neon_gemini_female.png"
     }
   }
 }

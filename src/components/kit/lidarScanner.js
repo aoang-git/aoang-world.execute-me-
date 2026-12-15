@@ -18,6 +18,7 @@
 import { PALETTE, FONTS, rgba } from '../../engine/theme.js';
 import { clamp, easeOutCubic, easeOutExpo, hash1D, lerp, smoothstep, TAU } from '../../engine/math.js';
 import { stampGlow } from '../opticalDarkroom.js';
+import { quantizeRgbToHex } from '../../engine/assets.js';
 
 export const LIDAR_START_T = 147.66;
 export const LIDAR_END_T = 177.50;
@@ -1087,28 +1088,85 @@ function renderLidarPointCloud(ctx, w, h, cloud, params) {
   return visibleCount;
 }
 
+const FLASH_EYES_CACHE = new WeakMap();
+
+/**
+ * Deterministic one-time pre-compilation of `gemini_eyes_cloud.json` (all 5,000 points, zero per-frame allocations).
+ */
+function compileFlashEyesCloud(asset) {
+  if (!asset || !Array.isArray(asset.points) || asset.points.length === 0) return null;
+  const cached = FLASH_EYES_CACHE.get(asset);
+  if (cached) return cached;
+
+  const pts = asset.points;
+  const count = pts.length;
+  const nx = new Float32Array(count);
+  const ny = new Float32Array(count);
+  const w = new Float32Array(count);
+  const tag = new Uint8Array(count);
+  const hex = new Array(count);
+
+  for (let i = 0; i < count; i++) {
+    const p = pts[i];
+    nx[i] = p[0];
+    ny[i] = p[1];
+    w[i] = p[2];
+    const ptag = p[7] | 0;
+    tag[i] = ptag;
+    hex[i] = ptag === 3 ? PALETTE.silverWhite : quantizeRgbToHex(p[3], p[4], p[5], 32);
+  }
+
+  const compiled = {
+    count,
+    nx,
+    ny,
+    w,
+    tag,
+    hex,
+    features: asset.features || {},
+  };
+  FLASH_EYES_CACHE.set(asset, compiled);
+  return compiled;
+}
+
 /**
  * Render ultra-brief 80ms corrupted close-up point-cloud / vector contour phantom flash right at the LiDAR lens!
  *   - Flash #1 (150.10–150.18s): fisheye_crt_contours double-exposed crimson-white near-clip
- *   - Flash #2 (153.62–153.70s): stardust_portrait violently zoomed right against lens
+ *   - Flash #2 (153.62–153.70s): iconic heterochromatic cat-eyes particle cloud (`gemini_eyes`, all 5,000 pts) staring right into the LiDAR lens
  */
 function renderPhantomIllusionFlash(ctx, w, h, t, assets, flashId) {
   const cx = w * 0.5;
   const cy = h * 0.50;
   const tick = Math.floor(t * 60);
+  const resScale = h / 720;
 
   ctx.save();
-  ctx.fillStyle = 'rgba(2, 3, 8, 0.80)';
+  ctx.fillStyle = flashId === 2 ? 'rgba(2, 3, 8, 0.90)' : 'rgba(2, 3, 8, 0.80)';
   ctx.fillRect(0, 0, w, h);
 
   ctx.globalCompositeOperation = 'lighter';
 
-  for (let s = 0; s < 18; s++) {
-    const sy = hash1D(s * 13 + tick, flashId === 1 ? 901 : 947) * h;
-    const sh = 1.5 + hash1D(s * 7 + tick, 911) * 5.0;
-    const isWhite = s % 5 === 0;
-    ctx.fillStyle = isWhite ? 'rgba(255, 232, 238, 0.24)' : 'rgba(255, 36, 78, 0.22)';
-    ctx.fillRect(0, sy, w, sh);
+  if (flashId === 2) {
+    // Subtle crimson & LiDAR-cyan horizontal scanline tear slices over deep obsidian void
+    for (let s = 0; s < 18; s++) {
+      const sy = hash1D(s * 13 + tick, 947) * h;
+      const sh = (1.0 + hash1D(s * 7 + tick, 911) * 3.0) * resScale;
+      const mode = s % 6;
+      ctx.fillStyle = mode === 0
+        ? 'rgba(255, 236, 244, 0.16)'
+        : mode % 2 === 1
+          ? 'rgba(255, 36, 78, 0.16)'
+          : 'rgba(64, 244, 255, 0.13)';
+      ctx.fillRect(0, sy, w, sh);
+    }
+  } else {
+    for (let s = 0; s < 18; s++) {
+      const sy = hash1D(s * 13 + tick, 901) * h;
+      const sh = 1.5 + hash1D(s * 7 + tick, 911) * 5.0;
+      const isWhite = s % 5 === 0;
+      ctx.fillStyle = isWhite ? 'rgba(255, 232, 238, 0.24)' : 'rgba(255, 36, 78, 0.22)';
+      ctx.fillRect(0, sy, w, sh);
+    }
   }
 
   const contours = assets?.fisheye_crt_contours;
@@ -1163,9 +1221,91 @@ function renderPhantomIllusionFlash(ctx, w, h, t, assets, flashId) {
     }
   }
 
-  const portrait = assets?.stardust_portrait;
-  if ((flashId === 2 || !contours) && portrait && Array.isArray(portrait.points)) {
-    const pts = portrait.points;
+  const eyesCloud = compileFlashEyesCloud(assets?.gemini_eyes);
+  if (flashId === 2 && eyesCloud) {
+    // Dramatic close-up pressing right into the LiDAR lens across the 80ms flash (153.62s -> 153.70s)
+    const flashProgress = clamp((t - 153.62) / 0.08, 0, 1);
+    const scale = Math.min(w * 0.475, h * 0.85) * lerp(0.985, 1.035, flashProgress);
+    const eyeCy = h * 0.505;
+
+    const computeBandShift = (nyVal, isIrisOrCatch) => {
+      const bandKey = Math.floor((nyVal + 0.40) * 28);
+      const rawBand = (hash1D(bandKey * 19 + tick * 13, 971) - 0.5) * 2;
+      const isSpikeBand = hash1D(bandKey * 31 + tick * 7, 983) > 0.84;
+      const amp = isIrisOrCatch
+        ? (isSpikeBand ? 7.0 : 2.8)
+        : (isSpikeBand ? 44.0 : 16.0);
+      return rawBand * amp * resScale;
+    };
+
+    const { count, nx, ny, w: pwArr, tag: tagArr, hex: hexArr, features } = eyesCloud;
+    const leftIris = features.leftIris || { x: -0.5367, y: 0.0999 };
+    const rightIris = features.rightIris || { x: 0.5387, y: 0.1227 };
+    const leftCatch = features.leftCatchlight || { x: -0.6099, y: 0.0007 };
+    const rightCatch = features.rightCatchlight || { x: 0.6159, y: 0.0003 };
+
+    const lIrisX = cx + leftIris.x * scale + computeBandShift(leftIris.y, true);
+    const lIrisY = eyeCy + leftIris.y * scale;
+    const rIrisX = cx + rightIris.x * scale + computeBandShift(rightIris.y, true);
+    const rIrisY = eyeCy + rightIris.y * scale;
+    const lCatchX = cx + leftCatch.x * scale + computeBandShift(leftCatch.y, true);
+    const lCatchY = eyeCy + leftCatch.y * scale;
+    const rCatchX = cx + rightCatch.x * scale + computeBandShift(rightCatch.y, true);
+    const rCatchY = eyeCy + rightCatch.y * scale;
+
+    // Soft radial iris under-bloom strictly centered on left/right iris anchors
+    stampGlow(ctx, lIrisX, lIrisY, 138 * resScale, PALETTE.eyeMagenta, 0.26, true);
+    stampGlow(ctx, rIrisX, rIrisY, 138 * resScale, PALETTE.eyeGold, 0.26, true);
+
+    // Render ALL 5,000 points (stride = 1) with true-color iris gradients + LiDAR horizontal slice glitch
+    for (let i = 0; i < count; i++) {
+      const pnx = nx[i];
+      const pny = ny[i];
+      const pw = pwArr[i];
+      const ptag = tagArr[i];
+      const isIrisOrCatch = ptag === 1 || ptag === 2 || ptag === 3;
+
+      const bandKey = Math.floor((pny + 0.40) * 28);
+      const rawBand = (hash1D(bandKey * 19 + tick * 13, 971) - 0.5) * 2;
+      const isSpikeBand = hash1D(bandKey * 31 + tick * 7, 983) > 0.84;
+      const shiftAmp = isIrisOrCatch
+        ? (isSpikeBand ? 7.0 : 2.8)
+        : (isSpikeBand ? 44.0 : 16.0);
+      const bandShift = rawBand * shiftAmp * resScale;
+
+      const px = cx + pnx * scale + bandShift;
+      const py = eyeCy + pny * scale;
+      if (px < -16 || px > w + 16 || py < -16 || py > h + 16) continue;
+
+      const shimmer = 0.90 + 0.10 * Math.sin(t * 28.0 + i * 0.37);
+      let rad;
+      let alpha;
+      if (ptag === 3) {
+        rad = 2.75 * resScale;
+        alpha = 1.0;
+      } else if (ptag === 1 || ptag === 2) {
+        rad = (2.05 + pw * 1.55) * resScale;
+        alpha = clamp((0.64 + pw * 0.42) * shimmer, 0.14, 1.0);
+      } else {
+        rad = (1.78 + pw * 1.32) * resScale;
+        alpha = clamp((0.54 + pw * 0.44) * shimmer, 0.10, 0.96);
+      }
+
+      stampGlow(ctx, px, py, rad, hexArr[i], alpha, false);
+
+      // Subtle crimson/cyan LiDAR near-clip chromatic echo strictly on sheared outer lashes/brows
+      if (ptag === 0 && isSpikeBand && (i & 3) === 0 && pw > 0.25) {
+        const echoHex = (i & 4) === 0 ? '#FF2A55' : '#40F4FF';
+        const echoDx = (rawBand >= 0 ? 12.0 : -12.0) * resScale;
+        stampGlow(ctx, px + echoDx, py, rad * 0.88, echoHex, alpha * 0.52, false);
+      }
+    }
+
+    // Razor-sharp 4-point star specular catchlight flares locked strictly to leftCatchlight / rightCatchlight
+    drawEyeStarFlare(ctx, lCatchX, lCatchY, PALETTE.eyeMagenta, 1.0, 0.04, 1.18 * resScale, false);
+    drawEyeStarFlare(ctx, rCatchX, rCatchY, PALETTE.eyeGold, 1.0, -0.04, 1.18 * resScale, false);
+  } else if ((flashId === 2 || !contours) && assets?.stardust_portrait && Array.isArray(assets.stardust_portrait.points)) {
+    const pts = assets.stardust_portrait.points;
     const scale = h * 0.78;
     const stride = 2;
     const tilt = -0.08;

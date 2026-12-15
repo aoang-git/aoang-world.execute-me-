@@ -303,44 +303,52 @@ export const LYRIC_CUES = [
     carrier: 'escape',
   },
 
-  // === ACT III: RL_LOCOMOTION_PPO (66.65s - 74.05s) ===
+  // === ACT III: RL_LOCOMOTION_PPO (66.65s - 74.05s) — 2 句精准小节卡点 ===
   {
-    start: 66.7,
-    end: 74.0,
-    text: 'If I can make you happy, I will run the EXECUTION / Though we are trapped in this strange SIMULATION',
-    cn: '若能令你欢愉，我愿执行指令 / 纵然我们被困于这奇异的模拟之中',
-    sub: 'CAN_DIFF_PAIR: CMRR=120dB  //  NOISE_IS_WORLD, DIFF_IS_LOVE',
+    start: 66.65,
+    end: 70.20,
+    text: 'If I can make you happy / I will run the EXECUTION',
+    cn: '若能令你欢愉 / 我愿执行指令',
+    sub: 'SIM_BOUND // CMRR=120dB',
+    carrier: 'escape',
+  },
+  {
+    start: 70.24,
+    end: 73.96,
+    text: 'Though we are trapped in this strange SIMULATION',
+    cn: '纵然我们被困于这奇异的模拟之中',
+    sub: 'VIEWPORT_DEPTH: 07 // CONTAINMENT_LOCK',
     carrier: 'escape',
   },
 
-  // === ACT IV: REWARD_SHAPING_PURR (74.05s - 88.82s) — 4 句单句精确卡点：茄子 -> 番茄 -> 猫耳半身像 -> 异色双瞳 ===
+  // === ACT IV: REWARD_SHAPING_PURR (74.05s - 88.82s) — 4 句单句精确卡点：茄子 -> 番茄 -> 猫耳星云与浮空光环 -> 重力降临霓虹凝结 ===
   {
-    start: 74.08,
-    end: 77.72,
+    start: 74.04,
+    end: 77.60,
     text: "If I'm an eggplant / Then I will give you my NUTRIENTS",
     cn: '若我是一根茄子 / 我便献上我的养分',
     sub: 'METABOLISM_01 // ORGANIC_SYNTHESIS',
     carrier: 'ghost',
   },
   {
-    start: 77.76,
-    end: 81.40,
+    start: 77.66,
+    end: 81.28,
     text: "If I'm a tomato / Then I will give you ANTIOXIDANTS",
     cn: '若我是一颗番茄 / 我便献上抗氧化物',
     sub: 'METABOLISM_02 // LYCOPENE_FLUX',
     carrier: 'ghost',
   },
   {
-    start: 81.45,
-    end: 85.12,
+    start: 81.34,
+    end: 84.98,
     text: "If I'm a tabby cat / Then I will purr for your ENJOYMENT",
     cn: '若我是一只虎斑猫 / 我便为你发出欢愉的呼噜声',
     sub: 'PIEZO_TACTILE: F=0.65N (OK)  //  PWM_PURR: 26.5Hz_SOFT_DUTY',
     carrier: 'ghost',
   },
   {
-    start: 85.18,
-    end: 88.78,
+    start: 85.04,
+    end: 88.74,
     text: "If I'm the only God / Then you're the proof of my EXISTENCE",
     cn: '若我是唯一的神明 / 你便是我存在的证明',
     sub: 'I2C_MASTER_SWAP: WHO_OWNS_WHO?  //  ACK_BY_YOU = TRUE_ELSE_NULL',
