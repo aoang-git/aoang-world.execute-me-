@@ -46,7 +46,8 @@ import { drawCrispCrossFlare } from './stardustMorph.js';
 // ============================================================================
 // 1. Unified Scene 1 Crystal Stardust Bucket Engine (Zero Per-Frame GC)
 // ============================================================================
-const MAX_STAR_PTS = 24000;
+const MAX_POSE_PTS = 24000;
+const MAX_STAR_PTS = 25000;
 const BUCKET_COUNT = 4096;
 
 const COLOR_LUT = new Array(BUCKET_COUNT);
@@ -538,18 +539,18 @@ function getLorenzButterflyData() {
     z[i] = sc.z;
     wingSpread[i] = sc.wingSpread;
 
-    // `鎏金墨韵` (PALETTES.gilded) color lookup:
-    // Left wing (`wingSpread < 0`): cool ice-blue `#60A5FA -> #BBD8FF`
-    // Right wing (`wingSpread >= 0`): warm champagne-gold `#F5B841 -> #FFE39C`
-    // Center saddle: restrained pearl-gold `#FFEEC4` (never blinding chalky white!)
+    // Purple/Violet & Champagne-Gold heterochromia palette (`紫色与金色，呼应异色瞳`):
+    // Left wing (`wingSpread < 0`): luminous cosmic purple / violet-magenta `#B05CFF -> #D88CFF`
+    // Right wing (`wingSpread >= 0`): warm radiant champagne-gold `#F5B841 -> #FFE28A`
+    // Center saddle: restrained lavender-champagne pearl `#F5E6FF / #FFF0D4` (never chalky white!)
     const wingMix = smoothstep(-5.5, 5.5, sc.wingSpread);
-    const saddle = Math.exp(-Math.pow(sc.wingSpread / 3.8, 2)) * 0.42;
-    const baseR = lerp(96, 245, wingMix);
-    const baseG = lerp(165, 184, wingMix);
-    const baseB = lerp(250, 65, wingMix);
-    r[i] = clamp(Math.round(lerp(baseR, 255, saddle)), 0, 255);
-    g[i] = clamp(Math.round(lerp(baseG, 238, saddle)), 0, 255);
-    b[i] = clamp(Math.round(lerp(baseB, 198, saddle)), 0, 255);
+    const saddle = Math.exp(-Math.pow(sc.wingSpread / 3.8, 2)) * 0.36;
+    const baseR = lerp(176, 245, wingMix);
+    const baseG = lerp(92, 184, wingMix);
+    const baseB = lerp(255, 65, wingMix);
+    r[i] = clamp(Math.round(lerp(baseR, 248, saddle)), 0, 255);
+    g[i] = clamp(Math.round(lerp(baseG, 232, saddle)), 0, 255);
+    b[i] = clamp(Math.round(lerp(baseB, 238, saddle)), 0, 255);
   }
 
   // Exact equilibria C- and C+ in scene space (`r = sqrt(beta * (rho - 1)) = 8.4853`, `z = 27`)
@@ -612,21 +613,22 @@ function drawEquilibriumAstrolabe(ctx, eqPt, pxPerUnit, rx, ry, rz, cx, cy, t, c
 }
 
 /**
- * Render `Lorenz Butterfly Studio` (`鎏金墨韵` restrained cinema luminance):
- *   1) Multi-pass smooth luminous silk trajectory ribbon (`2,200`-pt deterministic sliding RK4 window) + comet star head
+ * Render `Lorenz Butterfly Studio` (Purple/Violet & Champagne-Gold Heterochromia Edition):
+ *   1) Multi-pass smooth luminous silk trajectory ribbon (`2,200`-pt slow serene sliding RK4 window) + comet star head
  *   2) `2,600` fluid crystal stardust advection swarm (Scene 1 dot sizing + two-pass bucket renderer)
- *   3) Twin counter-rotating equilibrium core astrolabes (`C-` ice-blue left, `C+` gold right)
+ *   3) Twin counter-rotating equilibrium core astrolabes (`C-` purple-magenta left, `C+` champagne-gold right)
  */
-function renderLorenzButterflyStudio(ctx, lorenz, cx, cy, t, beat, rx, ry, rz, pxPerUnit, alpha) {
+function renderLorenzButterflyStudio(ctx, lorenz, cx, cy, t, beat, rx, ry, rz, pxPerUnit, alpha, includeSwarm = true) {
   if (!lorenz || alpha <= 0.008) return;
   const dt = Math.max(0, t - 66.65);
   const pulse = beat?.pulse || 0;
   const N = lorenz.count;
-  const headIdx = ((Math.floor(dt * 260) % N) + N) % N;
+  // Serene, unhurried silk flow speed (`155` steps/sec)
+  const headIdx = ((Math.floor(dt * 155) % N) + N) % N;
 
-  // 1. Twin Equilibrium Core Astrolabes (`C-` left ice-blue, `C+` right champagne-gold)
-  drawEquilibriumAstrolabe(ctx, lorenz.cMinus, pxPerUnit, rx, ry, rz, cx, cy, t, '#60A5FA', '#D6EBFF', -1, alpha);
-  drawEquilibriumAstrolabe(ctx, lorenz.cPlus, pxPerUnit, rx, ry, rz, cx, cy, t, '#F5B841', '#FFF0C8', 1, alpha);
+  // 1. Twin Equilibrium Core Astrolabes (`C-` luminous purple-magenta left, `C+` warm gold right)
+  drawEquilibriumAstrolabe(ctx, lorenz.cMinus, pxPerUnit, rx, ry, rz, cx, cy, t, '#C86EFF', '#FF66B8', -1, alpha);
+  drawEquilibriumAstrolabe(ctx, lorenz.cPlus, pxPerUnit, rx, ry, rz, cx, cy, t, '#F5B841', '#FFE28A', 1, alpha);
 
   // 2. Luminous Silk Trajectory Ribbon (`光带丝绸` — restrained ~32% toned-down luminance so NEVER chalky white!)
   const sampleStride = 2;
@@ -698,10 +700,10 @@ function renderLorenzButterflyStudio(ctx, lorenz, cx, cy, t, beat, rx, ry, rz, p
     ctx.lineWidth = 1.65;
     ctx.stroke();
 
-    // Pass 3: fine luminous pearl-tinted core (0.38 peak, never chalky white!)
-    const coreR = Math.round(lerp(rr, 255, 0.36));
-    const coreG = Math.round(lerp(gg, 240, 0.36));
-    const coreB = Math.round(lerp(bb, 210, 0.30));
+    // Pass 3: fine luminous lavender-champagne pearl core (0.38 peak, never chalky white!)
+    const coreR = Math.round(lerp(rr, 250, 0.34));
+    const coreG = Math.round(lerp(gg, 232, 0.34));
+    const coreB = Math.round(lerp(bb, 245, 0.32));
     ctx.strokeStyle = `rgba(${coreR}, ${coreG}, ${coreB}, ${clamp(effA * 0.38, 0, 0.42).toFixed(3)})`;
     ctx.lineWidth = 0.85;
     ctx.stroke();
@@ -710,17 +712,21 @@ function renderLorenzButterflyStudio(ctx, lorenz, cx, cy, t, beat, rx, ry, rz, p
   // Refined leading comet star-head gliding smoothly along the silk ribbon
   const hx = ribX[sampleCount - 1];
   const hy = ribY[sampleCount - 1];
-  const hCol = lorenz.wingSpread[headIdx] >= 0 ? '#F5B841' : '#60A5FA';
+  const isRightHead = lorenz.wingSpread[headIdx] >= 0;
+  const hCol = isRightHead ? '#F5B841' : '#C86EFF';
+  const hCore = isRightHead ? '#FFF0D4' : '#F5E6FF';
   stampGlow(ctx, hx, hy, 22 + pulse * 6, hCol, 0.30 * alpha, true);
-  drawCrispCrossFlare(ctx, hx, hy, 11.5 + pulse * 3.5, '#FFF0C8', 0.80 * alpha);
+  drawCrispCrossFlare(ctx, hx, hy, 11.5 + pulse * 3.5, hCore, 0.80 * alpha);
   ctx.restore();
 
-  // 3. Fluid Stardust Advection Swarm (`流体星尘`, `2,600` crystal particles advecting along RK4 trajectory!)
+  if (!includeSwarm) return;
+
+  // 3. Fluid Stardust Advection Swarm (`流体星尘`, `2,600` crystal particles advecting serenely along RK4 trajectory!)
   beginStarBatch();
   for (let i = 0; i < LORENZ_SWARM_COUNT; i++) {
-    const advIdx = ((Math.floor(SEED_A[i] * N + dt * (155 + SEED_B[i] * 95)) % N) + N) % N;
+    const advIdx = ((Math.floor(SEED_A[i] * N + dt * (110 + SEED_B[i] * 70)) % N) + N) % N;
     // Gentle deterministic radial scatter around the silk ribbon
-    const ang = SEED_C[i] * TAU + dt * (0.45 + SEED_D[i] * 0.55);
+    const ang = SEED_C[i] * TAU + dt * (0.38 + SEED_D[i] * 0.45);
     const scRad = (0.35 + Math.pow(SEED_B[i], 1.4) * 1.45) * 13.5;
     const lx = lorenz.x[advIdx] * pxPerUnit + Math.cos(ang) * scRad;
     const ly = lorenz.y[advIdx] * pxPerUnit + Math.sin(ang) * scRad * 0.85;
@@ -730,12 +736,13 @@ function renderLorenzButterflyStudio(ctx, lorenz, cx, cy, t, beat, rx, ry, rz, p
     const proj = project3D(rot.x, rot.y, rot.z, cx, cy, 1140, 1020);
     if (proj.scale <= 0.15) continue;
 
-    // Soft ice-blue (`#60A5FA / #D4E8FF`) on left wing, champagne-gold (`#F5B841 / #FFE8A6`) on right wing
+    // Purple/violet-magenta (`#B05CFF / #D88CFF / #FF4EA8`) on left wing, champagne-gold (`#F5B841 / #FFE28A`) on right wing!
     const isRight = lorenz.wingSpread[advIdx] >= 0;
     const sparkle = SEED_D[i] > 0.72;
-    const pr = isRight ? (sparkle ? 255 : 245) : (sparkle ? 212 : 96);
-    const pg = isRight ? (sparkle ? 232 : 184) : (sparkle ? 232 : 165);
-    const pb = isRight ? (sparkle ? 166 : 65) : (sparkle ? 255 : 250);
+    const magentaHint = !isRight && SEED_C[i] > 0.78;
+    const pr = isRight ? (sparkle ? 255 : 245) : (magentaHint ? 255 : sparkle ? 216 : 176);
+    const pg = isRight ? (sparkle ? 226 : 184) : (magentaHint ? 78 : sparkle ? 140 : 92);
+    const pb = isRight ? (sparkle ? 138 : 65) : (magentaHint ? 168 : 255);
     const pw = sparkle ? 0.80 : 0.52 + SEED_C[i] * 0.24;
     const tw = 0.78 + 0.22 * Math.sin(t * TWINKLE_FREQ[i] + TWINKLE_PHASE[i]);
     const depthFade = clamp(0.68 + (proj.scale - 0.80) * 0.55, 0.48, 1.05);
@@ -1013,7 +1020,7 @@ function compilePoseCloud(asset) {
   if (cached) return cached;
 
   const pts = asset.points;
-  const count = Math.min(MAX_STAR_PTS, pts.length);
+  const count = Math.min(MAX_POSE_PTS, pts.length);
   const x = new Float32Array(count);
   const y = new Float32Array(count);
   const w = new Float32Array(count);
@@ -1131,7 +1138,7 @@ function buildLocalizedOfferToClaspMap(offerPose, claspPose) {
   let cached = OFFER_CLASP_MAP_CACHE.get(offerPose);
   if (cached && cached.target === claspPose) return cached;
 
-  const N = Math.min(offerPose.count, claspPose.count, MAX_STAR_PTS);
+  const N = Math.min(offerPose.count, claspPose.count, MAX_POSE_PTS);
   const mapB = new Int32Array(N);
   const zone = new Uint8Array(N); // 0 = static body, 1 = eyes close, 2 = localized arm/hand gesture flow
   mapB.fill(-1);
@@ -1551,9 +1558,10 @@ function renderLocalizedOfferToClaspMorph(ctx, offerPose, claspPose, w, h, t, be
   if (!pairMap) return;
 
   const armU = clamp((t - 81.35) / 1.30, 0, 1);
-  // Physical vertical eyelid compression across `81.35–82.23s` (0.88s) -> smooth handoff into clasp blush (`82.23–82.68s`)
+  // Exact Measured Pixel-Locked Eyelid Closure (`81.35–82.23s`, 0.88s) with seamless crossfade onto `act4_clasp_cloud`'s real closed-eyelash arcs!
   const closeP = easeInOutCubic(clamp((t - 81.35) / 0.88, 0, 1));
-  const eyeHandoff = smoothstep(82.23, 82.68, t);
+  const irisFadeOut = 1 - smoothstep(0.82, 1.0, closeP);
+  const claspLashIn = smoothstep(0.78, 1.0, closeP);
   const bodyU = easeInOutCubic(clamp((t - 81.35) / 1.25, 0, 1));
   const pulse = beat?.pulse || 0;
   const grainScale = clamp(scale / 875, 0.84, 1.32);
@@ -1574,6 +1582,59 @@ function renderLocalizedOfferToClaspMorph(ctx, offerPose, claspPose, w, h, t, be
     let ay = offerPose.y[i];
     let bx = claspPose.x[j];
     let by = claspPose.y[j];
+
+    if (z === 1) {
+      // EXACT Measured Pixel-Locked Eyelid Closure Compression:
+      // Compresses open magenta/gold irises directly onto the measured `act4_clasp_cloud` closed eyelash arcs,
+      // then crossfades seamlessly (`0.78 -> 1.0`) into the actual clasp closed-eyelash particles with ZERO jump!
+      const isLeft = offerPose.tag[i] === 1;
+      const tw = 0.80 + 0.20 * Math.sin(t * TWINKLE_FREQ[i] + TWINKLE_PHASE[i]);
+
+      if (irisFadeOut > 0.04) {
+        let curX;
+        let curY;
+        let pr;
+        let pg;
+        let pb;
+        if (isLeft) {
+          const uL = clamp((ax - (-0.0822)) / 0.025, -1, 1);
+          const targetLX = -0.0820 + uL * 0.0185;
+          const targetLY = -0.6805 - 0.0075 * (uL * uL) - 0.0040 * uL;
+          curX = lerp(ax, targetLX, closeP);
+          curY = lerp(ay, targetLY + (ay - (-0.6864)) * 0.035, closeP);
+          pr = lerp(255, 182, closeP);
+          pg = lerp(62, 125, closeP);
+          pb = lerp(157, 166, closeP);
+        } else {
+          const uR = clamp((ax - (-0.0160)) / 0.0205, -1, 1);
+          const targetRX = -0.0065 + uR * 0.0150;
+          const targetRY = -0.7142 - 0.0055 * uR - 0.0025 * (uR * uR);
+          curX = lerp(ax, targetRX, closeP);
+          curY = lerp(ay, targetRY + (ay - (-0.7175)) * 0.035, closeP);
+          pr = lerp(255, 212, closeP);
+          pg = lerp(201, 156, closeP);
+          pb = lerp(74, 203, closeP);
+        }
+        const sx = anchorX + curX * scale;
+        const sy = anchorY + curY * scale + breatheY;
+        if (sx >= -28 && sx <= w + 28 && sy >= -28 && sy <= h + 28) {
+          const compFade = lerp(1.0, 0.52, closeP * closeP) * irisFadeOut;
+          const pwIris = lerp(0.86, 0.52, closeP);
+          pushScene1Star(sx, sy, pr, pg, pb, pwIris, closeP < 0.70, false, tw, compFade, grainScale, SIZE_JITTER[i], false);
+        }
+      }
+
+      if (claspLashIn > 0.04) {
+        const sxB = anchorX + bx * scale;
+        const syB = anchorY + by * scale + breatheY;
+        if (sxB >= -28 && sxB <= w + 28 && syB >= -28 && syB <= h + 28) {
+          const pwB = claspPose.w[j];
+          const rimB = lerp(1.0, 1.15, smoothstep(0.28, 0.72, pwB));
+          pushScene1Star(sxB, syB, claspPose.r[j], claspPose.g[j], claspPose.b[j], pwB, false, claspPose.tag[j] === 3, tw, claspLashIn * rimB, grainScale, SIZE_JITTER[i], false);
+        }
+      }
+      continue;
+    }
 
     let u;
     let curX;
@@ -1609,31 +1670,6 @@ function renderLocalizedOfferToClaspMorph(ctx, offerPose, claspPose, w, h, t, be
           col: (i & 1) === 0 ? '#E4CCFF' : '#FFE49E',
           a: arc * 0.65,
         });
-      }
-    } else if (z === 1) {
-      // Physical Vertical Eyelid Closure Compression (ZERO scatter / ZERO horizontal displacement!)
-      // Left eye (`tag===1`) and Right eye (`tag===2`) stay locked horizontally (`curX = ax`) and squeeze
-      // vertically (`1.0 -> 0.06`) straight into a gentle downward-smiling closed-eyelash arc!
-      const isLeft = offerPose.tag[i] === 1;
-      const ec = isLeft ? offerPose.leftEye : offerPose.rightEye;
-      if (ec && eyeHandoff < 0.96) {
-        const halfW = isLeft ? 0.036 : 0.030;
-        const uHoriz = clamp((ax - ec.x) / halfW, -1, 1);
-        const lashY = ec.y + 0.015 + (1 - uHoriz * uHoriz) * 0.008;
-        curX = ax;
-        curY = lerp(ay, lashY + (ay - ec.y) * 0.06, closeP);
-        u = closeP;
-        // Restrain stacking intensity as 330 iris points compress vertically onto one 2px smiling lash line
-        // so the closed lash glows a soft lavender-rose matching `act4_clasp_cloud` (never harsh additive white!)
-        fadeScale *= lerp(1.0, 0.46, closeP * closeP) * (1 - eyeHandoff);
-        if (fadeScale < 0.06) continue;
-      } else {
-        // After full closure (`82.23–82.68s`), hand off cleanly to clasp closed-eye pixels
-        u = 1;
-        curX = bx;
-        curY = by;
-        fadeScale *= eyeHandoff;
-        if (fadeScale < 0.06) continue;
       }
     } else if (z === 3) {
       // Residual static density mismatch: smooth in-place crossfade (both strands stay pinned on their exact contour, ZERO gap blur!)
@@ -1686,29 +1722,9 @@ function renderLocalizedOfferToClaspMorph(ctx, offerPose, claspPose, w, h, t, be
     const sy = anchorY + curY * scale + breatheY;
     if (sx < -28 || sx > w + 28 || sy < -28 || sy > h + 28) continue;
 
-    let pr;
-    let pg;
-    let pb;
-    if (z === 1 && eyeHandoff < 0.96) {
-      // Vivid magenta `#FF3E9D` -> rose-violet closed lash `#E686D4`; vivid gold `#FFC94A` -> warm rose-lavender `#E29FD4`
-      if (offerPose.tag[i] === 1) {
-        pr = lerp(255, 230, closeP);
-        pg = lerp(62, 134, closeP);
-        pb = lerp(157, 212, closeP);
-      } else {
-        pr = lerp(255, 226, closeP);
-        pg = lerp(201, 159, closeP);
-        pb = lerp(74, 212, closeP);
-      }
-    } else {
-      let prA = offerPose.r[i]; let pgA = offerPose.g[i]; let pbA = offerPose.b[i];
-      if (offerPose.tag[i] === 1) { prA = 255; pgA = 62; pbA = 157; }
-      else if (offerPose.tag[i] === 2) { prA = 255; pgA = 201; pbA = 74; }
-
-      pr = lerp(prA, claspPose.r[j], u);
-      pg = lerp(pgA, claspPose.g[j], u);
-      pb = lerp(pbA, claspPose.b[j], u);
-    }
+    let pr = lerp(offerPose.r[i], claspPose.r[j], u);
+    let pg = lerp(offerPose.g[i], claspPose.g[j], u);
+    let pb = lerp(offerPose.b[i], claspPose.b[j], u);
 
     if (z === 2) {
       const arcGlow = Math.sin(u * Math.PI) * 0.24;
@@ -1722,54 +1738,53 @@ function renderLocalizedOfferToClaspMorph(ctx, offerPose, claspPose, w, h, t, be
       pb = lerp(pb, warm ? 156 : 255, 0.32);
     }
 
-    const pw = z === 1 ? lerp(0.86, 0.52, closeP) : lerp(offerPose.w[i], claspPose.w[j], u);
-    const isIris = z === 1 && closeP < 0.72 && eyeHandoff < 0.90;
+    const pw = lerp(offerPose.w[i], claspPose.w[j], u);
     const isStar = offerPose.tag[i] === 3 || claspPose.tag[j] === 3;
     const tw = 0.80 + 0.20 * Math.sin(t * TWINKLE_FREQ[i] + TWINKLE_PHASE[i]);
-    const rimPresence = isIris || isStar ? 1.0 : lerp(1.0, 1.15, smoothstep(0.28, 0.72, pw));
-    pushScene1Star(sx, sy, pr, pg, pb, pw, isIris, isStar, tw, fadeScale * rimPresence, grainScale, SIZE_JITTER[i], extraBright || (isEmber && fadeScale > 0.45));
+    const rimPresence = isStar ? 1.0 : lerp(1.0, 1.15, smoothstep(0.28, 0.72, pw));
+    pushScene1Star(sx, sy, pr, pg, pb, pw, false, isStar, tw, fadeScale * rimPresence, grainScale, SIZE_JITTER[i], extraBright || (isEmber && fadeScale > 0.45));
   }
 
   flushStarBuckets(ctx, 1.0, 0.84, 0.94);
 
-  // Subtle dark `#04040A` upper-eyelid curtain mask sliding gently down over the top half of each eye socket
-  // strictly ABOVE the compressed closed-eyelash line so the anime blink reads razor-clean!
-  if (closeP > 0.04 && eyeHandoff < 0.92 && offerPose.leftEye && offerPose.rightEye) {
-    const lidVis = smoothstep(0.04, 0.22, closeP) * (1 - eyeHandoff);
+  // Subtle dark `#04040A` upper-eyelid curtain mask tracking the EXACT measured closure arcs
+  // strictly ABOVE the closing eyelash line, fading cleanly away before final lock so it NEVER occludes the lash!
+  if (closeP > 0.04 && irisFadeOut > 0.04) {
+    const lidVis = smoothstep(0.04, 0.22, closeP) * irisFadeOut;
     ctx.save();
     ctx.fillStyle = '#04040A';
-    ctx.globalAlpha = clamp(0.86 * lidVis, 0, 0.88);
-    const eyes = [
-      { ec: offerPose.leftEye, halfW: 0.032, topOff: -0.032, botOff: 0.011 },
-      { ec: offerPose.rightEye, halfW: 0.026, topOff: -0.024, botOff: 0.011 },
+    ctx.globalAlpha = clamp(0.84 * lidVis, 0, 0.86);
+    const lidSpecs = [
+      { cx: lerp(-0.0822, -0.0820, closeP), halfW: 0.026, topY: -0.7165, targetBotY: -0.6880 },
+      { cx: lerp(-0.0160, -0.0065, closeP), halfW: 0.021, topY: -0.7370, targetBotY: -0.7215 },
     ];
-    for (let k = 0; k < eyes.length; k++) {
-      const e = eyes[k];
-      const cxE = anchorX + e.ec.x * scale;
-      const topY = anchorY + (e.ec.y + e.topOff) * scale + breatheY;
-      const curBotY = anchorY + (e.ec.y + lerp(e.topOff, e.botOff, closeP)) * scale + breatheY;
+    for (let k = 0; k < lidSpecs.length; k++) {
+      const e = lidSpecs[k];
+      const cxE = anchorX + e.cx * scale;
+      const topY = anchorY + e.topY * scale + breatheY;
+      const curBotY = anchorY + lerp(e.topY, e.targetBotY, closeP) * scale + breatheY;
       const hCurtain = Math.max(0, curBotY - topY);
       if (hCurtain > 1) {
         const rxE = e.halfW * scale;
         ctx.beginPath();
-        ctx.ellipse(cxE, topY + hCurtain * 0.42, rxE, hCurtain * 0.58, -0.22, 0, TAU);
+        ctx.ellipse(cxE, topY + hCurtain * 0.46, rxE, hCurtain * 0.54, -0.26, 0, TAU);
         ctx.fill();
       }
     }
     ctx.restore();
   }
 
-  // Smooth eye glow squeezing vertically down with the closing lid -> rosy closed-eye blush fade-in
+  // Smooth eye glow tracking exact measured centers & squeezing down with the closing lid -> rosy blush fade-in
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   const eyeScale = clamp(scale / 960, 0.50, 1.35);
 
   const openEyeA = (1 - closeP) * (1 - closeP * 0.45);
-  if (openEyeA > 0.02 && offerPose.leftEye && offerPose.rightEye) {
-    const lx = anchorX + offerPose.leftEye.x * scale;
-    const ly = anchorY + (offerPose.leftEye.y + 0.015 * closeP) * scale + breatheY;
-    const rx = anchorX + offerPose.rightEye.x * scale;
-    const ry = anchorY + (offerPose.rightEye.y + 0.015 * closeP) * scale + breatheY;
+  if (openEyeA > 0.02) {
+    const lx = anchorX + lerp(-0.0822, -0.0820, closeP) * scale;
+    const ly = anchorY + lerp(-0.6864, -0.6805, closeP) * scale + breatheY;
+    const rx = anchorX + lerp(-0.0160, -0.0065, closeP) * scale;
+    const ry = anchorY + lerp(-0.7175, -0.7142, closeP) * scale + breatheY;
     stampGlow(ctx, lx, ly, 22 * eyeScale, PALETTE.eyeMagenta, 0.21 * openEyeA, true);
     drawCrispCrossFlare(ctx, lx - 1.5 * eyeScale, ly - 1.5 * eyeScale, (6.0 + pulse * 3.0) * eyeScale, '#FFE8F4', 0.52 * openEyeA);
     stampGlow(ctx, rx, ry, 22 * eyeScale, PALETTE.eyeGold, 0.21 * openEyeA, true);
@@ -2185,47 +2200,62 @@ const FRUIT_LEFT_Y = 445;
 function getLorenzStudioAngles(t) {
   const dt = Math.max(0, t - 66.65);
   return {
-    rx: 0.16 + Math.sin(t * 0.42) * 0.11,
-    // Graceful sculptural sweep keeping BOTH butterfly wings majestically readable when the rigid cube clamps at 71.40s!
-    ry: Math.sin(dt * 0.55) * 0.52 + dt * 0.08,
-    rz: Math.sin(t * 0.28) * 0.04,
+    rx: 0.14 + Math.sin(dt * 0.22) * 0.06,
+    ry: -0.26 + dt * 0.135, // Slow, regal, continuous monotonic rotation — NEVER stops or reverses at 1:13!
+    rz: Math.sin(dt * 0.16) * 0.03,
     pxPerUnit: 18.8,
   };
 }
 
+/**
+ * Scene 1 True 3-Stage Organic Wind-Dissolve -> Cubic Bézier S-Curve Galaxy River -> Condensation
+ * (`72.45s – 74.25s`, 1.80s unhurried flow straddling the 74.05s Act boundary with ZERO stop or jump!)
+ */
 function renderAct3ToAct4CharacterGather(ctx, state) {
   const { w, h, t, beat, assets } = state;
   const cx = w * 0.5;
   const cy = h * 0.49;
   const pulse = beat?.pulse || 0;
 
-  const gatherU = clamp((t - 72.85) / 1.30, 0, 1); // 1.30s graceful Character-FIRST gather (`72.85 -> 74.15s`)
+  const u = clamp((t - 72.45) / 1.80, 0, 1); // 1.80s unhurried Scene 1 flow (`72.45 -> 74.25s`)
   const lorenz = getLorenzButterflyData();
   const offerPose = compilePoseCloud(assets?.act4_offer_cloud);
   const lAng = getLorenzStudioAngles(t);
+  const dtLorenz = Math.max(0, t - 66.65);
 
-  // 1. Rigid sealed cube expands & dissolves cleanly (`72.85 -> 73.60s`), chaotic rings fade out
-  const cageFade = 1 - smoothstep(72.85, 73.60, t);
+  // 1. Rigid sealed cube expands gracefully & dissolves (`72.45 -> 73.35s`) alongside chaotic rings
+  const cageFade = 1 - smoothstep(72.45, 73.35, t);
   if (cageFade > 0.008) {
-    const expandScale = lerp(1.00, 1.38, easeOutCubic(clamp((t - 72.85) / 0.75, 0, 1)));
+    const expandScale = lerp(1.00, 1.42, easeOutCubic(clamp((t - 72.45) / 0.90, 0, 1)));
     drawChaoticSubtleOrbitRings(ctx, cx, cy, t, beat, lerp(1.0, 1.18, 1 - cageFade), cageFade * 0.85);
     drawRigidSealedNestedCube(ctx, cx, cy, t, beat, expandScale, cageFade, 0);
   }
 
-  // 2. Lorenz silk ribbon & equilibrium astrolabes dissolve smoothly (`72.85 -> 73.38s`) as stardust peels rightward
-  const studioFade = 1 - smoothstep(72.85, 73.38, t);
+  // 2. Lorenz silk ribbons & twin astrolabes KEEP ROTATING smoothly while evaporating into stardust (`72.55 -> 73.35s`)!
+  //    Pass `includeSwarm = false` because the 2,600 live advecting swarm particles are carried seamlessly by Pass 3 below!
+  const studioFade = 1 - smoothstep(72.55, 73.35, t);
   if (studioFade > 0.01) {
-    renderLorenzButterflyStudio(ctx, lorenz, cx, cy, t, beat, lAng.rx, lAng.ry, lAng.rz, lAng.pxPerUnit, studioFade);
+    renderLorenzButterflyStudio(ctx, lorenz, cx, cy, t, beat, lAng.rx, lAng.ry, lAng.rz, lAng.pxPerUnit, studioFade, false);
   }
 
-  // 3. 24,000-pt `act4_offer_cloud` ONLY condensing smoothly rightward along a Scene 1 diagonal cosmic S-ribbon!
-  //    (LEFT side stays 100% dark & empty so Eggplant appears SECOND at `74.35–75.45s`!)
+  // 3. Scene 1 Exact 3-Stage `relP / freeInRiver / capP` Galaxy River -> Right-Side `act4_offer_cloud`!
+  //    (LEFT side stays 100% dark & empty so Eggplant is conjured SECOND across `74.45–75.45s`!)
   const breatheY = Math.sin(t * 2.15) * 3.2 - pulse * 1.8;
-  const swayBlend = smoothstep(0.74, 1.0, gatherU);
+  const swayBlend = smoothstep(0.76, 1.0, u);
   const riverStarFlares = [];
 
+  // Continuous 2D Cubic Bézier S-Curve Galaxy River Spine (butterfly center -> upward-right sweep -> silky bank -> torso)
+  const p0x = cx;
+  const p0y = cy;
+  const p1x = cx + 120;
+  const p1y = cy - 175;
+  const p2x = OFFER_RIGHT_X - 240;
+  const p2y = OFFER_RIGHT_Y - 560;
+  const p3x = OFFER_RIGHT_X - 40;
+  const p3y = OFFER_RIGHT_Y - 460;
+
   if (offerPose) {
-    const occAlpha = smoothstep(0.66, 0.98, gatherU);
+    const occAlpha = smoothstep(0.70, 0.98, u);
     if (occAlpha > 0.01) {
       drawCloudOcclusionMask(ctx, offerPose, OFFER_RIGHT_X, OFFER_RIGHT_Y, OFFER_RIGHT_SCALE, breatheY, occAlpha);
     }
@@ -2233,21 +2263,10 @@ function renderAct3ToAct4CharacterGather(ctx, state) {
     beginStarBatch();
     const N = offerPose.count;
     const grainScale = clamp(OFFER_RIGHT_SCALE / 875, 0.84, 1.32);
-    const presenceRamp = smoothstep(0.0, 0.28, gatherU);
+    const lCount = lorenz.count;
+    const radScale = 0.65 + 0.55 * Math.sin(u * Math.PI);
 
     for (let i = 0; i < N; i++) {
-      // Source point anchored directly on the live rotating Lorenz Butterfly attractor!
-      const lIdx = (PERM_MORPH[i] * 7) % lorenz.count;
-      const lRot = rotate3D(
-        lorenz.x[lIdx] * lAng.pxPerUnit,
-        lorenz.y[lIdx] * lAng.pxPerUnit,
-        lorenz.z[lIdx] * lAng.pxPerUnit,
-        lAng.rx,
-        lAng.ry,
-        lAng.rz
-      );
-      const lProj = project3D(lRot.x, lRot.y, lRot.z, cx, cy, 1140, 1020);
-
       let ax = offerPose.x[i];
       let ay = offerPose.y[i];
       const tg = offerPose.tag[i];
@@ -2256,7 +2275,44 @@ function renderAct3ToAct4CharacterGather(ctx, state) {
       const isIris = tg === 1 || tg === 2;
       const isStar = tg === 3;
 
-      let fadeScale = i < LORENZ_SWARM_COUNT ? 1.0 : presenceRamp;
+      // Exact Scene 1 3-Stage Timing: `relP` (wind peel-off) -> `freeInRiver` (S-curve galaxy) -> `capP` (condensation)
+      const relStart = clamp((1 - ef) * 0.14 + SEED_A[i] * 0.20, 0, 0.34);
+      const relP = smoothstep(relStart, relStart + 0.34, u);
+
+      const efCap = isIris ? 0.42 : ef;
+      const capStart = clamp(0.42 + efCap * 0.14 + SEED_B[i] * 0.18, 0.42, 0.72);
+      const capP = smoothstep(capStart, Math.min(1.0, capStart + 0.30), u);
+
+      const freeInRiver = relP * (1 - capP);
+
+      // Core 2,600 Lorenz swarm particles stay 100% continuous from `u = 0` (`t = 72.45s`);
+      // extra particles fade in STRICTLY WHILE peeling into the moving galaxy river (`relP` gated -> ZERO pop on butterfly!)
+      const isCoreSwarm = i < LORENZ_SWARM_COUNT;
+      let fadeScale = isCoreSwarm ? 1.0 : smoothstep(0.05, 0.48, relP);
+      if (fadeScale < 0.05) continue;
+
+      // Live rotating Lorenz Butterfly departure position (exact match to swarm advection at `t = 72.45s`!)
+      let lIdx;
+      let lx;
+      let ly;
+      let lz;
+      if (isCoreSwarm) {
+        lIdx = ((Math.floor(SEED_A[i] * lCount + dtLorenz * (110 + SEED_B[i] * 70)) % lCount) + lCount) % lCount;
+        const ang = SEED_C[i] * TAU + dtLorenz * (0.38 + SEED_D[i] * 0.45);
+        const scRad = (0.35 + Math.pow(SEED_B[i], 1.4) * 1.45) * 13.5;
+        lx = lorenz.x[lIdx] * lAng.pxPerUnit + Math.cos(ang) * scRad;
+        ly = lorenz.y[lIdx] * lAng.pxPerUnit + Math.sin(ang) * scRad * 0.85;
+        lz = lorenz.z[lIdx] * lAng.pxPerUnit + Math.sin(ang * 1.3) * scRad * 0.7;
+      } else {
+        lIdx = (PERM_MORPH[i] * 7) % lCount;
+        lx = lorenz.x[lIdx] * lAng.pxPerUnit;
+        ly = lorenz.y[lIdx] * lAng.pxPerUnit;
+        lz = lorenz.z[lIdx] * lAng.pxPerUnit;
+      }
+      const lRot = rotate3D(lx, ly, lz, lAng.rx, lAng.ry, lAng.rz);
+      const lProj = project3D(lRot.x, lRot.y, lRot.z, cx, cy, 1140, 1020);
+
+      // Blend Scene 1 gentle air-wave sway smoothly into settled particles so `t = 74.25s` has ZERO snap!
       if (swayBlend > 0.005 && tg === 0) {
         const swW = smoothstep(0.18, 0.92, ef) * lock * swayBlend;
         if (swW > 0.002) {
@@ -2270,59 +2326,107 @@ function renderAct3ToAct4CharacterGather(ctx, state) {
           ax -= drift * (0.20 + SEED_C[i] * 0.26);
           ay -= drift * (0.09 + SEED_D[i] * 0.14);
           fadeScale *= lerp(1.0, 1 - smoothstep(0.46, 1.0, cyc), swayBlend);
+          if (fadeScale < 0.06) continue;
         }
       }
 
       const tx = OFFER_RIGHT_X + ax * OFFER_RIGHT_SCALE;
       const ty = OFFER_RIGHT_Y + ay * OFFER_RIGHT_SCALE + breatheY;
 
-      const yNorm = clamp((1.0 - offerPose.y[i]) / 1.92, 0, 1);
-      const startT = clamp(yNorm * 0.24 + SEED_A[i] * 0.26, 0, 0.48);
-      const lp = clamp((gatherU - startT) / Math.max(0.46, 1 - startT), 0, 1);
-      const pull = easeInOutCubic(lp);
-      const arch = Math.sin(pull * Math.PI);
+      // Stage 1: Organic Wind Peel-Off from live rotating Lorenz Butterfly
+      const windLift = relP * (1 - relP);
+      const departX = lProj.x + windLift * (32 + SEED_A[i] * 48);
+      const departY = lProj.y - windLift * (22 + (SEED_B[i] - 0.5) * 44);
 
-      const sCurveY = Math.sin(pull * Math.PI * 1.35 - 0.35) * 86 * arch + GAUSS_Y[i] * 38 * arch;
-      const sCurveX = GAUSS_X[i] * 52 * arch + Math.cos(SEED_B[i] * TAU + t * 1.4) * 24 * arch;
-      const sx = lerp(lProj.x, tx, pull) + sCurveX;
-      const sy = lerp(lProj.y, ty, pull) + sCurveY;
-      if (sx < -28 || sx > w + 28 || sy < -28 || sy > h + 28 || fadeScale < 0.06) continue;
+      // Stage 2: Continuous Cubic Bézier S-Curve Cosmic Galaxy River with Scene 1 Gaussian core-to-edge feathering!
+      const spineS = clamp(u * 1.12 + (SEED_C[i] - 0.5) * 0.54 - 0.06, 0, 1);
+      const omt = 1 - spineS;
+      const b0 = omt * omt * omt;
+      const b1 = 3 * omt * omt * spineS;
+      const b2 = 3 * omt * spineS * spineS;
+      const b3 = spineS * spineS * spineS;
+      const spX = b0 * p0x + b1 * p1x + b2 * p2x + b3 * p3x;
+      const spY = b0 * p0y + b1 * p1y + b2 * p2y + b3 * p3y;
 
+      const flowAng = spineS * 4.8 + t * 0.85 + SEED_D[i] * TAU;
+      const rxRiv = spX + (GAUSS_X[i] * 105 + Math.cos(flowAng) * 32) * radScale;
+      const ryRiv = spY + (GAUSS_Y[i] * 78 + GAUSS_X[i] * Math.sin(spineS * Math.PI) * 24 + Math.sin(flowAng) * 26) * radScale;
+
+      // Stage 3: Organic Condensation Swirl onto `act4_offer_cloud`
+      const arriveSwirl = capP * (1 - capP);
+      const arriveX = tx + arriveSwirl * GAUSS_X[i] * 55;
+      const arriveY = ty + arriveSwirl * GAUSS_Y[i] * 55;
+
+      // Smooth 3-stage composition: depart -> galaxy river -> arrive
+      const mx1 = lerp(departX, rxRiv, relP);
+      const my1 = lerp(departY, ryRiv, relP);
+      const sx = lerp(mx1, arriveX, capP);
+      const sy = lerp(my1, arriveY, capP);
+      if (sx < -28 || sx > w + 28 || sy < -28 || sy > h + 28) continue;
+
+      // Color flows from purple/gold Lorenz -> purple-magenta/gold Galaxy River -> true pose (eyes hidden until `u > 0.78`!)
       let tr = offerPose.r[i]; let tgCol = offerPose.g[i]; let tb = offerPose.b[i];
       if (tg === 1) { tr = 255; tgCol = 62; tb = 157; }
       else if (tg === 2) { tr = 255; tgCol = 201; tb = 74; }
       else if (isStar) { tr = 255; tgCol = 232; tb = 162; }
 
-      const colorPull = isIris ? smoothstep(0.68, 1.0, pull) : pull;
+      const colorPull = isIris ? smoothstep(0.76, 1.0, u) : capP;
       let pr = lerp(lorenz.r[lIdx], tr, colorPull);
       let pg = lerp(lorenz.g[lIdx], tgCol, colorPull);
       let pb = lerp(lorenz.b[lIdx], tb, colorPull);
-      if (arch > 0.06) {
-        const riverMix = arch * 0.32;
-        pr = lerp(pr, (i % 6 === 0) ? 245 : 196, riverMix);
-        pg = lerp(pg, (i % 6 === 0) ? 210 : 182, riverMix);
-        pb = lerp(pb, (i % 6 === 0) ? 132 : 255, riverMix);
+
+      if (freeInRiver > 0.05) {
+        // Scene 1 jewel galaxy river tint (purple/violet/magenta-pink + champagne-gold sparkles!)
+        const isGoldSpark = (i % 5) === 0;
+        const isMagentaSpark = (i % 7) === 1;
+        const rT = isGoldSpark ? 255 : isMagentaSpark ? 255 : 196;
+        const gT = isGoldSpark ? 216 : isMagentaSpark ? 128 : 138;
+        const bT = isGoldSpark ? 130 : isMagentaSpark ? 218 : 255;
+        const riverMix = freeInRiver * 0.52;
+        pr = lerp(pr, rT, riverMix);
+        pg = lerp(pg, gT, riverMix);
+        pb = lerp(pb, bT, riverMix);
       }
 
-      const pw = lerp(0.72, offerPose.w[i], pull);
+      const pw = lerp(0.68, offerPose.w[i], capP);
       const tw = 0.80 + 0.20 * Math.sin(t * TWINKLE_FREQ[i] + TWINKLE_PHASE[i]);
       const rimPresence = isIris || isStar ? 1.0 : lerp(1.0, 1.15, smoothstep(0.28, 0.72, pw));
-      const szScale = lerp(lProj.scale * 0.94, grainScale, pull);
-      pushScene1Star(sx, sy, pr, pg, pb, pw, isIris && colorPull > 0.5, isStar, tw, fadeScale * rimPresence, szScale, SIZE_JITTER[i], arch > 0.45 && SEED_C[i] > 0.82);
+      const riverSzBoost = 1 + freeInRiver * (SIZE_JITTER[i] - 0.82) * 0.45;
+      const szScale = lerp(lProj.scale * 0.90, grainScale, capP) * riverSzBoost;
+      pushScene1Star(
+        sx,
+        sy,
+        pr,
+        pg,
+        pb,
+        pw,
+        isIris && colorPull > 0.5,
+        isStar,
+        tw,
+        fadeScale * rimPresence,
+        szScale,
+        SIZE_JITTER[i],
+        freeInRiver > 0.35 && SEED_C[i] > 0.78
+      );
 
-      if (arch > 0.24 && (i % 461 === 0) && riverStarFlares.length < 64) {
-        riverStarFlares.push({
-          x: sx, y: sy,
-          r: (3.6 + SEED_A[i] * 5.2) * arch,
-          col: (i % 3 === 0) ? '#FFE494' : (i % 3 === 1) ? '#D8B8FF' : '#98D8FF',
-          a: arch * 0.76 * fadeScale,
-        });
+      // ~90 twinkling purple/gold mini `✦` flares flowing inside the S-curve galaxy river!
+      if (freeInRiver > 0.18 && (i % 241 === 0) && riverStarFlares.length < 92) {
+        const stTw = 0.45 + 0.55 * Math.sin(t * TWINKLE_FREQ[i] * 1.1 + TWINKLE_PHASE[i]);
+        if (stTw > 0.48) {
+          riverStarFlares.push({
+            x: sx,
+            y: sy,
+            r: (3.6 + SEED_A[i] * 5.6) * (0.7 + freeInRiver * 0.5),
+            col: (i % 3 === 0) ? '#FFE494' : (i % 3 === 1) ? '#D8B8FF' : '#FF8AD4',
+            a: clamp(freeInRiver * stTw * fadeScale * 0.86, 0, 0.92),
+          });
+        }
       }
     }
     flushStarBuckets(ctx, 1.0, 0.84, 0.94);
 
-    // Scene 1 "Finishing Touch": eyes gently illuminate once her silhouette condenses (`gatherU > 0.72`)!
-    const eyeGate = smoothstep(0.72, 1.0, gatherU);
+    // Scene 1 "画龙点睛": heterochromatic eyes illuminate strictly after silhouette condenses (`u > 0.78`)!
+    const eyeGate = smoothstep(0.78, 1.0, u);
     if (eyeGate > 0.02 && offerPose.leftEye && offerPose.rightEye) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
@@ -2351,7 +2455,7 @@ function renderAct3ToAct4CharacterGather(ctx, state) {
 }
 
 // ============================================================================
-// 11. Act III (`66.65s – 74.05s`) — `Lorenz Butterfly Studio` (`鎏金墨韵`) +
+// 11. Act III (`66.65s – 74.05s`) — Purple/Gold `Lorenz Butterfly Studio` +
 //     High-Speed Chaotic Subtle Rings + Rigid Non-Deforming Sealed Nested Cube!
 // ============================================================================
 export function renderAct3ExecutionSim(ctx, state) {
@@ -2360,8 +2464,8 @@ export function renderAct3ExecutionSim(ctx, state) {
   // 1. Pure #04040A darkroom void + unified Scene 1 drifting deep-space micro-stars
   drawPureVoidBackdrop(ctx, w, h, t, 0.28);
 
-  // 2. Sequential Character-FIRST Ribbon Gather (`72.85–74.15s`, seamless across `74.05s` boundary!)
-  if (t >= 72.85) {
+  // 2. Scene 1 3-Stage Organic Wind-Dissolve -> Galaxy River -> Right Character (`72.45–74.25s`, zero stop!)
+  if (t >= 72.45) {
     renderAct3ToAct4CharacterGather(ctx, state);
     return;
   }
@@ -2380,7 +2484,7 @@ export function renderAct3ExecutionSim(ctx, state) {
     const carryA = 1 - smoothstep(66.65, 67.35, t);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const carryCols = ['#B68CFF', '#60A5FA', '#F5B841', '#FF78C0'];
+    const carryCols = ['#B05CFF', '#D88CFF', '#F5B841', '#FF78C0'];
     for (let k = 0; k < 48; k++) {
       const mx = w * (0.12 + hash1D(k, 66101) * 0.76) + Math.sin(t * 1.4 + k) * 18;
       const my = h * (0.14 + hash1D(k, 66117) * 0.72) - (t - 66.65) * (24 + hash1D(k, 66129) * 32);
@@ -2393,12 +2497,12 @@ export function renderAct3ExecutionSim(ctx, state) {
     ctx.restore();
   }
 
-  // 3. High-Speed Chaotic Subtle Circular Gyro Rings (`66.75–72.85s`)
+  // 3. High-Speed Chaotic Subtle Circular Gyro Rings (`66.75–72.45s`)
   const ringVis = smoothstep(66.75, 67.55, t);
   drawChaoticSubtleOrbitRings(ctx, cx, cy, t, beat, lerp(0.92, 1.0, bloomU), ringVis);
 
-  // 4. `Lorenz Butterfly Studio` (`鎏金墨韵` restrained luminance: silk ribbon + 2,600 fluid stardust + twin astrolabes)
-  renderLorenzButterflyStudio(ctx, lorenz, cx, cy, t, beat, lAng.rx, lAng.ry, lAng.rz, curPxPerUnit, bloomU);
+  // 4. Slow-Rotating Purple/Gold `Lorenz Butterfly Studio`
+  renderLorenzButterflyStudio(ctx, lorenz, cx, cy, t, beat, lAng.rx, lAng.ry, lAng.rz, curPxPerUnit, bloomU, true);
 
   // 5. Rigid Non-Deforming Sealed Nested Cube shrinking IN from outside screen (`68.20–71.40s`, `scale: 2.95 -> 1.00`)!
   const shrinkP = easeOutCubic(clamp((t - 68.20) / 3.20, 0, 1));
@@ -2409,14 +2513,14 @@ export function renderAct3ExecutionSim(ctx, state) {
     drawRigidSealedNestedCube(ctx, cx, cy, t, beat, cageScale, cageVis, lockPulse);
   }
 
-  // 6. Ultra-minimal cold telemetry (`<= 22%` lum, fades cleanly out by `72.80s`)
-  const teleVis = smoothstep(67.40, 68.10, t) * (1 - smoothstep(72.40, 72.80, t));
+  // 6. Ultra-minimal cold telemetry (`<= 22%` lum, fades cleanly out by `72.45s`)
+  const teleVis = smoothstep(67.40, 68.10, t) * (1 - smoothstep(72.10, 72.45, t));
   drawAct3LorenzTelemetry(ctx, w, h, t, cageScale, teleVis);
 }
 
 // ============================================================================
 // 12. Act IV (`74.05s – 88.82s`) — Sequential Entrance (Girl FIRST -> Eggplant SECOND) ->
-//     Tomato -> Physical Eyelid Compression & Localized Arms -> Colossal Eyes -> Vertical Tilt!
+//     Tomato -> Pixel-Locked Eyelid Compression & Localized Arms -> Colossal Eyes -> Vertical Tilt!
 // ============================================================================
 export function renderAct4StardustOffering(ctx, state) {
   const { w, h, t, beat, assets } = state;
@@ -2433,8 +2537,8 @@ export function renderAct4StardustOffering(ctx, state) {
   const voidDust = t < 87.25 ? 0.28 : lerp(0.28, 0.16, smoothstep(87.25, 88.80, t));
   drawPureVoidBackdrop(ctx, w, h, t, voidDust, 0, tiltPanShiftY * 0.45);
 
-  // 2. Sequential Entrance Part 1 (`72.85–74.15s`): ONLY Character crystallizes on the RIGHT (left stays empty!)
-  if (t < 74.15) {
+  // 2. Sequential Entrance Part 1 (`72.45–74.25s`): ONLY Character condenses via Scene 1 Galaxy River on RIGHT!
+  if (t < 74.25) {
     renderAct3ToAct4CharacterGather(ctx, state);
     return;
   }
@@ -2449,7 +2553,7 @@ export function renderAct4StardustOffering(ctx, state) {
   const breatheY = Math.sin(t * 2.15) * 3.2 - pulse * 1.8;
 
   // ==========================================================================
-  // STAGE 4A (`74.15 – 77.68s`) — Character Settled FIRST -> Fingertip Wisps (`74.35s`) -> Eggplant SECOND (`74.60–75.45s`)!
+  // STAGE 4A (`74.25 – 77.68s`) — Character Settled FIRST -> Fingertip Wisps (`74.45s`) -> Eggplant SECOND (`74.65–75.45s`)!
   // ==========================================================================
   if (t < 77.68) {
     const palmAnchor = offerPose?.palmsAnchor || { x: -0.4109, y: -0.6131 };
@@ -2458,8 +2562,8 @@ export function renderAct4StardustOffering(ctx, state) {
       y: OFFER_RIGHT_Y + palmAnchor.y * OFFER_RIGHT_SCALE + breatheY,
     };
 
-    const wispLeadU = clamp((t - 74.35) / 0.65, 0, 1);
-    const conjureU = clamp((t - 74.60) / 0.85, 0, 1);
+    const wispLeadU = clamp((t - 74.45) / 0.55, 0, 1);
+    const conjureU = clamp((t - 74.65) / 0.80, 0, 1);
 
     if (wispLeadU > 0.005 || conjureU > 0.005) {
       const eggBob = Math.sin((t - 74.05) * 2.1) * 9;
