@@ -11,7 +11,7 @@ import { stampGlow } from './opticalDarkroom.js';
 import { getAct56PlateWindow } from './motifs/tactileAndKinematics.js';
 
 function isAnyPrintPlateActive(t) {
-  if ((t >= 3.98 && t <= 4.15) || (t >= 15.98 && t <= 16.15) || (t >= 68.39 && t <= 68.56)) {
+  if ((t >= 3.98 && t <= 4.15) || (t >= 15.98 && t <= 16.15)) {
     return true;
   }
   return Boolean(getAct56PlateWindow(t));
@@ -442,14 +442,15 @@ export function drawSpatialLyricAndMicroprint(ctx, state) {
   }
   const contentW = Math.max(engMetrics.width, cnWidth);
 
-  // Act IV Shots 1–3 (`74.00–83.15s`): foreground character occupies right half, so shift lyric center cleanly into left dark negative space (`w * 0.285`),
-  // then smoothly ease back to `w * 0.50` across `83.15–84.10s` for centered floating Shot 4 & Stage 4D kneeling condensation!
+  // Act IV (`74.00–82.75s`): foreground character occupies right half & fruit occupies left open space,
+  // so shift lyric center cleanly beneath the left fruit (`w * 0.272`),
+  // then smoothly ease back to dead-center `w * 0.50` across `82.75–83.90s` as praying Gemini glides to center!
   let lyricCenterX = w * 0.5;
-  if (t >= 74.00 && t < 83.15) {
-    lyricCenterX = w * 0.285;
-  } else if (t >= 83.15 && t < 84.10) {
-    const recenterP = easeInOutCubic(clamp((t - 83.15) / (84.10 - 83.15), 0, 1));
-    lyricCenterX = lerp(w * 0.285, w * 0.5, recenterP);
+  if (t >= 74.00 && t < 82.75) {
+    lyricCenterX = w * 0.272;
+  } else if (t >= 82.75 && t < 83.90) {
+    const recenterP = easeInOutCubic(clamp((t - 82.75) / (83.90 - 82.75), 0, 1));
+    lyricCenterX = lerp(w * 0.272, w * 0.5, recenterP);
   }
 
   // 极细光学托底光丝（1px 渐变，绝不使用黑色半透明矩形框）

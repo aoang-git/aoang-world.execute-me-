@@ -480,14 +480,15 @@ function computeCameraState(t, beat) {
   let targetY = 666;
   let orbitX = 0;
 
-  if (t < 89.30) {
-    // Tight/medium-close low shot anchored squarely on seated Female with generous floor band for lyrics
-    const p = smoothstep(88.82, 89.30, t);
+  if (t < 89.65) {
+    // Seamless top-to-bottom continuous camera tilt-down from Act IV's floating particle boots
+    // right onto kneeling physical neon Female Gemini!
+    const p = easeOutCubic(clamp((t - 88.82) / 0.83, 0, 1));
     zoom = lerp(1.48, 1.51, p);
-    targetY = lerp(672, 664, p);
+    targetY = lerp(-70, 664, p);
   } else if (t < 91.05) {
     // Intimate breathing push-in onto "F" (91.017s)
-    const p = smoothstep(89.30, 91.02, t);
+    const p = smoothstep(89.65, 91.02, t);
     const fPunch = t >= 91.00 ? Math.exp(-(t - 91.00) / 0.16) * 0.022 : 0;
     zoom = lerp(1.51, 1.56, p) + fPunch;
     targetY = lerp(664, 656, p);
@@ -1006,7 +1007,7 @@ function drawDarkroomDustMotes(ctx, w, h, t, neon, beat) {
  * Anti-exposition compliant: pure authentic neon ballast / relay / current telemetry, zero narration.
  */
 function drawNeonHardwareTelemetry(ctx, w, h, t, neon, cam) {
-  const fadeIn = smoothstep(88.85, 89.25, t);
+  const fadeIn = smoothstep(89.25, 89.70, t);
   const fadeOut = 1 - smoothstep(95.95, 96.24, t);
   const env = fadeIn * fadeOut;
   if (env <= 0.01) return;
