@@ -510,7 +510,7 @@ function drawMidnightRoomAndDesk(ctx, w, h, t, beat, lighting) {
  * 桌面左侧实验笔筒（内插精密起子、记号笔、探针、绘图笔与镊子，受屏外上方冷光与过驱反光照射）
  */
 function drawDeskPenHolder(ctx, x, y, lighting) {
-  const { warmSpill = 0, phosphorFlood = 0, lampFlicker = 1 } = lighting;
+  const { warmSpill = 0, phosphorFlood = 0, chromaSpill = 0, lampFlicker = 1 } = lighting;
   const coldMod = clamp((1 - warmSpill * 0.5) * lampFlicker, 0.16, 1);
   const rimCol = phosphorFlood > 0.35 ? '#B2FFD6' : '#A8D4FF';
   const rimAlpha = clamp(0.46 * coldMod + phosphorFlood * 0.30, 0.12, 0.85);
@@ -518,27 +518,38 @@ function drawDeskPenHolder(ctx, x, y, lighting) {
   ctx.save();
   ctx.translate(x, y);
 
-  // 向右下微倾的桌面投影
+  // 1. 向右下微倾的桌面投影
   ctx.fillStyle = 'rgba(2, 4, 9, 0.78)';
   ctx.beginPath();
   ctx.ellipse(18, 52, 68, 16, 0.04, 0, TAU);
   ctx.fill();
 
-  // 笔筒内部斜插的 6 支工程工具与笔（绘制在筒身前缘之后）
+  // 2. 笔筒深暗内腔与后缘金属滚边（绘制在笔杆之后，确保笔杆真实插在筒口内部！）
+  ctx.fillStyle = '#05080F';
+  ctx.beginPath();
+  ctx.ellipse(0, -52, 42, 9.5, 0, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = rgba(rimCol, rimAlpha * 0.62);
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.ellipse(0, -52, 42, 9.5, 0, Math.PI, TAU);
+  ctx.stroke();
+
+  // 3. 笔筒内部斜插的 5 支工程工具与笔（位于后缘之前、前壁之后，自然插入深暗筒腔内！）
   const tools = [
-    { x0: -24, y0: -48, angle: -0.24, len: 92, w: 6.5, body: '#1A2438', tip: '#9AC8FF', cap: '#2E4368' }, // 绘图铅笔
-    { x0: -13, y0: -50, angle: -0.11, len: 108, w: 7.5, body: '#1E2534', tip: '#C8D8EC', cap: '#38588A' }, // 精密起子
-    { x0: -2, y0: -51, angle: 0.03, len: 98, w: 8.5, body: '#141B29', tip: '#E8A84C', cap: '#283652' },  // 示波探针笔
-    { x0: 11, y0: -50, angle: 0.14, len: 114, w: 6.0, body: '#222A3A', tip: '#DCEAFF', cap: '#4B5E7E' },  // 金属标尺/镊子
-    { x0: 22, y0: -48, angle: 0.25, len: 86, w: 7.0, body: '#181F2E', tip: '#FF5C8D', cap: '#352642' },   // 记号笔
+    { x0: -20, y0: -48, angle: -0.22, len: 92, w: 6.5, body: '#1A2438', tip: '#9AC8FF', cap: '#2E4368' }, // 绘图铅笔
+    { x0: -10, y0: -47, angle: -0.10, len: 108, w: 7.5, body: '#1E2534', tip: '#C8D8EC', cap: '#38588A' }, // 精密起子
+    { x0: 0, y0: -46, angle: 0.03, len: 98, w: 8.5, body: '#141B29', tip: '#E8A84C', cap: '#283652' },     // 示波探针笔
+    { x0: 11, y0: -47, angle: 0.13, len: 114, w: 6.0, body: '#222A3A', tip: '#DCEAFF', cap: '#4B5E7E' },   // 金属标尺/镊子
+    { x0: 21, y0: -48, angle: 0.23, len: 86, w: 7.0, body: '#181F2E', tip: '#FF5C8D', cap: '#352642' },    // 记号笔
   ];
   for (const tl of tools) {
     ctx.save();
     ctx.translate(tl.x0, tl.y0);
     ctx.rotate(tl.angle);
-    // 笔杆主体
+    // 笔杆主体（向下延伸进筒身内部，由下方前壁遮挡）
     ctx.fillStyle = tl.body;
-    traceRoundedRect(ctx, -tl.w * 0.5, -tl.len, tl.w, tl.len + 16, 2);
+    traceRoundedRect(ctx, -tl.w * 0.5, -tl.len, tl.w, tl.len + 32, 2);
     ctx.fill();
     // 顶部笔帽/金属头
     ctx.fillStyle = tl.cap;
@@ -550,12 +561,12 @@ function drawDeskPenHolder(ctx, x, y, lighting) {
     ctx.lineWidth = 1.0;
     ctx.beginPath();
     ctx.moveTo(-tl.w * 0.5, -tl.len);
-    ctx.lineTo(-tl.w * 0.5, 10);
+    ctx.lineTo(-tl.w * 0.5, 20);
     ctx.stroke();
     ctx.restore();
   }
 
-  // 哑光深炭黑金属网纹笔筒本体
+  // 4. 哑光深炭黑金属网纹笔筒前壁本体（顶部沿前唇弧线闭合，真实遮挡插在筒内的笔杆下段！）
   const cupGrad = ctx.createLinearGradient(-44, -52, 46, 52);
   cupGrad.addColorStop(0.0, '#1C2536');
   cupGrad.addColorStop(0.32, '#111724');
@@ -563,10 +574,9 @@ function drawDeskPenHolder(ctx, x, y, lighting) {
   cupGrad.addColorStop(1.0, '#070A11');
   ctx.fillStyle = cupGrad;
   ctx.beginPath();
-  ctx.moveTo(-42, -52);
+  ctx.ellipse(0, -52, 42, 9.5, 0, 0, Math.PI, false); // 从右前缘经前唇最低点画到左前缘
   ctx.lineTo(-37, 46);
   ctx.quadraticCurveTo(0, 58, 37, 46);
-  ctx.lineTo(42, -52);
   ctx.closePath();
   ctx.fill();
 
@@ -587,18 +597,14 @@ function drawDeskPenHolder(ctx, x, y, lighting) {
   ctx.stroke();
   ctx.restore();
 
-  // 笔筒顶缘金属滚边与深暗内口
-  ctx.fillStyle = '#070A12';
+  // 5. 笔筒前缘金属滚边高光（仅描前半弧 0..π，清脆压在笔杆前方！）
+  ctx.strokeStyle = rgba(rimCol, rimAlpha * 0.98);
+  ctx.lineWidth = 1.7;
   ctx.beginPath();
-  ctx.ellipse(0, -52, 42, 9.5, 0, 0, TAU);
-  ctx.fill();
-  ctx.strokeStyle = rgba(rimCol, rimAlpha * 0.95);
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.ellipse(0, -52, 42, 9.5, 0, 0, TAU);
+  ctx.ellipse(0, -52, 42, 9.5, 0, 0, Math.PI, false);
   ctx.stroke();
 
-  // 左侧冷光轮廓高光 + 右侧来自示波器屏幕的微弱反光丝
+  // 左侧冷光轮廓高光 + 右侧来自示波器屏幕的实时色温反光丝
   ctx.strokeStyle = rgba(rimCol, rimAlpha * 0.72);
   ctx.lineWidth = 1.3;
   ctx.beginPath();
@@ -606,8 +612,9 @@ function drawDeskPenHolder(ctx, x, y, lighting) {
   ctx.lineTo(-36.5, 43);
   ctx.stroke();
 
-  const screenSideCol = phosphorFlood > 0.2 ? '#7CFFC0' : '#38F59A';
-  ctx.strokeStyle = rgba(screenSideCol, 0.24 + phosphorFlood * 0.35);
+  const screenSideCol =
+    chromaSpill > 0.15 ? '#FF5EB0' : phosphorFlood > 0.2 ? '#7CFFC0' : '#38F59A';
+  ctx.strokeStyle = rgba(screenSideCol, 0.24 + phosphorFlood * 0.35 + chromaSpill * 0.22);
   ctx.lineWidth = 1.2;
   ctx.beginPath();
   ctx.moveTo(40.5, -46);
