@@ -429,13 +429,13 @@ function drawMidnightRoomAndDesk(ctx, w, h, t, beat, lighting) {
   ctx.ellipse(890, 824, 510, 62, 0, 0, TAU);
   ctx.fill();
 
-  const amShadow = ctx.createRadialGradient(1614, 816, 40, 1614, 820, 260);
+  const amShadow = ctx.createRadialGradient(1660, 816, 40, 1660, 820, 260);
   amShadow.addColorStop(0.0, 'rgba(2, 3, 7, 0.88)');
   amShadow.addColorStop(0.7, 'rgba(2, 4, 9, 0.45)');
   amShadow.addColorStop(1.0, 'rgba(2, 4, 9, 0)');
   ctx.fillStyle = amShadow;
   ctx.beginPath();
-  ctx.ellipse(1614, 820, 240, 44, 0, 0, TAU);
+  ctx.ellipse(1660, 820, 240, 44, 0, 0, TAU);
   ctx.fill();
   ctx.restore();
 
@@ -783,12 +783,13 @@ function drawBenchtopAmmeter(ctx, cx, cy, t, beat, lighting) {
   ctx.lineWidth = 1.2;
   ctx.stroke();
 
-  // VFD 屏内微弱荧光基底泛光
+  // VFD 屏内微弱荧光基底泛光（克制亮度 ≤ 68%，严守 42% 焦点层级，绝不抢示波器主戏！）
+  const vfdDim = 0.68;
   if (powered > 0.1) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const vg = ctx.createRadialGradient(0, dy + dh * 0.48, 12, 0, dy + dh * 0.48, dw * 0.52);
-    vg.addColorStop(0.0, rgba(vfdCol, 0.14 * powered));
+    vg.addColorStop(0.0, rgba(vfdCol, 0.09 * powered * vfdDim));
     vg.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = vg;
     ctx.fillRect(dx + 2, dy + 2, dw - 4, dh - 4);
@@ -796,33 +797,33 @@ function drawBenchtopAmmeter(ctx, cx, cy, t, beat, lighting) {
 
     // 左上模式胶囊 (AC ~ / DC = / CLAMP!)
     traceRoundedRect(ctx, dx + 12, dy + 10, 68, 20, 3);
-    ctx.fillStyle = rgba(vfdCol, 0.18 * powered);
+    ctx.fillStyle = rgba(vfdCol, 0.12 * powered * vfdDim);
     ctx.fill();
-    ctx.strokeStyle = rgba(vfdCol, 0.72 * powered);
+    ctx.strokeStyle = rgba(vfdCol, 0.52 * powered * vfdDim);
     ctx.lineWidth = 1;
     ctx.stroke();
     ctx.font = `700 10px ${FONTS.mono}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = rgba(vfdCol, 0.95 * powered);
+    ctx.fillStyle = rgba(vfdCol, 0.78 * powered * vfdDim);
     ctx.fillText(modeTag, dx + 46, dy + 20.5);
 
     // 右上 4-WIRE / FILTER 指示字
     ctx.font = `600 9.5px ${FONTS.mono}`;
     ctx.textAlign = 'right';
-    ctx.fillStyle = rgba('#82A8B8', 0.65 * powered);
+    ctx.fillStyle = rgba('#82A8B8', 0.48 * powered * vfdDim);
     ctx.fillText(isDcStage ? 'FILT: RC_ON' : 'SENS: 10nA', dx + dw - 12, dy + 20);
 
-    // 硕大清晰高精度主数字读数
-    ctx.font = `700 42px ${FONTS.mono}`;
+    // 克制清晰高精度主数字读数
+    ctx.font = `700 34px ${FONTS.mono}`;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = rgba(vfdCol, 0.25 * powered);
+    ctx.fillStyle = rgba(vfdCol, 0.14 * powered * vfdDim);
     ctx.fillText(displayStr, dx + dw - 16, dy + 68);
     ctx.restore();
-    ctx.fillStyle = rgba(vfdCol, 0.96 * powered);
+    ctx.fillStyle = rgba(vfdCol, 0.76 * powered * vfdDim);
     ctx.fillText(displayStr, dx + dw - 16, dy + 68);
 
     // 底部 24 格实时电流水平条形刻度图 + 子状态字
@@ -834,14 +835,14 @@ function drawBenchtopAmmeter(ctx, cx, cy, t, beat, lighting) {
     for (let i = 0; i < segs; i++) {
       const sx = bx0 + (i / segs) * bw;
       const sw = bw / segs - 2.5;
-      ctx.fillStyle = i < litSegs ? rgba(i > 19 ? '#FF5E42' : vfdCol, 0.85 * powered) : rgba('#2A3C48', 0.35);
-      ctx.fillRect(sx, by0, sw, 6);
+      ctx.fillStyle = i < litSegs ? rgba(i > 19 ? '#FF5E42' : vfdCol, 0.62 * powered * vfdDim) : rgba('#2A3C48', 0.28);
+      ctx.fillRect(sx, by0, sw, 5);
     }
 
     ctx.font = `600 9.5px ${FONTS.mono}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'bottom';
-    ctx.fillStyle = rgba(vfdCol, 0.66 * powered);
+    ctx.fillStyle = rgba(vfdCol, 0.50 * powered * vfdDim);
     ctx.fillText(subStr, dx + 12, dy + dh - 6);
   }
 
@@ -1654,8 +1655,8 @@ export function renderLonelyWorkbench(ctx, state, opts = {}) {
   // 2. 垂落桌前的同轴 BNC 电缆
   drawDrapedCoaxCables(ctx, { cx: SCOPE_CX, cy: SCOPE_CY }, lighting);
 
-  // 3. 右侧台式高精度电流表（与示波器齐平落于桌面，实时联动电流状态）
-  drawBenchtopAmmeter(ctx, 1614, 632, t, beat, lighting);
+  // 3. 右侧台式高精度电流表（作为低存在感配角置于右侧，35s 推镜后自然边缘化！）
+  drawBenchtopAmmeter(ctx, 1660, 632, t, beat, lighting);
 
   // 4. 水平摆正台式示波器机箱 + 全自动自转旋钮 + 曲面 CRT 内容
   drawOscilloscopeChassis(ctx, t, beat, knobs, lighting, drawScreenContent);

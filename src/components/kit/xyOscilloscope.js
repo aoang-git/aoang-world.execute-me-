@@ -884,27 +884,19 @@ function renderPhase5And6SineTangents(ctx, rect, t, beat, alpha = 1) {
 }
 
 /**
- * 将 fisheye_crt_contours 的归一化 UV [0, 1] 映射到当前 CRT 屏幕矩形，
- * 并随镜头推进 (dollyP: 0 -> 1) 平滑收敛到与 1920x1080 全屏 cover 实图 0.00px 绝对一致！
+ * 将基于新原图洁净线稿提取的 fisheye_crt_contours (1024x542, 人物位于 nx ∈ [0.02..0.85])
+ * 精确映射入曲面 CRT 玻璃内框，令 42s 鬼影与 57.3–58.9s 示波描边与 59.40s 实图 1:1 同分镜严丝合缝！
  */
-function computeContourBoxInCrt(rect, dollyP, targetZoom = 3.05, aspect = 1024 / 542) {
+function computeContourBoxInCrt(rect, dollyP = 0) {
   const { cx, cy, w, h } = rect;
-  // 40.9s (dollyP=0): 舒适嵌在曲面 CRT 玻璃内框中（清晰可见整个弯曲屏框与面板）
-  const insetW = w * 0.94;
-  const insetH = insetW / aspect;
-
-  // 42.65s (dollyP=1): 精确对应 1920x1080 全屏 cover 绘制尺寸 (2040.44 x 1080) / targetZoom
-  const coverH = 1080 / targetZoom;
-  const coverW = coverH * aspect;
-
-  const boxW = lerp(insetW, coverW, dollyP);
-  const boxH = lerp(insetH, coverH, dollyP);
-  return {
-    x0: cx - boxW * 0.5,
-    y0: cy - boxH * 0.5,
-    boxW,
-    boxH,
-  };
+  // 人物区域占原图宽度约 84% (nx: 0.02..0.86，右侧 0.86..1.00 为示波器实体按钮框)
+  // 将 nx=0.435 对齐 CRT 屏幕中心 cx，boxH 占满 95% 屏高，保证与 59.40s 鱼眼实图完全同构！
+  const scaleFill = lerp(0.92, 0.99, dollyP);
+  const boxH = h * scaleFill;
+  const boxW = boxH * (1024 / 542);
+  const x0 = cx - 0.438 * boxW;
+  const y0 = cy - 0.50 * boxH;
+  return { x0, y0, boxW, boxH };
 }
 
 /**
@@ -1769,17 +1761,289 @@ function renderAnalogCrtSnowAndCollapse(ctx, rect, t, beat, alpha = 1) {
 }
 
 /**
+ * 将一条归一化折线映射到 CRT 屏幕坐标，支持音频微抖、微呼吸缩放、错切与连续弧长截断进度 (drawFrac ∈ [0, 1])
+ */
+function mapLineartPolyline(pts, box, rect, t, opts = {}) {
+  if (!pts || pts.length < 2) return null;
+  const { x0, y0, boxW, boxH } = box;
+  const { cx, cy } = rect;
+  const {
+    drawFrac = 1.0,
+    scaleMul = 1.0,
+    jitterAmp = 0.0,
+    shearX = 0.0,
+    seed = 7001,
+    offsetX = 0.0,
+    offsetY = 0.0,
+  } = opts;
+  if (drawFrac <= 0.001) return null;
+
+  const n = pts.length;
+  const maxFloat = clamp(drawFrac, 0, 1) * (n - 1);
+  const fullSegs = Math.floor(maxFloat);
+  const rem = maxFloat - fullSegs;
+
+  const mapPt = (nx, ny, idx) => {
+    const px = x0 + nx * boxW;
+    const py = y0 + ny * boxH;
+    const dx = (px - cx) * scaleMul + ((py - cy) / Math.max(1, boxH)) * shearX + offsetX;
+    const dy = (py - cy) * scaleMul + offsetY;
+    const jitX = jitterAmp > 0.05 ? rfNoise(t, idx, seed) * jitterAmp : 0;
+    const jitY = jitterAmp > 0.05 ? rfNoise(t, idx + 311, seed + 17) * jitterAmp * 0.8 : 0;
+    return { x: cx + dx + jitX, y: cy + dy + jitY };
+  };
+
+  const out = [];
+  for (let i = 0; i <= fullSegs; i++) {
+    out.push(mapPt(pts[i][0], pts[i][1], i));
+  }
+  if (rem > 0.001 && fullSegs < n - 1) {
+    const a = pts[fullSegs];
+    const b = pts[fullSegs + 1];
+    out.push(mapPt(lerp(a[0], b[0], rem), lerp(a[1], b[1], rem), fullSegs + 1));
+  }
+  return out.length >= 2 ? out : null;
+}
+
+/**
+ * 渲染原图同分镜洁净线稿示波器动画（一条直连外轮廓拉丝 -> 关键细节依次点亮 -> 音频复线振铃 -> H-Sync 水平切片撕裂！）
+ */
+function renderCleanLineartOscilloscope(ctx, rect, contours, t, beat, dollyP, alpha = 1) {
+  if (!contours || !Array.isArray(contours.strokes) || contours.strokes.length === 0 || alpha <= 0.01) return;
+  const { x, y, w, h } = rect;
+  const box = computeContourBoxInCrt(rect, dollyP);
+
+  const outerStroke = contours.strokes[0];
+  const detailStrokes = contours.strokes.slice(1);
+  const zoomComp = lerp(1.0, 1.48, dollyP);
+
+  // 时间分段 (57.30s -> 58.95s)：
+  //   - 57.30–57.92s: 一条直连外轮廓高速拉丝 (0 -> 100%)
+  //   - 57.88–58.38s: 洁净内部细节（刘海、星发饰、微笑、杏眼与双星瞳）依次连贯点亮！
+  //   - 58.34–58.66s: 音频法向振铃双/三复线 + Z 轴蛛丝跳线
+  //   - 58.64–58.95s: H-Sync 26 段水平切片失锁撕裂！
+  const outerDrawP = easeInOutCubic(clamp((t - 57.30) / 0.62, 0, 1));
+  const detailDrawP = easeOutCubic(clamp((t - 57.88) / 0.50, 0, 1));
+  const ringEnv = smoothstep(58.32, 58.48, t);
+  const hSyncTear = easeInOutCubic(smoothstep(58.64, 58.94, t));
+
+  const drumHit =
+    Math.exp(-Math.pow((t - 57.72) / 0.11, 2)) * 0.65 +
+    Math.exp(-Math.pow((t - 57.96) / 0.11, 2)) * 0.72 +
+    Math.exp(-Math.pow((t - 58.44) / 0.12, 2)) * 1.15 +
+    Math.exp(-Math.pow((t - 58.68) / 0.13, 2)) * 1.35;
+
+  const breath = 1.0 + Math.sin((t - 57.30) * 3.4) * 0.012 + (beat?.bass || 0) * 0.014;
+  const shear = smoothstep(58.36, 58.68, t) * Math.sin(t * 26.0) * 16.0;
+  const activeDetailFloat = detailDrawP * detailStrokes.length;
+  const fullDetails = Math.floor(activeDetailFloat);
+  const partialFrac = activeDetailFloat - fullDetails;
+
+  const drawFrameBundle = (sampleT, opts = {}) => {
+    const { ghostOnly = false, passAlpha = 1, scaleMul = 1, jit = 0, offX = 0, offY = 0, lwMul = 1 } = opts;
+    if (passAlpha <= 0.01) return null;
+    const oP = easeInOutCubic(clamp((sampleT - 57.30) / 0.62, 0, 1));
+    const dP = easeOutCubic(clamp((sampleT - 57.88) / 0.50, 0, 1));
+    const oPts = mapLineartPolyline(outerStroke.pts, box, rect, sampleT, {
+      drawFrac: oP,
+      scaleMul: breath * scaleMul,
+      jitterAmp: jit,
+      shearX: shear,
+      seed: 7103,
+      offsetX: offX,
+      offsetY: offY,
+    });
+    let beamHeadPt = null;
+
+    if (oPts) {
+      strokePhosphorPolyline(ctx, oPts, {
+        closed: false,
+        alpha: passAlpha,
+        widthScale: (1.06 * lwMul) / zoomComp,
+        haloColor: '#16C85E',
+        bodyColor: '#44FF94',
+        coreColor: '#F2FFF8',
+        ghostOnly,
+      });
+      if (oP < 0.999) beamHeadPt = oPts[oPts.length - 1];
+    }
+
+    if (dP > 0.005) {
+      const fCnt = Math.floor(dP * detailStrokes.length);
+      const pFrac = dP * detailStrokes.length - fCnt;
+      const limit = Math.min(detailStrokes.length, fCnt + (pFrac > 0.01 ? 1 : 0));
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      const drawBatch = (col, lw, a) => {
+        ctx.strokeStyle = rgba(col, a);
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        for (let i = 0; i < limit; i++) {
+          const st = detailStrokes[i];
+          const frac = i < fCnt ? 1.0 : pFrac;
+          const pts = mapLineartPolyline(st.pts, box, rect, sampleT, {
+            drawFrac: frac,
+            scaleMul: breath * scaleMul,
+            jitterAmp: jit * (st.kind === 'eye_star' ? 0.5 : 1.0),
+            shearX: shear,
+            seed: 7200 + i * 31,
+            offsetX: offX,
+            offsetY: offY,
+          });
+          if (!pts) continue;
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k].x, pts[k].y);
+          if (!ghostOnly && i === limit - 1 && oP >= 0.999 && dP < 0.999) {
+            beamHeadPt = pts[pts.length - 1];
+          }
+        }
+        ctx.stroke();
+      };
+
+      if (ghostOnly) {
+        drawBatch('#18C864', (2.6 * lwMul) / zoomComp, 0.55 * passAlpha);
+      } else {
+        drawBatch('#14B858', (5.4 * lwMul) / zoomComp, 0.26 * passAlpha);
+        drawBatch('#3EFF8E', (1.75 * lwMul) / zoomComp, 0.88 * passAlpha);
+        drawBatch('#EEFFF6', (0.78 * lwMul) / zoomComp, 0.86 * passAlpha);
+      }
+      ctx.restore();
+    }
+    return { oPts, beamHeadPt };
+  };
+
+  if (hSyncTear < 0.04) {
+    // 1. 2 阶 P31/P7 磷光余辉拖影（动态描边时留出丝滑电子束残影）
+    drawFrameBundle(t - 0.060, { ghostOnly: true, passAlpha: 0.16 * alpha });
+    drawFrameBundle(t - 0.026, { ghostOnly: true, passAlpha: 0.34 * alpha });
+
+    // 2. Stage B 音频法向振铃：踩鼓点弹出双层错位高压复线！
+    const vibAmp = (ringEnv * 3.8 + drumHit * 3.2) / zoomComp;
+    if (vibAmp > 0.65) {
+      drawFrameBundle(t, {
+        passAlpha: 0.44 * alpha,
+        scaleMul: 1.016,
+        jit: vibAmp * 1.15,
+        offX: Math.sin(t * 42) * vibAmp,
+        offY: Math.cos(t * 36) * vibAmp * 0.6,
+        lwMul: 0.78,
+      });
+      drawFrameBundle(t, {
+        passAlpha: 0.38 * alpha,
+        scaleMul: 0.985,
+        jit: vibAmp * 1.15,
+        offX: -Math.sin(t * 42) * vibAmp,
+        offY: -Math.cos(t * 36) * vibAmp * 0.6,
+        lwMul: 0.78,
+      });
+    }
+
+    // 3. 主体锋利亮绿 XY 电子束线稿（一条直连外轮廓 + 洁净内部细节）
+    const res = drawFrameBundle(t, { passAlpha: alpha, jit: vibAmp * 0.45 });
+
+    // 4. 炽白高速扫束光头 + 拐点过曝亮点 + Z 轴蛛丝跳线！
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    if (res?.oPts) {
+      // 外轮廓尖角转折处速度加权过曝亮点（猫耳尖、发饰星角、发梢）
+      const op = res.oPts;
+      for (let i = 1; i < op.length - 1; i++) {
+        const d2 = Math.hypot(op[i + 1].x - 2 * op[i].x + op[i - 1].x, op[i + 1].y - 2 * op[i].y + op[i - 1].y);
+        if (d2 > 4.2) {
+          const hot = clamp((d2 - 4.2) / 9.0, 0, 1) * alpha;
+          stampGlow(ctx, op[i].x, op[i].y, (7 + hot * 8) / zoomComp, '#58FFA8', 0.45 * hot, true);
+          ctx.fillStyle = rgba('#FFFFFF', 0.88 * hot);
+          ctx.beginPath();
+          ctx.arc(op[i].x, op[i].y, (1.3 + hot * 0.9) / zoomComp, 0, TAU);
+          ctx.fill();
+        }
+      }
+      // 轮廓完全描完后，光头继续沿外轮廓高速巡航飞驰！
+      let hp = res.beamHeadPt;
+      if (!hp && op.length > 2) {
+        const idx = Math.floor(((t * 2.2) % 1) * op.length);
+        hp = op[idx];
+      }
+      if (hp) {
+        stampGlow(ctx, hp.x, hp.y, (22 + drumHit * 10) / zoomComp, '#58FFA8', 0.88 * alpha, true);
+        stampGlow(ctx, hp.x, hp.y, 6.5 / zoomComp, '#FFFFFF', 0.98 * alpha, false);
+      }
+    }
+
+    // Z 轴消隐失效蛛丝跳线（内部细节连接处 & Stage B 鼓点跨屏飞线）
+    const jumpEnv = clamp(0.28 + ringEnv * 0.65 + drumHit * 0.5, 0, 1);
+    if (fullDetails >= 2 && jumpEnv > 0.15) {
+      const tick = Math.floor(t * 60);
+      ctx.strokeStyle = rgba('#6EFFB4', 0.24 * jumpEnv * alpha);
+      ctx.lineWidth = 0.65 / zoomComp;
+      ctx.beginPath();
+      const jCount = Math.min(8, Math.floor(2 + ringEnv * 6));
+      for (let j = 0; j < jCount; j++) {
+        const ia = Math.floor(hash1D(tick * 23 + j * 17, 8601) * Math.max(1, fullDetails));
+        const ib = (ia + 1) % Math.max(1, fullDetails);
+        const pa = detailStrokes[ia].pts[detailStrokes[ia].pts.length - 1];
+        const pb = detailStrokes[ib].pts[0];
+        ctx.moveTo(box.x0 + pa[0] * box.boxW, box.y0 + pa[1] * box.boxH);
+        ctx.lineTo(box.x0 + pb[0] * box.boxW, box.y0 + pb[1] * box.boxH);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else {
+    // 5. 58.64–58.95s: H-Sync 水平同步失锁！把洁净线稿横切成 26 道扫描条纹狂暴左右甩开撕裂！
+    const bands = 26;
+    const bandH = h / bands;
+    const tick = Math.floor(t * 60);
+
+    for (let b = 0; b < bands; b++) {
+      const by0 = y + b * bandH;
+      const dir = hash1D(tick * 19 + b * 41, 8713) > 0.5 ? 1 : -1;
+      const mag = (0.22 + 0.78 * hash1D(tick * 31 + b * 17, 8731)) * hSyncTear * w * 0.42;
+      const shiftX = dir * mag;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x - 12, by0, w + 24, bandH + 0.8);
+      ctx.clip();
+      ctx.translate(shiftX, 0);
+      drawFrameBundle(t, {
+        passAlpha: alpha * (1 - hSyncTear * 0.22),
+        jit: (4.5 / zoomComp) * hSyncTear,
+        lwMul: 1.0 + hSyncTear * 0.35,
+      });
+      ctx.restore();
+
+      if (hash1D(tick * 29 + b * 13, 8747) > 0.55) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = rgba('#7CFFC0', 0.34 * hSyncTear * alpha);
+        ctx.fillRect(x, by0, w, 1.3);
+        ctx.restore();
+      }
+    }
+  }
+
+  if (ringEnv > 0.05) {
+    drawRfArtifacts(ctx, rect, t, beat, clamp(ringEnv * 0.55 + hSyncTear * 0.85, 0, 1.2) * alpha);
+  }
+}
+
+/**
  * Stage 2C-4 & 2D-PreBreak (55.60 – 59.40s):
  *   - 55.60–57.32s: CH1 洋红 (#FF3E9D) + CH2 暖金 (#FFC94A) 双螺旋异色入侵 -> 急剧收束为单束翠绿电子枪
- *   - 57.32–58.30s (Stage A, f3439–f3498): 傅里叶谐波生长 (K: 3 -> 65) + Tektronix Bad-Apple 风格纯绿剪影 + 炽白光头 + 拐点过曝亮点 + 3 阶长余辉（严禁鱼眼底图剧透！）
- *   - 58.30–58.94s (Stage B, f3498–f3536): 音频法向振铃 3 层高压复线 + Z 轴蛛丝跳线 + H-Sync 水平切片撕裂！
- *   - 58.94–59.39s (Stage C, f3536–f3563): 0.45s 真空 — 模拟 CRT RF 雪花噪点 + V-Sync 滚屏黑带 -> 最后 4 帧垂直偏转压成一条炽白水平亮线，蓄爆 59.40s 全彩鱼眼硬切！
+ *   - 57.30–58.38s (Stage A, f3438–f3503): 原图同分镜洁净线稿——一条直连外轮廓拉丝 -> 刘海/发饰/微笑/双星瞳细节依次点亮（零绿底照片剧透、零碎线头！）
+ *   - 58.38–58.94s (Stage B, f3503–f3536): 音频法向振铃复线 + Z 轴蛛丝跳线 -> H-Sync 26 段水平切片失锁撕裂！
+ *   - 58.94–59.39s (Stage C, f3536–f3563): 0.45s 真空 — 256x176 精细模拟 CRT RF 雪花噪点 + V-Sync 滚屏黑带 -> 最后 4 帧垂直偏转压成一条炽白水平亮线！
  */
-function renderStage2C4AndSilenceFreeze(ctx, rect, silhouette, t, beat, dollyP, targetZoom, alpha = 1) {
+function renderStage2C4AndSilenceFreeze(ctx, rect, contours, t, beat, dollyP, targetZoom, alpha = 1) {
   if (alpha <= 0.01) return;
-  const { cx, cy, x, y, w, h } = rect;
+  const { cx, cy, w, h } = rect;
 
-  // 1. 55.60–57.42s: 洋红 + 暖金双螺旋 / 8 字谐振结（在 57.15–57.42s 向中心收束移交给绿光傅里叶剪影）
+  // 1. 55.60–57.42s: 洋红 + 暖金双螺旋 / 8 字谐振结（在 57.15–57.42s 向中心收束移交给绿光线稿描边）
   const helixFade = smoothstep(55.60, 55.92, t) * (1 - smoothstep(57.18, 57.44, t)) * alpha;
   if (helixFade > 0.01) {
     const dt = Math.max(0, t - 55.60);
@@ -1865,224 +2129,11 @@ function renderStage2C4AndSilenceFreeze(ctx, rect, silhouette, t, beat, dollyP, 
     ctx.restore();
   }
 
-  // 2. Stage A & B (57.30 – 58.95s, f3438–f3537): 纯正 Tektronix Bad-Apple 示波器傅里叶剪影 -> 音频法向振铃 -> H-Sync 水平撕裂！
-  if (t >= 57.28 && t < 58.96 && silhouette) {
-    const silIn = smoothstep(57.28, 57.46, t);
-    const silOut = 1 - smoothstep(58.90, 58.96, t);
-    const silA = silIn * silOut * alpha;
-
-    // 傅里叶谐波阶数平滑生长：3.0 (抽象圆环) -> 65.0 (锋利猫耳 + 呆毛 + 长发纯剪影)！
-    const growthP = easeInOutCubic(clamp((t - 57.32) / 0.76, 0, 1));
-    const nTerms = lerp(3.0, silhouette.coeffs.length, growthP);
-    const segs = 280;
-
-    // 音频重拍冲击 (57.72s / 57.96s / 58.44s / 58.68s)
-    const drumHit =
-      Math.exp(-Math.pow((t - 57.72) / 0.11, 2)) * 0.65 +
-      Math.exp(-Math.pow((t - 57.96) / 0.11, 2)) * 0.72 +
-      Math.exp(-Math.pow((t - 58.44) / 0.12, 2)) * 1.15 +
-      Math.exp(-Math.pow((t - 58.68) / 0.13, 2)) * 1.35;
-
-    // Stage B 音频法向振铃与 H-Sync 水平失锁撕裂进度
-    const ringEnv = smoothstep(58.26, 58.44, t);
-    const hSyncTear = easeInOutCubic(smoothstep(58.64, 58.94, t));
-    const zoomComp = lerp(1.0, 1.55, dollyP);
-
-    // A) Tektronix 示波器经典左右扫频边界竖线（呼应参考图质感！）
-    const railXOff = w * 0.335;
-    const railA = silA * (0.82 - hSyncTear * 0.35);
-    if (railA > 0.02) {
-      for (const side of [-1, 1]) {
-        const rx = cx + side * railXOff + (hSyncTear > 0.05 ? rfNoise(t, side * 13, 8401) * hSyncTear * 22 : 0);
-        const railPts = [
-          { x: rx, y: y + h * 0.04 },
-          { x: rx, y: y + h * 0.96 },
-        ];
-        strokePhosphorPolyline(ctx, railPts, {
-          alpha: railA * 0.85,
-          widthScale: 0.85 / zoomComp,
-          haloColor: '#12B854',
-          bodyColor: '#36FF86',
-          coreColor: '#DCFFEE',
-        });
-      }
-    }
-
-    // 姿态呼吸 + 微偏转 + 临近失控前 X/Y 错切拉扯
-    const evalAt = (st, extraOpts = {}) => {
-      const gp = easeInOutCubic(clamp((st - 57.32) / 0.76, 0, 1));
-      const nt = lerp(3.0, silhouette.coeffs.length, gp);
-      const breath = 1.0 + Math.sin((st - 57.32) * 3.8) * 0.018 + (beat?.bass || 0) * 0.022;
-      const tilt = Math.sin((st - 57.32) * 1.9) * 0.16;
-      const shear = smoothstep(58.38, 58.68, st) * Math.sin(st * 26.0) * 18.0;
-      return sampleFourierSilhouette(silhouette, nt, segs, rect, st, {
-        scaleMul: breath * (extraOpts.scaleMul ?? 1.0),
-        tiltX: tilt,
-        shearX: shear,
-        normalAmp: extraOpts.normalAmp ?? 0,
-        normalFreq: extraOpts.normalFreq ?? 20,
-        normalPhase: extraOpts.normalPhase ?? 0,
-      });
-    };
-
-    if (hSyncTear < 0.04) {
-      // B) 3 阶 P31/P7 长磷光余辉残影（让剪影具备厚重流动生命感）
-      for (const [lag, gA] of [
-        [0.095, 0.14],
-        [0.055, 0.25],
-        [0.025, 0.42],
-      ]) {
-        const gPts = evalAt(t - lag);
-        if (gPts) {
-          strokePhosphorPolyline(ctx, gPts, {
-            closed: true,
-            alpha: gA * silA,
-            widthScale: 0.95 / zoomComp,
-            haloColor: '#18C864',
-            ghostOnly: true,
-          });
-        }
-      }
-
-      // C) Stage B 音频法向调幅振铃：2~3 层错位高压复线颤动（类似 Tektronix 实拍轮廓重影！）
-      const normalAmp = (ringEnv * 5.2 + drumHit * 4.8) / zoomComp;
-      if (normalAmp > 0.6) {
-        for (const [layerMul, ph, lA] of [
-          [1.022, 0.9, 0.48],
-          [0.978, 2.5, 0.42],
-        ]) {
-          const vibPts = evalAt(t, {
-            scaleMul: layerMul,
-            normalAmp: normalAmp * 1.15,
-            normalFreq: 24,
-            normalPhase: ph,
-          });
-          if (vibPts) {
-            strokePhosphorPolyline(ctx, vibPts, {
-              closed: true,
-              alpha: lA * silA,
-              widthScale: 0.78 / zoomComp,
-              haloColor: '#1AE070',
-              bodyColor: '#58FFA0',
-              coreColor: '#E4FFF2',
-            });
-          }
-        }
-      }
-
-      // D) 主体锋利亮绿 XY 电子束轮廓
-      const mainPts = evalAt(t, { normalAmp: normalAmp * 0.55, normalFreq: 22 });
-      if (mainPts) {
-        strokePhosphorPolyline(ctx, mainPts, {
-          closed: true,
-          alpha: silA,
-          widthScale: 1.05 / zoomComp,
-          haloColor: '#16C85E',
-          bodyColor: '#3EFF8E',
-          coreColor: '#F0FFF7',
-        });
-
-        // E) 速度加权拐点炽白过曝亮点（猫耳尖、呆毛尖、发梢转折减速自动烫出亮斑！）
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        for (let i = 0; i < segs; i += 2) {
-          const pPrev = mainPts[(i - 2 + segs) % segs];
-          const pCurr = mainPts[i];
-          const pNext = mainPts[(i + 2) % segs];
-          const d2 = Math.hypot(pNext.x - 2 * pCurr.x + pPrev.x, pNext.y - 2 * pCurr.y + pPrev.y);
-          if (d2 > 2.4) {
-            const hot = clamp((d2 - 2.4) / 4.5, 0, 1) * silA;
-            stampGlow(ctx, pCurr.x, pCurr.y, (8 + hot * 9) / zoomComp, '#58FFA8', 0.45 * hot, true);
-            ctx.fillStyle = rgba('#FFFFFF', 0.88 * hot);
-            ctx.beginPath();
-            ctx.arc(pCurr.x, pCurr.y, (1.4 + hot * 1.1) / zoomComp, 0, TAU);
-            ctx.fill();
-          }
-        }
-
-        // F) 沿轮廓高速飞驰的炽白电子束扫束头 + 指数衰减热尾弧
-        const headIdx = Math.floor(((t * 2.55) % 1) * segs);
-        const tailLen = 38;
-        const tailPts = new Array(tailLen);
-        for (let k = 0; k < tailLen; k++) {
-          tailPts[k] = mainPts[(headIdx - k + segs) % segs];
-        }
-        strokePhosphorPolyline(ctx, tailPts, {
-          closed: false,
-          alpha: 0.95 * silA,
-          widthScale: 1.28 / zoomComp,
-          haloColor: '#66FFA8',
-          bodyColor: '#C8FFE0',
-          coreColor: '#FFFFFF',
-        });
-        const hp = mainPts[headIdx];
-        stampGlow(ctx, hp.x, hp.y, (22 + drumHit * 10) / zoomComp, '#58FFA8', 0.85 * silA, true);
-        stampGlow(ctx, hp.x, hp.y, 6.5 / zoomComp, '#FFFFFF', 0.98 * silA, false);
-
-        // G) Stage B Z 轴消隐失效“蛛丝跳线”（58.30s+ 鼓点触发高速跨屏飞线）
-        const retraceEnv = clamp(ringEnv * 0.75 + drumHit * 0.55, 0, 1);
-        if (retraceEnv > 0.12) {
-          const tick = Math.floor(t * 60);
-          const jumpCount = Math.floor(2 + retraceEnv * 7);
-          ctx.strokeStyle = rgba('#7EFFBC', 0.34 * retraceEnv * silA);
-          ctx.lineWidth = 0.7 / zoomComp;
-          ctx.beginPath();
-          for (let j = 0; j < jumpCount; j++) {
-            const idxA = Math.floor(hash1D(tick * 23 + j * 17, 8601) * segs);
-            const idxB = Math.floor(hash1D(tick * 37 + j * 29, 8623) * segs);
-            ctx.moveTo(mainPts[idxA].x, mainPts[idxA].y);
-            ctx.lineTo(mainPts[idxB].x, mainPts[idxB].y);
-          }
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
-    } else {
-      // H) 58.64–58.95s: H-Sync 水平同步失锁！把剪影横切成 26 道扫描条纹狂暴左右甩开撕裂！
-      const mainPts = evalAt(t, { normalAmp: 6.5 / zoomComp, normalFreq: 26 });
-      if (mainPts) {
-        const bands = 26;
-        const bandH = h / bands;
-        const tick = Math.floor(t * 60);
-
-        for (let b = 0; b < bands; b++) {
-          const by0 = y + b * bandH;
-          const dir = hash1D(tick * 19 + b * 41, 8713) > 0.5 ? 1 : -1;
-          const mag = (0.25 + 0.75 * hash1D(tick * 31 + b * 17, 8731)) * hSyncTear * w * 0.42;
-          const shiftX = dir * mag;
-
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(x - 12, by0, w + 24, bandH + 0.8);
-          ctx.clip();
-          ctx.translate(shiftX, 0);
-
-          strokePhosphorPolyline(ctx, mainPts, {
-            closed: true,
-            alpha: silA * (1 - hSyncTear * 0.25),
-            widthScale: (1.05 + hSyncTear * 0.45) / zoomComp,
-            haloColor: '#16C85E',
-            bodyColor: '#48FFA0',
-            coreColor: '#F0FFF7',
-          });
-          ctx.restore();
-
-          // 撕裂行之间闪出高压绿白横向拉丝条
-          if (hash1D(tick * 29 + b * 13, 8747) > 0.55) {
-            ctx.save();
-            ctx.globalCompositeOperation = 'lighter';
-            ctx.fillStyle = rgba('#7CFFC0', 0.36 * hSyncTear * silA);
-            ctx.fillRect(x, by0, w, 1.4);
-            ctx.restore();
-          }
-        }
-      }
-    }
-
-    // 58.30–58.94s 叠加递增射频尖峰伪影
-    if (ringEnv > 0.05) {
-      drawRfArtifacts(ctx, rect, t, beat, clamp(ringEnv * 0.55 + hSyncTear * 0.85, 0, 1.2) * silA);
-    }
+  // 2. Stage A & B (57.28 – 58.95s): 原图同分镜洁净线稿——一条直连外轮廓 -> 关键细节 -> 振铃与 H-Sync 撕裂！
+  if (t >= 57.28 && t < 58.96 && contours) {
+    const lineIn = smoothstep(57.28, 57.42, t);
+    const lineOut = 1 - smoothstep(58.90, 58.96, t);
+    renderCleanLineartOscilloscope(ctx, rect, contours, t, beat, dollyP, lineIn * lineOut * alpha);
   }
 
   // 3. Stage C (58.94 – 59.40s, f3536–f3564): 真实模拟 CRT RF 雪花噪点 + 滚屏同步黑带 -> 4 帧偏转塌缩炽白水平亮线！
@@ -2157,10 +2208,10 @@ export function drawOscilloscopeScreen(ctx, rect, state, opts = {}) {
     renderStage2C3ReverseTimebase(ctx, rect, t, beat, p2c3A);
   }
 
-  // 7. Stage 2C-4 & 2D-PreBreak (55.60 – 59.40s): 异色双螺旋 -> 傅里叶 Bad-Apple 纯绿剪影 -> 音频振铃 + H-Sync 撕裂 -> 模拟雪花 -> 偏转白线塌缩！
+  // 7. Stage 2C-4 & 2D-PreBreak (55.60 – 59.40s): 异色双螺旋 -> 原图同分镜一条直连线稿 -> 细节与振铃 -> H-Sync 撕裂 -> 模拟雪花 -> 偏转白线塌缩！
   const p2c4A = smoothstep(55.52, 55.72, t);
   if (p2c4A > 0.01) {
-    renderStage2C4AndSilenceFreeze(ctx, rect, silhouette, t, beat, dollyP, targetZoom, p2c4A);
+    renderStage2C4AndSilenceFreeze(ctx, rect, contours, t, beat, dollyP, targetZoom, p2c4A);
   }
 
   // 8. 轻质 CRT 水平荧光扫描线叠层（在 58.2s+ 贴屏推进时增强，无缝衔接 59.40s 全彩鱼眼 CRT）

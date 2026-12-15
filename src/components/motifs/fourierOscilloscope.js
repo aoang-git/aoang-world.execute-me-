@@ -24,28 +24,29 @@ const TARGET_CRT_ZOOM = 2.38;
  *   - 55.6–58.7s 加速推镜至 (bezelFocusX, bezelFocusY) 2.38x，让深黑边框与右排绿灯按钮稳居右缘，完美衔接 59.40s 新版示波器鱼眼实图！
  */
 function computeScene2Camera(w, h, t) {
-  const { crtWorldX, crtWorldY, bezelFocusX, bezelFocusY } = WORKBENCH_GEOM;
+  const { scopeCx, scopeCy, crtWorldX, crtWorldY, bezelFocusX, bezelFocusY } = WORKBENCH_GEOM;
   const stageCx = w * 0.5;
   const stageCy = h * 0.5;
 
-  const midFocusX = lerp(stageCx, crtWorldX, 0.38);
-  const midFocusY = lerp(stageCy, crtWorldY, 0.38);
+  // 35s 起镜头重心稳稳推向示波器本体，让右侧高精度电流表自然退居画外边缘不抢镜！
+  const scopeHeroX = scopeCx - 16;
+  const scopeHeroY = scopeCy + 4;
 
-  const leanFocusX = lerp(stageCx, crtWorldX, 0.56);
-  const leanFocusY = lerp(stageCy, crtWorldY, 0.56);
+  const leanFocusX = lerp(scopeHeroX, crtWorldX, 0.42);
+  const leanFocusY = lerp(scopeHeroY, crtWorldY, 0.35);
 
-  const bounceFocusX = stageCx + 28;
-  const bounceFocusY = stageCy + 2;
+  const bounceFocusX = scopeHeroX + 14;
+  const bounceFocusY = scopeHeroY;
 
-  // AC -> DC 阶段偏右取景：令示波器屏 + AC/DC 拨键 + 右侧高精度电流表共享核心舞台！
-  const panelFocusX = stageCx + 148;
-  const panelFocusY = stageCy + 4;
+  // AC -> DC 阶段聚焦示波器屏幕 + 示波器自身 AC/DC 拨键（电流表仅在最右缘隐约露出半边，绝不抢主戏！）
+  const panelFocusX = scopeCx + 18;
+  const panelFocusY = scopeCy + 2;
 
-  const dizzyFocusX = stageCx - 38;
-  const dizzyFocusY = stageCy - 2;
+  const dizzyFocusX = scopeCx - 42;
+  const dizzyFocusY = scopeCy - 2;
 
-  const revFocusX = stageCx - 28;
-  const revFocusY = stageCy + 10;
+  const revFocusX = scopeCx - 36;
+  const revFocusY = scopeCy + 8;
 
   // 1. 29.74–31.15s: 从全屏中心翠绿单点平滑拉远揭晓水平摆正的深夜实验台
   if (t < 31.15) {
@@ -59,7 +60,7 @@ function computeScene2Camera(w, h, t) {
     };
   }
 
-  // 2. 31.15–35.35s: 静谧深夜顶光定镜 + 极细微呼吸漂移
+  // 2. 31.15–35.35s: 静谧深夜实验台全景建立镜（完整交代左笔筒 + 示波器 + 右电流表空间布局）
   if (t < 35.35) {
     const dt = t - 31.15;
     const breathEnv = Math.sin(clamp(dt / 4.2, 0, 1) * Math.PI);
@@ -72,57 +73,57 @@ function computeScene2Camera(w, h, t) {
     };
   }
 
-  // 3. 35.35–39.80s: 催眠式缓慢前推 (1.00x -> 1.16x)
+  // 3. 35.35–39.80s: 向示波器平滑推镜 (1.00x -> 1.28x)，将右侧电流表自然边缘化、示波器牢牢占领画面绝对主体！
   if (t < 39.80) {
-    const p = smoothstep(35.35, 39.80, t);
+    const p = easeInOutCubic(smoothstep(35.35, 39.80, t));
     return {
-      camFocusX: lerp(stageCx, midFocusX, p),
-      camFocusY: lerp(stageCy, midFocusY, p),
-      camZoom: lerp(1.0, 1.16, p),
+      camFocusX: lerp(stageCx, scopeHeroX, p),
+      camFocusY: lerp(stageCy, scopeHeroY, p),
+      camZoom: lerp(1.0, 1.28, p),
       camRoll: 0.0,
       dollyP: 0,
     };
   }
 
-  // 4. 39.80–43.25s: Stage 2B 轻度前倾靠近 CRT (1.16x -> 1.24x)，保持外框与自转旋钮清晰可见！
+  // 4. 39.80–43.25s: Stage 2B 进一步推近示波器 (1.28x -> 1.38x)，右侧电流表已退至最右边缘！
   if (t < 43.25) {
     const p = easeInOutCubic(smoothstep(39.80, 43.25, t));
     return {
-      camFocusX: lerp(midFocusX, leanFocusX, p),
-      camFocusY: lerp(midFocusY, leanFocusY, p),
-      camZoom: lerp(1.16, 1.24, p),
-      camRoll: lerp(0.0, -0.018, p),
+      camFocusX: lerp(scopeHeroX, leanFocusX, p),
+      camFocusY: lerp(scopeHeroY, leanFocusY, p),
+      camZoom: lerp(1.28, 1.38, p),
+      camRoll: lerp(0.0, -0.016, p),
       dollyP: 0,
     };
   }
 
-  // 5. 43.25–44.51s: Stage 2B LIMITATIONS 限幅轨猛砸 -> 冲击微震并平滑弹回 (1.24x -> 1.06x)
+  // 5. 43.25–44.51s: Stage 2B LIMITATIONS 限幅轨猛砸 -> 冲击微震并轻度回弹 (1.38x -> 1.24x，仍牢牢以示波器为主体)
   if (t < 44.51) {
     const p = easeInOutCubic(smoothstep(43.25, 44.51, t));
     const impactRecoil = Math.exp(-Math.pow((t - 43.31) / 0.09, 2));
     return {
       camFocusX: lerp(leanFocusX, bounceFocusX, p),
       camFocusY: lerp(leanFocusY, bounceFocusY, p) + Math.sin(t * 78.0) * 4.5 * impactRecoil,
-      camZoom: lerp(1.24, 1.06, p) - impactRecoil * 0.025,
-      camRoll: lerp(-0.018, 0.0, p),
+      camZoom: lerp(1.38, 1.24, p) - impactRecoil * 0.025,
+      camRoll: lerp(-0.016, 0.0, p),
       dollyP: 0,
     };
   }
 
-  // 6. 44.51–48.30s: Stage 2C-1 右移取景，示波器屏幕 + AC/DC 键 + 右侧高精度电流表同框联动！
+  // 6. 44.51–48.30s: Stage 2C-1 示波器主体特写 (1.24x -> 1.30x)：CRT 屏幕 + 示波器自身 AC/DC 键居中，电流表退居右缘不抢镜！
   if (t < 48.30) {
     const p = easeInOutCubic(smoothstep(44.51, 45.85, t));
     const settle = smoothstep(45.85, 48.30, t);
     return {
       camFocusX: lerp(bounceFocusX, panelFocusX, p) + Math.sin((t - 44.51) * 0.9) * 3.0 * settle,
       camFocusY: lerp(bounceFocusY, panelFocusY, p),
-      camZoom: lerp(1.06, 1.12, smoothstep(44.51, 47.90, t)),
+      camZoom: lerp(1.24, 1.30, smoothstep(44.51, 47.90, t)),
       camRoll: 0.0,
       dollyP: 0,
     };
   }
 
-  // 7. 48.30–51.90s: Stage 2C-2 致盲磷光过驱 + 催眠荷兰角滚转 (±5.5°) + 鼓点呼吸推进 (1.12x -> 1.24x)
+  // 7. 48.30–51.90s: Stage 2C-2 致盲磷光过驱 + 催眠荷兰角滚转 (±5.5°) + 鼓点呼吸推进 (1.30x -> 1.38x)
   if (t < 51.90) {
     const p = easeInOutCubic(smoothstep(48.30, 51.90, t));
     const rollEnv = smoothstep(48.30, 48.92, t) * (1 - smoothstep(51.45, 51.90, t));
@@ -134,34 +135,34 @@ function computeScene2Camera(w, h, t) {
     return {
       camFocusX: lerp(panelFocusX, dizzyFocusX, p),
       camFocusY: lerp(panelFocusY, dizzyFocusY, p),
-      camZoom: lerp(1.12, 1.24, p) + kickZoom,
+      camZoom: lerp(1.30, 1.38, p) + kickZoom,
       camRoll: dutchRoll,
       dollyP: 0,
     };
   }
 
-  // 8. 51.90–55.60s: Stage 2C-3 逆向时基 A.D -> B.C 干脆切入微斜冷峻构图 (1.24x -> 1.26x)
+  // 8. 51.90–55.60s: Stage 2C-3 逆向时基 A.D -> B.C 干脆切入微斜冷峻构图 (1.38x -> 1.40x)
   if (t < 55.60) {
     const snapP = easeInOutCubic(smoothstep(51.90, 52.35, t));
     const driftP = smoothstep(52.35, 55.60, t);
     return {
       camFocusX: lerp(dizzyFocusX, revFocusX, snapP) - driftP * 8,
       camFocusY: lerp(dizzyFocusY, revFocusY, snapP) + Math.sin((t - 51.90) * 1.1) * 2.8,
-      camZoom: lerp(1.24, 1.26, driftP),
-      camRoll: lerp(0.0, 0.048, snapP),
+      camZoom: lerp(1.38, 1.40, driftP),
+      camRoll: lerp(0.0, 0.045, snapP),
       dollyP: 0,
     };
   }
 
-  // 9. 55.60–58.70s: Stage 2C-4 异色入侵 -> 推进贴近曲面 CRT 并保留右侧黑框与绿灯示波器按钮列 (1.26x -> 2.38x)
+  // 9. 55.60–58.70s: Stage 2C-4 异色入侵 -> 推进贴近曲面 CRT 并保留右侧黑框与绿灯示波器按钮列 (1.40x -> 2.38x)
   if (t < 58.70) {
     const dollyTotal = easeInOutCubic(smoothstep(55.60, 58.70, t));
     const dollyP = easeInOutCubic(smoothstep(57.20, 58.70, t));
     return {
       camFocusX: lerp(revFocusX - 8, bezelFocusX, dollyTotal),
       camFocusY: lerp(revFocusY, bezelFocusY, dollyTotal),
-      camZoom: lerp(1.26, TARGET_CRT_ZOOM, dollyTotal),
-      camRoll: lerp(0.048, -0.055, dollyTotal),
+      camZoom: lerp(1.40, TARGET_CRT_ZOOM, dollyTotal),
+      camRoll: lerp(0.045, -0.055, dollyTotal),
       dollyP,
     };
   }
