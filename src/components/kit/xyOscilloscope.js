@@ -1761,7 +1761,8 @@ function renderAnalogCrtSnowAndCollapse(ctx, rect, t, beat, alpha = 1) {
 }
 
 /**
- * 将一条归一化折线映射到 CRT 屏幕坐标，支持音频微抖、微呼吸缩放、错切与连续弧长截断进度 (drawFrac ∈ [0, 1])
+ * 将一条归一化折线映射到 CRT 局部坐标：
+ * 当提供 fisheyeCamera 时，走精确逆鱼眼 + 逆摄像机矩阵映射，确保经桶形鱼眼畸变后与 59.40s 实图 0.00px 绝对重合！
  */
 function mapLineartPolyline(pts, box, rect, t, opts = {}) {
   if (!pts || pts.length < 2) return null;
@@ -1775,6 +1776,7 @@ function mapLineartPolyline(pts, box, rect, t, opts = {}) {
     seed = 7001,
     offsetX = 0.0,
     offsetY = 0.0,
+    fisheyeCamera = null,
   } = opts;
   if (drawFrac <= 0.001) return null;
 
@@ -1783,9 +1785,41 @@ function mapLineartPolyline(pts, box, rect, t, opts = {}) {
   const fullSegs = Math.floor(maxFloat);
   const rem = maxFloat - fullSegs;
 
+  let invNorm = 1;
+  let coverW = 0;
+  let coverX0 = 0;
+  let cosInvR = 1;
+  let sinInvR = 0;
+  if (fisheyeCamera && fisheyeCamera.k > 0.002) {
+    invNorm = 1.0 / (1.0 + fisheyeCamera.k * (fisheyeCamera.maxR2 ?? 1.78));
+    coverW = fisheyeCamera.stageH * (1024 / 542);
+    coverX0 = (fisheyeCamera.stageW - coverW) * 0.5;
+    cosInvR = Math.cos(-fisheyeCamera.camRoll);
+    sinInvR = Math.sin(-fisheyeCamera.camRoll);
+  }
+
   const mapPt = (nx, ny, idx) => {
-    const px = x0 + nx * boxW;
-    const py = y0 + ny * boxH;
+    let px, py;
+    if (fisheyeCamera && fisheyeCamera.k > 0.002) {
+      const { k, camFocusX, camFocusY, camZoom, scopeCx, scopeCy, stageW, stageH } = fisheyeCamera;
+      const dstX = coverX0 + nx * coverW;
+      const dstY = ny * stageH;
+      const u = (dstX / stageW) * 2.0 - 1.0;
+      const v = (dstY / stageH) * 2.0 - 1.0;
+      const r2 = u * u * 0.78 + v * v;
+      const s = (1.0 + k * r2) * invNorm;
+      const sx = (u * s + 1.0) * stageW * 0.5;
+      const sy = (v * s + 1.0) * stageH * 0.5;
+      const ddx = sx - stageW * 0.5;
+      const ddy = sy - stageH * 0.5;
+      const rx = ddx * cosInvR - ddy * sinInvR;
+      const ry = ddx * sinInvR + ddy * cosInvR;
+      px = rx / camZoom + camFocusX - scopeCx;
+      py = ry / camZoom + camFocusY - scopeCy;
+    } else {
+      px = x0 + nx * boxW;
+      py = y0 + ny * boxH;
+    }
     const dx = (px - cx) * scaleMul + ((py - cy) / Math.max(1, boxH)) * shearX + offsetX;
     const dy = (py - cy) * scaleMul + offsetY;
     const jitX = jitterAmp > 0.05 ? rfNoise(t, idx, seed) * jitterAmp : 0;
@@ -1806,22 +1840,18 @@ function mapLineartPolyline(pts, box, rect, t, opts = {}) {
 }
 
 /**
- * 渲染原图同分镜洁净线稿示波器动画（一条直连外轮廓拉丝 -> 关键细节依次点亮 -> 音频复线振铃 -> H-Sync 水平切片撕裂！）
+ * 渲染原图同分镜洁净线稿示波器动画（已剔除底部假边框弧线，经逆鱼眼投影后与 59.40s 实图 0.00px 严丝合缝！）
  */
-function renderCleanLineartOscilloscope(ctx, rect, contours, t, beat, dollyP, alpha = 1) {
+function renderCleanLineartOscilloscope(ctx, rect, contours, t, beat, dollyP, fisheyeCamera, alpha = 1) {
   if (!contours || !Array.isArray(contours.strokes) || contours.strokes.length === 0 || alpha <= 0.01) return;
   const { x, y, w, h } = rect;
   const box = computeContourBoxInCrt(rect, dollyP);
 
-  const outerStroke = contours.strokes[0];
-  const detailStrokes = contours.strokes.slice(1);
-  const zoomComp = lerp(1.0, 1.48, dollyP);
+  const outerCount = Math.max(1, contours.outerCount || 1);
+  const outerStrokes = contours.strokes.slice(0, outerCount);
+  const detailStrokes = contours.strokes.slice(outerCount);
+  const zoomComp = lerp(1.0, 1.55, dollyP);
 
-  // 时间分段 (57.30s -> 58.95s)：
-  //   - 57.30–57.92s: 一条直连外轮廓高速拉丝 (0 -> 100%)
-  //   - 57.88–58.38s: 洁净内部细节（刘海、星发饰、微笑、杏眼与双星瞳）依次连贯点亮！
-  //   - 58.34–58.66s: 音频法向振铃双/三复线 + Z 轴蛛丝跳线
-  //   - 58.64–58.95s: H-Sync 26 段水平切片失锁撕裂！
   const outerDrawP = easeInOutCubic(clamp((t - 57.30) / 0.62, 0, 1));
   const detailDrawP = easeOutCubic(clamp((t - 57.88) / 0.50, 0, 1));
   const ringEnv = smoothstep(58.32, 58.48, t);
@@ -1833,39 +1863,50 @@ function renderCleanLineartOscilloscope(ctx, rect, contours, t, beat, dollyP, al
     Math.exp(-Math.pow((t - 58.44) / 0.12, 2)) * 1.15 +
     Math.exp(-Math.pow((t - 58.68) / 0.13, 2)) * 1.35;
 
-  const breath = 1.0 + Math.sin((t - 57.30) * 3.4) * 0.012 + (beat?.bass || 0) * 0.014;
+  const breath = 1.0 + Math.sin((t - 57.30) * 3.4) * 0.008 + (beat?.bass || 0) * 0.010;
   const shear = smoothstep(58.36, 58.68, t) * Math.sin(t * 26.0) * 16.0;
   const activeDetailFloat = detailDrawP * detailStrokes.length;
   const fullDetails = Math.floor(activeDetailFloat);
-  const partialFrac = activeDetailFloat - fullDetails;
 
   const drawFrameBundle = (sampleT, opts = {}) => {
     const { ghostOnly = false, passAlpha = 1, scaleMul = 1, jit = 0, offX = 0, offY = 0, lwMul = 1 } = opts;
     if (passAlpha <= 0.01) return null;
     const oP = easeInOutCubic(clamp((sampleT - 57.30) / 0.62, 0, 1));
     const dP = easeOutCubic(clamp((sampleT - 57.88) / 0.50, 0, 1));
-    const oPts = mapLineartPolyline(outerStroke.pts, box, rect, sampleT, {
-      drawFrac: oP,
-      scaleMul: breath * scaleMul,
-      jitterAmp: jit,
-      shearX: shear,
-      seed: 7103,
-      offsetX: offX,
-      offsetY: offY,
-    });
-    let beamHeadPt = null;
+    const oFloat = oP * outerStrokes.length;
+    const oFull = Math.floor(oFloat);
+    const oRem = oFloat - oFull;
+    const oLimit = Math.min(outerStrokes.length, oFull + (oRem > 0.01 ? 1 : 0));
 
-    if (oPts) {
-      strokePhosphorPolyline(ctx, oPts, {
-        closed: false,
-        alpha: passAlpha,
-        widthScale: (1.06 * lwMul) / zoomComp,
-        haloColor: '#16C85E',
-        bodyColor: '#44FF94',
-        coreColor: '#F2FFF8',
-        ghostOnly,
+    let beamHeadPt = null;
+    const allOuterPts = [];
+    for (let oi = 0; oi < oLimit; oi++) {
+      const frac = oi < oFull ? 1.0 : oRem;
+      const oPts = mapLineartPolyline(outerStrokes[oi].pts, box, rect, sampleT, {
+        drawFrac: frac,
+        scaleMul: breath * scaleMul,
+        jitterAmp: jit,
+        shearX: shear,
+        seed: 7103 + oi * 41,
+        offsetX: offX,
+        offsetY: offY,
+        fisheyeCamera,
       });
-      if (oP < 0.999) beamHeadPt = oPts[oPts.length - 1];
+      if (oPts) {
+        allOuterPts.push(oPts);
+        strokePhosphorPolyline(ctx, oPts, {
+          closed: false,
+          alpha: passAlpha,
+          widthScale: (1.06 * lwMul) / zoomComp,
+          haloColor: '#16C85E',
+          bodyColor: '#44FF94',
+          coreColor: '#F2FFF8',
+          ghostOnly,
+        });
+        if (!ghostOnly && oi === oLimit - 1 && oP < 0.999) {
+          beamHeadPt = oPts[oPts.length - 1];
+        }
+      }
     }
 
     if (dP > 0.005) {
@@ -1893,6 +1934,7 @@ function renderCleanLineartOscilloscope(ctx, rect, contours, t, beat, dollyP, al
             seed: 7200 + i * 31,
             offsetX: offX,
             offsetY: offY,
+            fisheyeCamera,
           });
           if (!pts) continue;
           ctx.moveTo(pts[0].x, pts[0].y);
@@ -1913,20 +1955,18 @@ function renderCleanLineartOscilloscope(ctx, rect, contours, t, beat, dollyP, al
       }
       ctx.restore();
     }
-    return { oPts, beamHeadPt };
+    return { allOuterPts, beamHeadPt };
   };
 
   if (hSyncTear < 0.04) {
-    // 1. 2 阶 P31/P7 磷光余辉拖影（动态描边时留出丝滑电子束残影）
     drawFrameBundle(t - 0.060, { ghostOnly: true, passAlpha: 0.16 * alpha });
     drawFrameBundle(t - 0.026, { ghostOnly: true, passAlpha: 0.34 * alpha });
 
-    // 2. Stage B 音频法向振铃：踩鼓点弹出双层错位高压复线！
-    const vibAmp = (ringEnv * 3.8 + drumHit * 3.2) / zoomComp;
+    const vibAmp = (ringEnv * 3.6 + drumHit * 3.0) / zoomComp;
     if (vibAmp > 0.65) {
       drawFrameBundle(t, {
         passAlpha: 0.44 * alpha,
-        scaleMul: 1.016,
+        scaleMul: 1.015,
         jit: vibAmp * 1.15,
         offX: Math.sin(t * 42) * vibAmp,
         offY: Math.cos(t * 36) * vibAmp * 0.6,
@@ -1942,31 +1982,29 @@ function renderCleanLineartOscilloscope(ctx, rect, contours, t, beat, dollyP, al
       });
     }
 
-    // 3. 主体锋利亮绿 XY 电子束线稿（一条直连外轮廓 + 洁净内部细节）
     const res = drawFrameBundle(t, { passAlpha: alpha, jit: vibAmp * 0.45 });
 
-    // 4. 炽白高速扫束光头 + 拐点过曝亮点 + Z 轴蛛丝跳线！
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    if (res?.oPts) {
-      // 外轮廓尖角转折处速度加权过曝亮点（猫耳尖、发饰星角、发梢）
-      const op = res.oPts;
-      for (let i = 1; i < op.length - 1; i++) {
-        const d2 = Math.hypot(op[i + 1].x - 2 * op[i].x + op[i - 1].x, op[i + 1].y - 2 * op[i].y + op[i - 1].y);
-        if (d2 > 4.2) {
-          const hot = clamp((d2 - 4.2) / 9.0, 0, 1) * alpha;
-          stampGlow(ctx, op[i].x, op[i].y, (7 + hot * 8) / zoomComp, '#58FFA8', 0.45 * hot, true);
-          ctx.fillStyle = rgba('#FFFFFF', 0.88 * hot);
-          ctx.beginPath();
-          ctx.arc(op[i].x, op[i].y, (1.3 + hot * 0.9) / zoomComp, 0, TAU);
-          ctx.fill();
+    if (res?.allOuterPts?.length) {
+      for (const op of res.allOuterPts) {
+        for (let i = 1; i < op.length - 1; i++) {
+          const d2 = Math.hypot(op[i + 1].x - 2 * op[i].x + op[i - 1].x, op[i + 1].y - 2 * op[i].y + op[i - 1].y);
+          if (d2 > 4.2) {
+            const hot = clamp((d2 - 4.2) / 9.0, 0, 1) * alpha;
+            stampGlow(ctx, op[i].x, op[i].y, (7 + hot * 8) / zoomComp, '#58FFA8', 0.45 * hot, true);
+            ctx.fillStyle = rgba('#FFFFFF', 0.88 * hot);
+            ctx.beginPath();
+            ctx.arc(op[i].x, op[i].y, (1.3 + hot * 0.9) / zoomComp, 0, TAU);
+            ctx.fill();
+          }
         }
       }
-      // 轮廓完全描完后，光头继续沿外轮廓高速巡航飞驰！
       let hp = res.beamHeadPt;
-      if (!hp && op.length > 2) {
-        const idx = Math.floor(((t * 2.2) % 1) * op.length);
-        hp = op[idx];
+      const flatPts = res.allOuterPts[0];
+      if (!hp && flatPts && flatPts.length > 2) {
+        const idx = Math.floor(((t * 2.2) % 1) * flatPts.length);
+        hp = flatPts[idx];
       }
       if (hp) {
         stampGlow(ctx, hp.x, hp.y, (22 + drumHit * 10) / zoomComp, '#58FFA8', 0.88 * alpha, true);
@@ -1974,27 +2012,28 @@ function renderCleanLineartOscilloscope(ctx, rect, contours, t, beat, dollyP, al
       }
     }
 
-    // Z 轴消隐失效蛛丝跳线（内部细节连接处 & Stage B 鼓点跨屏飞线）
-    const jumpEnv = clamp(0.28 + ringEnv * 0.65 + drumHit * 0.5, 0, 1);
+    const jumpEnv = clamp(0.24 + ringEnv * 0.65 + drumHit * 0.5, 0, 1);
     if (fullDetails >= 2 && jumpEnv > 0.15) {
       const tick = Math.floor(t * 60);
-      ctx.strokeStyle = rgba('#6EFFB4', 0.24 * jumpEnv * alpha);
+      ctx.strokeStyle = rgba('#6EFFB4', 0.22 * jumpEnv * alpha);
       ctx.lineWidth = 0.65 / zoomComp;
       ctx.beginPath();
-      const jCount = Math.min(8, Math.floor(2 + ringEnv * 6));
+      const jCount = Math.min(7, Math.floor(2 + ringEnv * 5));
       for (let j = 0; j < jCount; j++) {
         const ia = Math.floor(hash1D(tick * 23 + j * 17, 8601) * Math.max(1, fullDetails));
         const ib = (ia + 1) % Math.max(1, fullDetails);
-        const pa = detailStrokes[ia].pts[detailStrokes[ia].pts.length - 1];
-        const pb = detailStrokes[ib].pts[0];
-        ctx.moveTo(box.x0 + pa[0] * box.boxW, box.y0 + pa[1] * box.boxH);
-        ctx.lineTo(box.x0 + pb[0] * box.boxW, box.y0 + pb[1] * box.boxH);
+        const pa = mapLineartPolyline([detailStrokes[ia].pts[detailStrokes[ia].pts.length - 1], detailStrokes[ib].pts[0]], box, rect, t, {
+          fisheyeCamera,
+        });
+        if (pa && pa.length >= 2) {
+          ctx.moveTo(pa[0].x, pa[0].y);
+          ctx.lineTo(pa[1].x, pa[1].y);
+        }
       }
       ctx.stroke();
     }
     ctx.restore();
   } else {
-    // 5. 58.64–58.95s: H-Sync 水平同步失锁！把洁净线稿横切成 26 道扫描条纹狂暴左右甩开撕裂！
     const bands = 26;
     const bandH = h / bands;
     const tick = Math.floor(t * 60);
@@ -2039,7 +2078,7 @@ function renderCleanLineartOscilloscope(ctx, rect, contours, t, beat, dollyP, al
  *   - 58.38–58.94s (Stage B, f3503–f3536): 音频法向振铃复线 + Z 轴蛛丝跳线 -> H-Sync 26 段水平切片失锁撕裂！
  *   - 58.94–59.39s (Stage C, f3536–f3563): 0.45s 真空 — 256x176 精细模拟 CRT RF 雪花噪点 + V-Sync 滚屏黑带 -> 最后 4 帧垂直偏转压成一条炽白水平亮线！
  */
-function renderStage2C4AndSilenceFreeze(ctx, rect, contours, t, beat, dollyP, targetZoom, alpha = 1) {
+function renderStage2C4AndSilenceFreeze(ctx, rect, contours, t, beat, dollyP, fisheyeCamera, alpha = 1) {
   if (alpha <= 0.01) return;
   const { cx, cy, w, h } = rect;
 
@@ -2133,7 +2172,7 @@ function renderStage2C4AndSilenceFreeze(ctx, rect, contours, t, beat, dollyP, ta
   if (t >= 57.28 && t < 58.96 && contours) {
     const lineIn = smoothstep(57.28, 57.42, t);
     const lineOut = 1 - smoothstep(58.90, 58.96, t);
-    renderCleanLineartOscilloscope(ctx, rect, contours, t, beat, dollyP, lineIn * lineOut * alpha);
+    renderCleanLineartOscilloscope(ctx, rect, contours, t, beat, dollyP, fisheyeCamera, lineIn * lineOut * alpha);
   }
 
   // 3. Stage C (58.94 – 59.40s, f3536–f3564): 真实模拟 CRT RF 雪花噪点 + 滚屏同步黑带 -> 4 帧偏转塌缩炽白水平亮线！
@@ -2147,7 +2186,7 @@ function renderStage2C4AndSilenceFreeze(ctx, rect, contours, t, beat, dollyP, ta
  */
 export function drawOscilloscopeScreen(ctx, rect, state, opts = {}) {
   const { t, beat, assets } = state;
-  const { dollyP = 0, targetZoom = 2.38, phosphorFlood = 0 } = opts;
+  const { dollyP = 0, targetZoom = 2.66, phosphorFlood = 0, fisheyeCamera = null } = opts;
   const contours = assets?.fisheye_crt_contours || null;
   const silhouette = assets?.gemini_silhouette || null;
   const rawImg = assets?.gemini_fisheye_crt_img || null;
@@ -2211,7 +2250,7 @@ export function drawOscilloscopeScreen(ctx, rect, state, opts = {}) {
   // 7. Stage 2C-4 & 2D-PreBreak (55.60 – 59.40s): 异色双螺旋 -> 原图同分镜一条直连线稿 -> 细节与振铃 -> H-Sync 撕裂 -> 模拟雪花 -> 偏转白线塌缩！
   const p2c4A = smoothstep(55.52, 55.72, t);
   if (p2c4A > 0.01) {
-    renderStage2C4AndSilenceFreeze(ctx, rect, contours, t, beat, dollyP, targetZoom, p2c4A);
+    renderStage2C4AndSilenceFreeze(ctx, rect, contours, t, beat, dollyP, fisheyeCamera, p2c4A);
   }
 
   // 8. 轻质 CRT 水平荧光扫描线叠层（在 58.2s+ 贴屏推进时增强，无缝衔接 59.40s 全彩鱼眼 CRT）

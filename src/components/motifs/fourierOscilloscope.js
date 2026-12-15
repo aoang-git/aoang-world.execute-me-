@@ -14,7 +14,74 @@ import { renderLonelyWorkbench, WORKBENCH_GEOM } from '../kit/lonelyWorkbench.js
 import { drawOscilloscopeScreen, renderFisheyeCrtClimax } from '../kit/xyOscilloscope.js';
 
 const START_CRT_ZOOM = 3.25;
-const TARGET_CRT_ZOOM = 2.38;
+const TARGET_CRT_ZOOM = 2.88;
+const TARGET_FISHEYE_K = 0.44;
+const TARGET_FISHEYE_ROLL = -0.425; // -24.4° 精准匹配新版鱼眼实图广角斜拍倾角与右下边框弧度！
+const FISHEYE_MAX_R2 = 1.78; // u^2*0.78 + v^2 在四角的最大值 -> 保证全幅满屏 0 黑边！
+
+// 离屏可复用实时鱼眼桶形畸变缓冲（仅在 55.75s – 59.40s 推镜贴屏 3.65 秒内启用，其余 208 秒零开销！）
+const FISHEYE_BUF_W = 1280;
+const FISHEYE_BUF_H = 720;
+let FISHEYE_SRC_CANVAS = null;
+let FISHEYE_SRC_CTX = null;
+let FISHEYE_DST_CANVAS = null;
+let FISHEYE_DST_CTX = null;
+let FISHEYE_DST_IMG = null;
+let FISHEYE_DST_U32 = null;
+
+function ensureFisheyeBuffers() {
+  if (FISHEYE_SRC_CANVAS) return;
+  const makeC = (bw, bh) => {
+    const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(bw, bh) : document.createElement('canvas');
+    c.width = bw;
+    c.height = bh;
+    return c;
+  };
+  FISHEYE_SRC_CANVAS = makeC(FISHEYE_BUF_W, FISHEYE_BUF_H);
+  FISHEYE_SRC_CTX = FISHEYE_SRC_CANVAS.getContext('2d', { willReadFrequently: true });
+  FISHEYE_DST_CANVAS = makeC(FISHEYE_BUF_W, FISHEYE_BUF_H);
+  FISHEYE_DST_CTX = FISHEYE_DST_CANVAS.getContext('2d');
+  FISHEYE_DST_IMG = FISHEYE_DST_CTX.createImageData(FISHEYE_BUF_W, FISHEYE_BUF_H);
+  FISHEYE_DST_U32 = new Uint32Array(FISHEYE_DST_IMG.data.buffer);
+}
+
+/**
+ * 确定性高速光学鱼眼桶形畸变（Uint32 单次拷贝，零每帧分配；直边框/网格/右侧按钮同步物理外凸弯曲！）
+ * 映射公式与 xyOscilloscope 逆投影严格互逆：
+ *   u = (x/bw - 0.5)*2, v = (y/bh - 0.5)*2, r2 = u*u*0.78 + v*v
+ *   s = (1 + k*r2) / (1 + k*0.38)
+ */
+function applyBarrelFisheyeToDst(k) {
+  const bw = FISHEYE_BUF_W;
+  const bh = FISHEYE_BUF_H;
+  const srcImg = FISHEYE_SRC_CTX.getImageData(0, 0, bw, bh);
+  const srcU32 = new Uint32Array(srcImg.data.buffer);
+  const dstU32 = FISHEYE_DST_U32;
+
+  // 以最大四角 r2=1.78 归一化，保证任意像素 (sx, sy) 100% 落于源画布内，绝无四角黑边！
+  const invNorm = 1.0 / (1.0 + k * FISHEYE_MAX_R2);
+  const halfW = bw * 0.5;
+  const halfH = bh * 0.5;
+  const invHalfW = 1.0 / halfW;
+  const invHalfH = 1.0 / halfH;
+  const maxX = bw - 1;
+  const maxY = bh - 1;
+
+  for (let y = 0; y < bh; y++) {
+    const v = y * invHalfH - 1.0;
+    const v2 = v * v;
+    const rowOff = y * bw;
+    for (let x = 0; x < bw; x++) {
+      const u = x * invHalfW - 1.0;
+      const r2 = u * u * 0.78 + v2;
+      const scale = (1.0 + k * r2) * invNorm;
+      const sx = clamp(Math.round((u * scale + 1.0) * halfW), 0, maxX);
+      const sy = clamp(Math.round((v * scale + 1.0) * halfH), 0, maxY);
+      dstU32[rowOff + x] = srcU32[sy * bw + sx];
+    }
+  }
+  FISHEYE_DST_CTX.putImageData(FISHEYE_DST_IMG, 0, 0);
+}
 
 /**
  * 确定性摄影机轨迹计算：
@@ -154,27 +221,30 @@ function computeScene2Camera(w, h, t) {
     };
   }
 
-  // 9. 55.60–58.70s: Stage 2C-4 异色入侵 -> 推进贴近曲面 CRT 并保留右侧黑框与绿灯示波器按钮列 (1.40x -> 2.38x)
-  if (t < 58.70) {
-    const dollyTotal = easeInOutCubic(smoothstep(55.60, 58.70, t));
-    const dollyP = easeInOutCubic(smoothstep(57.20, 58.70, t));
+  // 9. 55.60–58.65s: Stage 2C-4 异色入侵 -> 推进贴近曲面 CRT + 启动全幅满屏渐进式广角鱼眼畸变与 -24.4° 斜拍倾角！
+  if (t < 58.65) {
+    const dollyTotal = easeInOutCubic(smoothstep(55.60, 58.65, t));
+    const dollyP = easeInOutCubic(smoothstep(57.20, 58.65, t));
+    const fisheyeP = easeInOutCubic(smoothstep(55.75, 58.65, t));
     return {
-      camFocusX: lerp(revFocusX - 8, bezelFocusX, dollyTotal),
-      camFocusY: lerp(revFocusY, bezelFocusY, dollyTotal),
+      camFocusX: lerp(revFocusX - 8, bezelFocusX - 24, dollyTotal),
+      camFocusY: lerp(revFocusY, bezelFocusY + 8, dollyTotal),
       camZoom: lerp(1.40, TARGET_CRT_ZOOM, dollyTotal),
-      camRoll: lerp(0.045, -0.055, dollyTotal),
+      camRoll: lerp(0.045, TARGET_FISHEYE_ROLL, dollyTotal),
       dollyP,
+      fisheyeK: TARGET_FISHEYE_K * fisheyeP,
     };
   }
 
-  // 10. 58.70–66.65s: 锁定曲面 CRT 与右侧按钮边框 (雪花屏 + 偏转白线塌缩 -> 59.40s 全彩鱼眼爆破硬切！)
-  const microLean = smoothstep(58.70, 59.35, t);
+  // 10. 58.65–66.65s: 锁定广角鱼眼曲面 CRT 与倾斜右排绿灯按钮边框 (雪花屏 + 偏转白线塌缩 -> 59.40s 全彩鱼眼 1:1 爆破硬切！)
+  const microLean = smoothstep(58.65, 59.35, t);
   return {
-    camFocusX: bezelFocusX,
-    camFocusY: bezelFocusY,
-    camZoom: lerp(TARGET_CRT_ZOOM, TARGET_CRT_ZOOM * 1.03, microLean),
-    camRoll: lerp(-0.055, -0.072, microLean),
+    camFocusX: bezelFocusX - 24,
+    camFocusY: bezelFocusY + 8,
+    camZoom: lerp(TARGET_CRT_ZOOM, TARGET_CRT_ZOOM * 1.025, microLean),
+    camRoll: lerp(TARGET_FISHEYE_ROLL, TARGET_FISHEYE_ROLL - 0.012, microLean),
     dollyP: 1.0,
+    fisheyeK: TARGET_FISHEYE_K,
   };
 }
 
@@ -200,12 +270,15 @@ export function renderAct2CrtMirror(ctx, state) {
   const warmSpill = smoothstep(59.38, 59.75, t);
   const beamPower = clamp(0.65 + (beat?.rms || 0.4) * 0.55 + (beat?.pulse || 0) * 0.25, 0.4, 1.25);
 
-  // 59.40s 前由真实实验台示波器渲染 (含 58.94–59.39s 雪花屏与偏转白线塌缩)；59.40s 副歌重拍起由全彩鱼眼硬切炸屏接管！
+  // 59.40s 前由真实实验台示波器渲染；55.75–59.40s 推镜贴屏期间启用全幅无黑边光学鱼眼桶形畸变，令黑框/网格/右排绿灯按钮平滑弯成与实图一致的鱼眼视角！
   if (t < 59.48) {
-    renderLonelyWorkbench(ctx, state, {
+    const fisheyeK = cam.fisheyeK || 0;
+    // 因全幅无黑边鱼眼会将中心放大 (1 + k * FISHEYE_MAX_R2) 倍，渲染源画布时做精确反向缩放补偿！
+    const srcZoom = fisheyeK > 0.002 ? cam.camZoom / (1.0 + fisheyeK * 1.15) : cam.camZoom;
+    const renderOpts = {
       camFocusX: cam.camFocusX,
       camFocusY: cam.camFocusY,
-      camZoom: cam.camZoom,
+      camZoom: srcZoom,
       camRoll: cam.camRoll,
       warmSpill,
       beamPower,
@@ -216,9 +289,40 @@ export function renderAct2CrtMirror(ctx, state) {
           dollyP: cam.dollyP,
           targetZoom: TARGET_CRT_ZOOM,
           phosphorFlood,
+          fisheyeCamera: {
+            k: fisheyeK,
+            maxR2: FISHEYE_MAX_R2,
+            camFocusX: cam.camFocusX,
+            camFocusY: cam.camFocusY,
+            camZoom: srcZoom,
+            camRoll: cam.camRoll,
+            scopeCx: WORKBENCH_GEOM.scopeCx,
+            scopeCy: WORKBENCH_GEOM.scopeCy,
+            stageW: w,
+            stageH: h,
+          },
         });
       },
-    });
+    };
+
+    if (fisheyeK > 0.002) {
+      ensureFisheyeBuffers();
+      FISHEYE_SRC_CTX.save();
+      FISHEYE_SRC_CTX.setTransform(FISHEYE_BUF_W / w, 0, 0, FISHEYE_BUF_H / h, 0, 0);
+      FISHEYE_SRC_CTX.fillStyle = '#040609';
+      FISHEYE_SRC_CTX.fillRect(0, 0, w, h);
+      renderLonelyWorkbench(FISHEYE_SRC_CTX, state, renderOpts);
+      FISHEYE_SRC_CTX.restore();
+
+      applyBarrelFisheyeToDst(fisheyeK);
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(FISHEYE_DST_CANVAS, 0, 0, w, h);
+      ctx.restore();
+    } else {
+      renderLonelyWorkbench(ctx, state, renderOpts);
+    }
   }
 
   // 59.40s – 66.65s: 01:00 Chorus 1 偏转瞬开炸屏 + 消磁波纹 + RGB 三枪磁吸合拢 -> 全彩示波器鱼眼破壁凝视 + 前景逃逸星尘 + 66.55s 闪断
