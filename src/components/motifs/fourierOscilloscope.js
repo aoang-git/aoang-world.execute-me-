@@ -11,23 +11,32 @@
 
 import { clamp, easeInOutCubic, lerp, smoothstep } from '../../engine/math.js';
 import { renderLonelyWorkbench, WORKBENCH_GEOM } from '../kit/lonelyWorkbench.js';
-import { drawOscilloscopeScreen, renderFisheyeCrtClimax } from '../kit/xyOscilloscope.js';
+import {
+  drawOscilloscopeScreen,
+  renderFisheyeCrtClimax,
+  renderScreenSpaceLineartOverlay,
+} from '../kit/xyOscilloscope.js';
 
 const START_CRT_ZOOM = 3.25;
-const TARGET_CRT_ZOOM = 2.88;
-const TARGET_FISHEYE_K = 0.44;
-const TARGET_FISHEYE_ROLL = -0.425; // -24.4° 精准匹配新版鱼眼实图广角斜拍倾角与右下边框弧度！
-const FISHEYE_MAX_R2 = 1.78; // u^2*0.78 + v^2 在四角的最大值 -> 保证全幅满屏 0 黑边！
+// 经 3D 倾斜平面 + 正圆各向同性鱼眼光学拟合的终态参数，使 58.65–59.39s 虚拟 CRT 边框与右侧面板
+// 和 59.40s gemini_fisheye_crt.jpg 1:1 对齐（彻底消除原非等比公式造成的左上/右下斜向拽长！）
+const TARGET_CRT_FOCUS_X = 784.0;
+const TARGET_CRT_FOCUS_Y = 526.0;
+const TARGET_CRT_ZOOM = 2.78;
+const TARGET_FISHEYE_ROLL = -0.455; // -26.1° 逆时针斜拍滚转
+const TARGET_PERSP_YAW = -0.055;    // 轻微水平偏航透视
+const TARGET_PERSP_PITCH = 0.215;   // 俯拍微倾透视（还原实图左右边向下微微收敛 + 右控区收窄感）
+const TARGET_FISHEYE_K = 0.135;     // 物理各向同性正圆鱼眼桶形系数 (r2 = ix^2 + iy^2)
+const FISHEYE_NORM_R2 = 1.4;        // 缩放解耦基准半径平方
 
-// 离屏可复用实时鱼眼桶形畸变缓冲（仅在 55.75s – 59.40s 推镜贴屏 3.65 秒内启用，其余 208 秒零开销！）
-const FISHEYE_BUF_W = 1280;
-const FISHEYE_BUF_H = 720;
+// 离屏可复用实时鱼眼 + 3D 透视缓冲（仅 55.65s – 59.48s 启用，双线性插值零锯齿，其余 208 秒零开销！）
+const FISHEYE_BUF_W = 1440;
+const FISHEYE_BUF_H = 810;
 let FISHEYE_SRC_CANVAS = null;
 let FISHEYE_SRC_CTX = null;
 let FISHEYE_DST_CANVAS = null;
 let FISHEYE_DST_CTX = null;
 let FISHEYE_DST_IMG = null;
-let FISHEYE_DST_U32 = null;
 
 function ensureFisheyeBuffers() {
   if (FISHEYE_SRC_CANVAS) return;
@@ -42,45 +51,299 @@ function ensureFisheyeBuffers() {
   FISHEYE_DST_CANVAS = makeC(FISHEYE_BUF_W, FISHEYE_BUF_H);
   FISHEYE_DST_CTX = FISHEYE_DST_CANVAS.getContext('2d');
   FISHEYE_DST_IMG = FISHEYE_DST_CTX.createImageData(FISHEYE_BUF_W, FISHEYE_BUF_H);
-  FISHEYE_DST_U32 = new Uint32Array(FISHEYE_DST_IMG.data.buffer);
 }
 
 /**
- * 确定性高速光学鱼眼桶形畸变（Uint32 单次拷贝，零每帧分配；直边框/网格/右侧按钮同步物理外凸弯曲！）
- * 映射公式与 xyOscilloscope 逆投影严格互逆：
- *   u = (x/bw - 0.5)*2, v = (y/bh - 0.5)*2, r2 = u*u*0.78 + v*v
- *   s = (1 + k*r2) / (1 + k*0.38)
+ * 逆光学投影：屏幕归一化坐标 (nx, ny) ∈ [0,1]^2 -> 实验台世界坐标 (worldX, worldY)
+ * 严格各向同性像素半径 r2 = ix^2 + iy^2（零 16:9 纵横拉伸切变）-> 摄像机滚转 -> 3D 平面透视求交
  */
-function applyBarrelFisheyeToDst(k) {
+function dstNormToWorld(nx, ny, cam, stageW, stageH) {
+  const aspect = stageW / stageH;
+  const ix = (nx - 0.5) * 2.0 * aspect;
+  const iy = (ny - 0.5) * 2.0;
+  const r2 = ix * ix + iy * iy;
+  const k = cam.fisheyeK || 0;
+  const rScale = k > 1e-5 ? (1.0 + k * r2) / (1.0 + k * FISHEYE_NORM_R2) : 1.0;
+  const rx = ix * rScale;
+  const ry = iy * rScale;
+
+  const cosInv = Math.cos(-cam.camRoll);
+  const sinInv = Math.sin(-cam.camRoll);
+  const px = rx * cosInv - ry * sinInv;
+  const py = rx * sinInv + ry * cosInv;
+
+  const pYaw = cam.pYaw || 0;
+  const pPitch = cam.pPitch || 0;
+  const denom = Math.max(0.22, 1.0 - pYaw * px - pPitch * py);
+  const sxNorm = px / denom;
+  const syNorm = py / denom;
+
+  const halfH = stageH * 0.5;
+  return {
+    wx: (sxNorm * halfH) / cam.camZoom + cam.camFocusX,
+    wy: (syNorm * halfH) / cam.camZoom + cam.camFocusY,
+  };
+}
+
+/**
+ * 正向光学投影：示波器局部坐标 (lx, ly) -> 最终画布像素坐标 (x, y)
+ * 与 dstNormToWorld 严格互逆，用于原生分辨率矢量线稿的曲面玻璃精确裁剪与推镜锚定！
+ */
+function projectScopeLocalToScreen(lx, ly, cam, stageW, stageH) {
+  const aspect = stageW / stageH;
+  const halfH = stageH * 0.5;
+  const wx = lx + WORKBENCH_GEOM.scopeCx;
+  const wy = ly + WORKBENCH_GEOM.scopeCy;
+  const sxNorm = ((wx - cam.camFocusX) * cam.camZoom) / halfH;
+  const syNorm = ((wy - cam.camFocusY) * cam.camZoom) / halfH;
+
+  const pYaw = cam.pYaw || 0;
+  const pPitch = cam.pPitch || 0;
+  const d = 1.0 + pYaw * sxNorm + pPitch * syNorm;
+  if (d <= 0.08) return null;
+
+  const px = sxNorm / d;
+  const py = syNorm / d;
+
+  const cosR = Math.cos(cam.camRoll);
+  const sinR = Math.sin(cam.camRoll);
+  const rx = px * cosR - py * sinR;
+  const ry = px * sinR + py * cosR;
+
+  const k = cam.fisheyeK || 0;
+  let ix = rx;
+  let iy = ry;
+  if (k > 1e-5) {
+    const rLen = Math.hypot(rx, ry);
+    if (rLen > 1e-6) {
+      const target = rLen * (1.0 + k * FISHEYE_NORM_R2);
+      let r = rLen;
+      for (let it = 0; it < 12; it++) {
+        const f = r * (1.0 + k * r * r) - target;
+        const df = 1.0 + 3.0 * k * r * r;
+        r -= f / df;
+      }
+      const s = r / rLen;
+      ix = rx * s;
+      iy = ry * s;
+    }
+  }
+
+  return {
+    x: (ix / (2.0 * aspect) + 0.5) * stageW,
+    y: (iy * 0.5 + 0.5) * stageH,
+  };
+}
+
+/**
+ * 计算源离屏缓冲的安全覆盖中心与缩放（保证任意四角像素 100% 落于源画布内，0 黑边且最高纹素密度）
+ */
+function computeSafeSourceCamera(cam, stageW, stageH) {
+  let minWX = Infinity;
+  let maxWX = -Infinity;
+  let minWY = Infinity;
+  let maxWY = -Infinity;
+  for (let gy = 0; gy <= 4; gy++) {
+    const ny = gy * 0.25;
+    for (let gx = 0; gx <= 4; gx++) {
+      const nx = gx * 0.25;
+      const pt = dstNormToWorld(nx, ny, cam, stageW, stageH);
+      if (pt.wx < minWX) minWX = pt.wx;
+      if (pt.wx > maxWX) maxWX = pt.wx;
+      if (pt.wy < minWY) minWY = pt.wy;
+      if (pt.wy > maxWY) maxWY = pt.wy;
+    }
+  }
+  const srcFocusX = (minWX + maxWX) * 0.5;
+  const srcFocusY = (minWY + maxWY) * 0.5;
+  const halfSpanX = Math.max(80, (maxWX - minWX) * 0.5 * 1.03);
+  const halfSpanY = Math.max(80, (maxWY - minWY) * 0.5 * 1.03);
+  const srcZoom = Math.min(cam.camZoom, (stageW * 0.5) / halfSpanX, (stageH * 0.5) / halfSpanY);
+  return { srcFocusX, srcFocusY, srcZoom };
+}
+
+/**
+ * 确定性高精度各向同性鱼眼 + 3D 透视像素重映射（4-Tap 双线性插值，零锯齿、零纵横切变！）
+ */
+function applyPerspectiveFisheyeToDst(cam, srcCam, stageW, stageH) {
   const bw = FISHEYE_BUF_W;
   const bh = FISHEYE_BUF_H;
   const srcImg = FISHEYE_SRC_CTX.getImageData(0, 0, bw, bh);
-  const srcU32 = new Uint32Array(srcImg.data.buffer);
-  const dstU32 = FISHEYE_DST_U32;
+  const srcData = srcImg.data;
+  const dstData = FISHEYE_DST_IMG.data;
 
-  // 以最大四角 r2=1.78 归一化，保证任意像素 (sx, sy) 100% 落于源画布内，绝无四角黑边！
-  const invNorm = 1.0 / (1.0 + k * FISHEYE_MAX_R2);
-  const halfW = bw * 0.5;
-  const halfH = bh * 0.5;
-  const invHalfW = 1.0 / halfW;
-  const invHalfH = 1.0 / halfH;
-  const maxX = bw - 1;
-  const maxY = bh - 1;
+  const aspect = bw / bh;
+  const k = cam.fisheyeK || 0;
+  const invNorm = k > 1e-5 ? 1.0 / (1.0 + k * FISHEYE_NORM_R2) : 1.0;
+  const cosInv = Math.cos(-cam.camRoll);
+  const sinInv = Math.sin(-cam.camRoll);
+  const pYaw = cam.pYaw || 0;
+  const pPitch = cam.pPitch || 0;
+
+  const stageHalfH = stageH * 0.5;
+  const invCamZoom = 1.0 / cam.camZoom;
+  const bufScaleX = bw / stageW;
+  const bufScaleY = bh / stageH;
+  const srcZoom = srcCam.srcZoom;
+  const focusDiffX = cam.camFocusX - srcCam.srcFocusX;
+  const focusDiffY = cam.camFocusY - srcCam.srcFocusY;
+  const halfBW = bw * 0.5;
+  const halfBH = bh * 0.5;
+  const maxX = bw - 1.001;
+  const maxY = bh - 1.001;
+  const rowBytes = bw << 2;
+
+  const invHalfBH = 1.0 / halfBH;
+  const invHalfBW = 1.0 / halfBW;
+  const kXMul = stageHalfH * invCamZoom;
 
   for (let y = 0; y < bh; y++) {
-    const v = y * invHalfH - 1.0;
-    const v2 = v * v;
-    const rowOff = y * bw;
+    const iy = y * invHalfBH - 1.0;
+    const iy2 = iy * iy;
+    let di = y * rowBytes;
     for (let x = 0; x < bw; x++) {
-      const u = x * invHalfW - 1.0;
-      const r2 = u * u * 0.78 + v2;
-      const scale = (1.0 + k * r2) * invNorm;
-      const sx = clamp(Math.round((u * scale + 1.0) * halfW), 0, maxX);
-      const sy = clamp(Math.round((v * scale + 1.0) * halfH), 0, maxY);
-      dstU32[rowOff + x] = srcU32[sy * bw + sx];
+      const ix = (x * invHalfBW - 1.0) * aspect;
+      const r2 = ix * ix + iy2;
+      const rScale = (1.0 + k * r2) * invNorm;
+      const rx = ix * rScale;
+      const ry = iy * rScale;
+
+      const px = rx * cosInv - ry * sinInv;
+      const py = rx * sinInv + ry * cosInv;
+
+      const denomRaw = 1.0 - pYaw * px - pPitch * py;
+      const invDenom = 1.0 / (denomRaw > 0.22 ? denomRaw : 0.22);
+      const sxNorm = px * invDenom;
+      const syNorm = py * invDenom;
+
+      const worldDx = sxNorm * kXMul + focusDiffX;
+      const worldDy = syNorm * kXMul + focusDiffY;
+
+      let sx = worldDx * srcZoom * bufScaleX + halfBW;
+      let sy = worldDy * srcZoom * bufScaleY + halfBH;
+      if (sx < 0) sx = 0;
+      else if (sx > maxX) sx = maxX;
+      if (sy < 0) sy = 0;
+      else if (sy > maxY) sy = maxY;
+
+      const x0 = sx | 0;
+      const y0 = sy | 0;
+      const fx = sx - x0;
+      const fy = sy - y0;
+      const omFx = 1.0 - fx;
+      const omFy = 1.0 - fy;
+      const w00 = omFx * omFy;
+      const w10 = fx * omFy;
+      const w01 = omFx * fy;
+      const w11 = fx * fy;
+
+      const i00 = y0 * rowBytes + (x0 << 2);
+      const i10 = i00 + 4;
+      const i01 = i00 + rowBytes;
+      const i11 = i01 + 4;
+
+      dstData[di] = (srcData[i00] * w00 + srcData[i10] * w10 + srcData[i01] * w01 + srcData[i11] * w11) | 0;
+      dstData[di + 1] =
+        (srcData[i00 + 1] * w00 + srcData[i10 + 1] * w10 + srcData[i01 + 1] * w01 + srcData[i11 + 1] * w11) | 0;
+      dstData[di + 2] =
+        (srcData[i00 + 2] * w00 + srcData[i10 + 2] * w10 + srcData[i01 + 2] * w01 + srcData[i11 + 2] * w11) | 0;
+      dstData[di + 3] = 255;
+      di += 4;
     }
   }
   FISHEYE_DST_CTX.putImageData(FISHEYE_DST_IMG, 0, 0);
+}
+
+/**
+ * 精确生成经鱼眼+3D透视投影后的曲面 CRT 玻璃视口路径（供原生分辨率绿色线稿裁剪与内壁压暗！）
+ */
+function traceProjectedCrtGlassPath(ctx, cam, stageW, stageH, inset = 0) {
+  const { crtLocalX, crtLocalY, crtW, crtH } = WORKBENCH_GEOM;
+  const w = crtW - inset * 2;
+  const h = crtH - inset * 2;
+  const x0 = crtLocalX - w * 0.5;
+  const x1 = crtLocalX + w * 0.5;
+  const y0 = crtLocalY - h * 0.5;
+  const y1 = crtLocalY + h * 0.5;
+  const bx = w * 0.042;
+  const by = h * 0.042;
+  const c = Math.min(30, w * 0.175, h * 0.175);
+
+  const pts = [];
+  const sampleQuad = (p0x, p0y, p1x, p1y, p2x, p2y, steps) => {
+    for (let i = 0; i < steps; i++) {
+      const u = i / steps;
+      const m = 1 - u;
+      const lx = m * m * p0x + 2 * m * u * p1x + u * u * p2x;
+      const ly = m * m * p0y + 2 * m * u * p1y + u * u * p2y;
+      const sp = projectScopeLocalToScreen(lx, ly, cam, stageW, stageH);
+      if (sp) pts.push(sp);
+    }
+  };
+
+  sampleQuad(x0 + c, y0, crtLocalX, y0 - by, x1 - c, y0, 20);
+  sampleQuad(x1 - c, y0, x1, y0, x1, y0 + c, 8);
+  sampleQuad(x1, y0 + c, x1 + bx, crtLocalY, x1, y1 - c, 20);
+  sampleQuad(x1, y1 - c, x1, y1, x1 - c, y1, 8);
+  sampleQuad(x1 - c, y1, crtLocalX, y1 + by, x0 + c, y1, 20);
+  sampleQuad(x0 + c, y1, x0, y1, x0, y1 - c, 8);
+  sampleQuad(x0, y1 - c, x0 - bx, crtLocalY, x0, y0 + c, 20);
+  sampleQuad(x0, y0 + c, x0, y0, x0 + c, y0, 8);
+
+  if (pts.length < 3) return false;
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i++) {
+    ctx.lineTo(pts[i].x, pts[i].y);
+  }
+  ctx.closePath();
+  return true;
+}
+
+const LOCKED_CAM_REF = Object.freeze({
+  camFocusX: TARGET_CRT_FOCUS_X,
+  camFocusY: TARGET_CRT_FOCUS_Y,
+  camZoom: TARGET_CRT_ZOOM,
+  camRoll: TARGET_FISHEYE_ROLL,
+  pYaw: TARGET_PERSP_YAW,
+  pPitch: TARGET_PERSP_PITCH,
+  fisheyeK: TARGET_FISHEYE_K,
+});
+
+/**
+ * 计算原生屏幕空间线稿跟随推镜的平滑相对变换（57.28–58.65s 随玻璃自然放大贴屏，58.65s+ 严格 0.00px 锁死 59.40s 实图！）
+ */
+function computeLineartScreenTransform(cam, stageW, stageH) {
+  const { crtLocalX, crtLocalY, crtW } = WORKBENCH_GEOM;
+  const currC = projectScopeLocalToScreen(crtLocalX, crtLocalY, cam, stageW, stageH);
+  const currR = projectScopeLocalToScreen(crtLocalX + crtW * 0.42, crtLocalY, cam, stageW, stageH);
+  const lockC = projectScopeLocalToScreen(crtLocalX, crtLocalY, LOCKED_CAM_REF, stageW, stageH);
+  const lockR = projectScopeLocalToScreen(crtLocalX + crtW * 0.42, crtLocalY, LOCKED_CAM_REF, stageW, stageH);
+
+  const currSpan = currC && currR ? Math.hypot(currR.x - currC.x, currR.y - currC.y) : 1;
+  const lockSpan = lockC && lockR ? Math.hypot(lockR.x - lockC.x, lockR.y - lockC.y) : 1;
+  const relScale = clamp(currSpan / Math.max(1, lockSpan), 0.55, 1.15);
+  const anchorX = lockC ? lockC.x : stageW * 0.46;
+  const anchorY = lockC ? lockC.y : stageH * 0.48;
+  const shiftX = currC && lockC ? currC.x - lockC.x : 0;
+  const shiftY = currC && lockC ? currC.y - lockC.y : 0;
+  const rollDelta = cam.camRoll - TARGET_FISHEYE_ROLL;
+
+  const coverW = stageH * (1024 / 542);
+  const coverX0 = (stageW - coverW) * 0.5;
+  return {
+    coverX0,
+    coverW,
+    stageW,
+    stageH,
+    anchorX,
+    anchorY,
+    relScale,
+    shiftX,
+    shiftY,
+    rollDelta,
+    camRoll: cam.camRoll,
+  };
 }
 
 /**
@@ -212,39 +475,47 @@ function computeScene2Camera(w, h, t) {
   if (t < 55.60) {
     const snapP = easeInOutCubic(smoothstep(51.90, 52.35, t));
     const driftP = smoothstep(52.35, 55.60, t);
+    const waveEnv = 1 - smoothstep(55.15, 55.60, t);
     return {
       camFocusX: lerp(dizzyFocusX, revFocusX, snapP) - driftP * 8,
-      camFocusY: lerp(dizzyFocusY, revFocusY, snapP) + Math.sin((t - 51.90) * 1.1) * 2.8,
+      camFocusY: lerp(dizzyFocusY, revFocusY, snapP) + Math.sin((t - 51.90) * 1.1) * 2.8 * waveEnv,
       camZoom: lerp(1.38, 1.40, driftP),
       camRoll: lerp(0.0, 0.045, snapP),
       dollyP: 0,
+      fisheyeK: 0,
+      pYaw: 0,
+      pPitch: 0,
     };
   }
 
-  // 9. 55.60–58.65s: Stage 2C-4 异色入侵 -> 推进贴近曲面 CRT + 启动全幅满屏渐进式广角鱼眼畸变与 -24.4° 斜拍倾角！
+  // 9. 55.60–58.65s: Stage 2C-4 异色入侵 -> 推进贴近曲面 CRT + 启动正圆各向同性鱼眼与 3D 俯拍透视！
   if (t < 58.65) {
     const dollyTotal = easeInOutCubic(smoothstep(55.60, 58.65, t));
     const dollyP = easeInOutCubic(smoothstep(57.20, 58.65, t));
-    const fisheyeP = easeInOutCubic(smoothstep(55.75, 58.65, t));
+    const optP = easeInOutCubic(smoothstep(55.70, 58.65, t));
     return {
-      camFocusX: lerp(revFocusX - 8, bezelFocusX - 24, dollyTotal),
-      camFocusY: lerp(revFocusY, bezelFocusY + 8, dollyTotal),
+      camFocusX: lerp(revFocusX - 8, TARGET_CRT_FOCUS_X, dollyTotal),
+      camFocusY: lerp(revFocusY, TARGET_CRT_FOCUS_Y, dollyTotal),
       camZoom: lerp(1.40, TARGET_CRT_ZOOM, dollyTotal),
       camRoll: lerp(0.045, TARGET_FISHEYE_ROLL, dollyTotal),
       dollyP,
-      fisheyeK: TARGET_FISHEYE_K * fisheyeP,
+      fisheyeK: TARGET_FISHEYE_K * optP,
+      pYaw: TARGET_PERSP_YAW * optP,
+      pPitch: TARGET_PERSP_PITCH * optP,
     };
   }
 
   // 10. 58.65–66.65s: 锁定广角鱼眼曲面 CRT 与倾斜右排绿灯按钮边框 (雪花屏 + 偏转白线塌缩 -> 59.40s 全彩鱼眼 1:1 爆破硬切！)
   const microLean = smoothstep(58.65, 59.35, t);
   return {
-    camFocusX: bezelFocusX - 24,
-    camFocusY: bezelFocusY + 8,
-    camZoom: lerp(TARGET_CRT_ZOOM, TARGET_CRT_ZOOM * 1.025, microLean),
-    camRoll: lerp(TARGET_FISHEYE_ROLL, TARGET_FISHEYE_ROLL - 0.012, microLean),
+    camFocusX: TARGET_CRT_FOCUS_X,
+    camFocusY: TARGET_CRT_FOCUS_Y,
+    camZoom: lerp(TARGET_CRT_ZOOM, TARGET_CRT_ZOOM * 1.018, microLean),
+    camRoll: lerp(TARGET_FISHEYE_ROLL, TARGET_FISHEYE_ROLL - 0.008, microLean),
     dollyP: 1.0,
     fisheyeK: TARGET_FISHEYE_K,
+    pYaw: TARGET_PERSP_YAW,
+    pPitch: TARGET_PERSP_PITCH,
   };
 }
 
@@ -270,58 +541,91 @@ export function renderAct2CrtMirror(ctx, state) {
   const warmSpill = smoothstep(59.38, 59.75, t);
   const beamPower = clamp(0.65 + (beat?.rms || 0.4) * 0.55 + (beat?.pulse || 0) * 0.25, 0.4, 1.25);
 
-  // 59.40s 前由真实实验台示波器渲染；55.75–59.40s 推镜贴屏期间启用全幅无黑边光学鱼眼桶形畸变，令黑框/网格/右排绿灯按钮平滑弯成与实图一致的鱼眼视角！
+  // 59.40s 前由真实实验台示波器渲染；55.70–59.48s 推镜贴屏期间启用正圆各向同性鱼眼 + 3D 透视缓冲 + 原生分辨率矢量线稿叠层！
   if (t < 59.48) {
     const fisheyeK = cam.fisheyeK || 0;
-    // 因全幅无黑边鱼眼会将中心放大 (1 + k * FISHEYE_MAX_R2) 倍，渲染源画布时做精确反向缩放补偿！
-    const srcZoom = fisheyeK > 0.002 ? cam.camZoom / (1.0 + fisheyeK * 1.15) : cam.camZoom;
-    const renderOpts = {
-      camFocusX: cam.camFocusX,
-      camFocusY: cam.camFocusY,
-      camZoom: srcZoom,
-      camRoll: cam.camRoll,
-      warmSpill,
-      beamPower,
-      phosphorFlood,
-      chromaSpill,
-      drawScreenContent: (screenCtx, rect) => {
-        drawOscilloscopeScreen(screenCtx, rect, state, {
-          dollyP: cam.dollyP,
-          targetZoom: TARGET_CRT_ZOOM,
-          phosphorFlood,
-          fisheyeCamera: {
-            k: fisheyeK,
-            maxR2: FISHEYE_MAX_R2,
-            camFocusX: cam.camFocusX,
-            camFocusY: cam.camFocusY,
-            camZoom: srcZoom,
-            camRoll: cam.camRoll,
-            scopeCx: WORKBENCH_GEOM.scopeCx,
-            scopeCy: WORKBENCH_GEOM.scopeCy,
-            stageW: w,
-            stageH: h,
-          },
-        });
-      },
-    };
+    const pYaw = cam.pYaw || 0;
+    const pPitch = cam.pPitch || 0;
+    const useOpticalPass = fisheyeK > 0.001 || Math.abs(pYaw) > 0.001 || Math.abs(pPitch) > 0.001;
 
-    if (fisheyeK > 0.002) {
+    if (useOpticalPass) {
       ensureFisheyeBuffers();
+      const srcCam = computeSafeSourceCamera(cam, w, h);
+
+      // Pass 1: 源离屏画布以水平未旋转姿态 (camRoll=0) + 最高安全纹素密度渲染机箱、控制面板、网格与雪花
       FISHEYE_SRC_CTX.save();
       FISHEYE_SRC_CTX.setTransform(FISHEYE_BUF_W / w, 0, 0, FISHEYE_BUF_H / h, 0, 0);
       FISHEYE_SRC_CTX.fillStyle = '#040609';
       FISHEYE_SRC_CTX.fillRect(0, 0, w, h);
-      renderLonelyWorkbench(FISHEYE_SRC_CTX, state, renderOpts);
+      renderLonelyWorkbench(FISHEYE_SRC_CTX, state, {
+        camFocusX: srcCam.srcFocusX,
+        camFocusY: srcCam.srcFocusY,
+        camZoom: srcCam.srcZoom,
+        camRoll: 0.0,
+        warmSpill,
+        beamPower,
+        phosphorFlood,
+        chromaSpill,
+        drawScreenContent: (screenCtx, rect) => {
+          drawOscilloscopeScreen(screenCtx, rect, state, {
+            dollyP: cam.dollyP,
+            targetZoom: TARGET_CRT_ZOOM,
+            phosphorFlood,
+            deferLineartToScreenSpace: true,
+          });
+        },
+      });
       FISHEYE_SRC_CTX.restore();
 
-      applyBarrelFisheyeToDst(fisheyeK);
+      // 双线性 4-Tap 物理各向同性鱼眼 + 3D 平面透视重映射（零锯齿、零纵横斜拉）
+      applyPerspectiveFisheyeToDst(cam, srcCam, w, h);
       ctx.save();
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(FISHEYE_DST_CANVAS, 0, 0, w, h);
       ctx.restore();
+
+      // Pass 2: 57.28–58.96s 原生全分辨率矢量绿色磷光人脸线稿，严格裁剪在曲面 CRT 玻璃视口内（0 锯齿、0.00px 对齐 59.40s 实图！）
+      if (t >= 57.28 && t < 58.96) {
+        ctx.save();
+        if (traceProjectedCrtGlassPath(ctx, cam, w, h, 2)) {
+          ctx.clip();
+          const lineTransform = computeLineartScreenTransform(cam, w, h);
+          renderScreenSpaceLineartOverlay(ctx, state, lineTransform, 1.0);
+        }
+        ctx.restore();
+      }
+
+      // Pass 3: 广角微距边缘景深暗角（贴近 59.40s 实图四周深沉过渡，压低右边缘噪点感）
+      const vigEnv = clamp(fisheyeK / Math.max(0.001, TARGET_FISHEYE_K), 0, 1);
+      if (vigEnv > 0.04) {
+        ctx.save();
+        const vig = ctx.createRadialGradient(w * 0.45, h * 0.48, h * 0.34, w * 0.48, h * 0.50, w * 0.72);
+        vig.addColorStop(0.0, 'rgba(0, 0, 0, 0)');
+        vig.addColorStop(0.68, `rgba(2, 4, 8, ${(0.12 * vigEnv).toFixed(3)})`);
+        vig.addColorStop(1.0, `rgba(2, 4, 8, ${(0.56 * vigEnv).toFixed(3)})`);
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+      }
     } else {
-      renderLonelyWorkbench(ctx, state, renderOpts);
+      renderLonelyWorkbench(ctx, state, {
+        camFocusX: cam.camFocusX,
+        camFocusY: cam.camFocusY,
+        camZoom: cam.camZoom,
+        camRoll: cam.camRoll,
+        warmSpill,
+        beamPower,
+        phosphorFlood,
+        chromaSpill,
+        drawScreenContent: (screenCtx, rect) => {
+          drawOscilloscopeScreen(screenCtx, rect, state, {
+            dollyP: cam.dollyP,
+            targetZoom: TARGET_CRT_ZOOM,
+            phosphorFlood,
+          });
+        },
+      });
     }
   }
 

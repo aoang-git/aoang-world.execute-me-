@@ -147,9 +147,9 @@ export function computeAutonomousKnobStates(t, beat) {
   const revSweep = smoothstep(51.92, 52.20, t) * (1 - smoothstep(55.45, 55.72, t));
   const revAngle = t >= 51.92 ? -Math.min(t - 51.92, 3.7) * 3.6 : 0;
 
-  // Stage 2C-4 (55.60–59.00s) 异色入侵：洋红与暖金交替环光，59.00–59.35s 死寂冻结
+  // Stage 2C-4 (55.60–57.65s) 异色入侵：洋红与暖金交替环光；57.15–57.65s 随屏幕回归纯绿线稿而平滑退暗，避免右侧面板抢戏
   const silenceFreeze = smoothstep(58.92, 59.04, t) * (1 - smoothstep(59.34, 59.42, t));
-  const chromaInvasion = smoothstep(55.60, 56.10, t) * (1 - silenceFreeze);
+  const chromaInvasion = smoothstep(55.60, 56.10, t) * (1 - smoothstep(57.15, 57.65, t)) * (1 - silenceFreeze);
 
   const jitterEnv = clamp(glitch2B * (1 - clampLock * 0.65) + chromaInvasion * 0.92, 0, 1);
   const jitterTrig = jitterEnv * (Math.sin(t * 23.0) * 0.55 + Math.cos(t * 41.0) * 0.25);
@@ -1420,6 +1420,16 @@ function drawControlPanel(ctx, t, beat, knobs, lighting) {
     wEdge.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = wEdge;
     traceRoundedRect(ctx, px, py, 88, ph, 10);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 56.80–58.45s 贴屏特写渐暗罩层：让右侧控制面板自然沉入深暗低饱和背景，与 59.40s 实图右缘暗调硬件无缝衔接！
+  const closeupPanelDim = smoothstep(56.80, 58.45, t) * (1 - smoothstep(59.35, 59.48, t));
+  if (closeupPanelDim > 0.01) {
+    ctx.save();
+    traceRoundedRect(ctx, px - 2, py - 2, pw + 4, ph + 4, 12);
+    ctx.fillStyle = rgba('#04060A', 0.56 * closeupPanelDim);
     ctx.fill();
     ctx.restore();
   }
