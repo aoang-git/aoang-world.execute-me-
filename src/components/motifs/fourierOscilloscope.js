@@ -10,6 +10,8 @@
  */
 
 import { clamp, easeInOutCubic, lerp, smoothstep } from '../../engine/math.js';
+import { rgba } from '../../engine/theme.js';
+import { drawStarSpark, stampGlow } from '../opticalDarkroom.js';
 import { renderLonelyWorkbench, WORKBENCH_GEOM } from '../kit/lonelyWorkbench.js';
 import {
   drawOscilloscopeScreen,
@@ -29,28 +31,198 @@ const TARGET_PERSP_PITCH = 0.215;   // 俯拍微倾透视（还原实图左右�
 const TARGET_FISHEYE_K = 0.135;     // 物理各向同性正圆鱼眼桶形系数 (r2 = ix^2 + iy^2)
 const FISHEYE_NORM_R2 = 1.4;        // 缩放解耦基准半径平方
 
-// 离屏可复用实时鱼眼 + 3D 透视缓冲（仅 55.65s – 59.48s 启用，双线性插值零锯齿，其余 208 秒零开销！）
-const FISHEYE_BUF_W = 1440;
-const FISHEYE_BUF_H = 810;
+// WebGL1 GPU 实时鱼眼 + 3D 透视着色器（< 1ms/帧，彻底根除 56s 卡顿；自动兼容无 GPU 环境回退至高速 CPU 路径）
+const FISHEYE_GL_W = 1440;
+const FISHEYE_GL_H = 810;
+const FISHEYE_CPU_W = 960;
+const FISHEYE_CPU_H = 540;
+
+let FISHEYE_MODE = null; // 'webgl' | 'cpu'
+let FISHEYE_BUF_W = FISHEYE_GL_W;
+let FISHEYE_BUF_H = FISHEYE_GL_H;
 let FISHEYE_SRC_CANVAS = null;
 let FISHEYE_SRC_CTX = null;
 let FISHEYE_DST_CANVAS = null;
 let FISHEYE_DST_CTX = null;
 let FISHEYE_DST_IMG = null;
+let FISHEYE_DST_U32 = null;
+
+// WebGL1 句柄缓存
+let GL_CANVAS = null;
+let GL = null;
+let GL_PROG = null;
+let GL_TEX = null;
+let GL_UNIFORMS = null;
+
+function makeOffscreen(bw, bh) {
+  const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(bw, bh) : document.createElement('canvas');
+  c.width = bw;
+  c.height = bh;
+  return c;
+}
+
+function initFisheyeWebGL(bw, bh) {
+  try {
+    const canvas = makeOffscreen(bw, bh);
+    const gl =
+      canvas.getContext('webgl', {
+        alpha: false,
+        antialias: false,
+        depth: false,
+        stencil: false,
+        preserveDrawingBuffer: true,
+        powerPreference: 'high-performance',
+      }) ||
+      canvas.getContext('experimental-webgl', {
+        alpha: false,
+        antialias: false,
+        depth: false,
+        stencil: false,
+        preserveDrawingBuffer: true,
+      });
+    if (!gl) return false;
+
+    const vsSrc = `
+      attribute vec2 aPos;
+      varying vec2 vUv;
+      void main() {
+        vUv = vec2(aPos.x * 0.5 + 0.5, 0.5 - aPos.y * 0.5);
+        gl_Position = vec4(aPos, 0.0, 1.0);
+      }
+    `;
+    const fsSrc = `
+      precision highp float;
+      uniform sampler2D uTex;
+      uniform float uAspect;
+      uniform float uK;
+      uniform float uInvNorm;
+      uniform float uCosInv;
+      uniform float uSinInv;
+      uniform float uPYaw;
+      uniform float uPPitch;
+      uniform float uKXMul;
+      uniform float uFocusDiffX;
+      uniform float uFocusDiffY;
+      uniform float uSrcZoom;
+      uniform float uInvStageW;
+      uniform float uInvStageH;
+      varying vec2 vUv;
+
+      void main() {
+        float ix = (vUv.x * 2.0 - 1.0) * uAspect;
+        float iy = (vUv.y * 2.0 - 1.0);
+        float r2 = ix * ix + iy * iy;
+        float rScale = (1.0 + uK * r2) * uInvNorm;
+        float rx = ix * rScale;
+        float ry = iy * rScale;
+
+        float px = rx * uCosInv - ry * uSinInv;
+        float py = rx * uSinInv + ry * uCosInv;
+
+        float denom = max(0.22, 1.0 - uPYaw * px - uPPitch * py);
+        float sxNorm = px / denom;
+        float syNorm = py / denom;
+
+        float worldDx = sxNorm * uKXMul + uFocusDiffX;
+        float worldDy = syNorm * uKXMul + uFocusDiffY;
+
+        float uSrc = clamp(worldDx * uSrcZoom * uInvStageW + 0.5, 0.0, 1.0);
+        float vSrc = clamp(worldDy * uSrcZoom * uInvStageH + 0.5, 0.0, 1.0);
+        gl_FragColor = texture2D(uTex, vec2(uSrc, vSrc));
+      }
+    `;
+
+    const compile = (type, src) => {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+        gl.deleteShader(sh);
+        return null;
+      }
+      return sh;
+    };
+    const vs = compile(gl.VERTEX_SHADER, vsSrc);
+    const fs = compile(gl.FRAGMENT_SHADER, fsSrc);
+    if (!vs || !fs) return false;
+
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return false;
+
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+
+    const aPos = gl.getAttribLocation(prog, 'aPos');
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+    gl.useProgram(prog);
+    gl.viewport(0, 0, bw, bh);
+
+    const uNames = [
+      'uTex',
+      'uAspect',
+      'uK',
+      'uInvNorm',
+      'uCosInv',
+      'uSinInv',
+      'uPYaw',
+      'uPPitch',
+      'uKXMul',
+      'uFocusDiffX',
+      'uFocusDiffY',
+      'uSrcZoom',
+      'uInvStageW',
+      'uInvStageH',
+    ];
+    const uniforms = {};
+    for (const name of uNames) {
+      uniforms[name] = gl.getUniformLocation(prog, name);
+    }
+    gl.uniform1i(uniforms.uTex, 0);
+
+    GL_CANVAS = canvas;
+    GL = gl;
+    GL_PROG = prog;
+    GL_TEX = tex;
+    GL_UNIFORMS = uniforms;
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function ensureFisheyeBuffers() {
-  if (FISHEYE_SRC_CANVAS) return;
-  const makeC = (bw, bh) => {
-    const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(bw, bh) : document.createElement('canvas');
-    c.width = bw;
-    c.height = bh;
-    return c;
-  };
-  FISHEYE_SRC_CANVAS = makeC(FISHEYE_BUF_W, FISHEYE_BUF_H);
-  FISHEYE_SRC_CTX = FISHEYE_SRC_CANVAS.getContext('2d', { willReadFrequently: true });
-  FISHEYE_DST_CANVAS = makeC(FISHEYE_BUF_W, FISHEYE_BUF_H);
-  FISHEYE_DST_CTX = FISHEYE_DST_CANVAS.getContext('2d');
-  FISHEYE_DST_IMG = FISHEYE_DST_CTX.createImageData(FISHEYE_BUF_W, FISHEYE_BUF_H);
+  if (FISHEYE_MODE) return;
+  if (initFisheyeWebGL(FISHEYE_GL_W, FISHEYE_GL_H)) {
+    FISHEYE_MODE = 'webgl';
+    FISHEYE_BUF_W = FISHEYE_GL_W;
+    FISHEYE_BUF_H = FISHEYE_GL_H;
+    // GPU 管线不设 willReadFrequently，保证源 Canvas2D 保持硬件加速，0 回读卡顿！
+    FISHEYE_SRC_CANVAS = makeOffscreen(FISHEYE_BUF_W, FISHEYE_BUF_H);
+    FISHEYE_SRC_CTX = FISHEYE_SRC_CANVAS.getContext('2d');
+  } else {
+    FISHEYE_MODE = 'cpu';
+    FISHEYE_BUF_W = FISHEYE_CPU_W;
+    FISHEYE_BUF_H = FISHEYE_CPU_H;
+    FISHEYE_SRC_CANVAS = makeOffscreen(FISHEYE_BUF_W, FISHEYE_BUF_H);
+    FISHEYE_SRC_CTX = FISHEYE_SRC_CANVAS.getContext('2d', { willReadFrequently: true });
+    FISHEYE_DST_CANVAS = makeOffscreen(FISHEYE_BUF_W, FISHEYE_BUF_H);
+    FISHEYE_DST_CTX = FISHEYE_DST_CANVAS.getContext('2d');
+    FISHEYE_DST_IMG = FISHEYE_DST_CTX.createImageData(FISHEYE_BUF_W, FISHEYE_BUF_H);
+    FISHEYE_DST_U32 = new Uint32Array(FISHEYE_DST_IMG.data.buffer);
+  }
 }
 
 /**
@@ -163,15 +335,11 @@ function computeSafeSourceCamera(cam, stageW, stageH) {
 }
 
 /**
- * 确定性高精度各向同性鱼眼 + 3D 透视像素重映射（4-Tap 双线性插值，零锯齿、零纵横切变！）
+ * 确定性高精度各向同性鱼眼 + 3D 透视重映射（优先 WebGL1 硬件双线性着色器 < 1ms/帧；无 GPU 时自动回退高速 Uint32 CPU 路径！）
  */
-function applyPerspectiveFisheyeToDst(cam, srcCam, stageW, stageH) {
+function renderPerspectiveFisheyeToCanvas(cam, srcCam, stageW, stageH) {
   const bw = FISHEYE_BUF_W;
   const bh = FISHEYE_BUF_H;
-  const srcImg = FISHEYE_SRC_CTX.getImageData(0, 0, bw, bh);
-  const srcData = srcImg.data;
-  const dstData = FISHEYE_DST_IMG.data;
-
   const aspect = bw / bh;
   const k = cam.fisheyeK || 0;
   const invNorm = k > 1e-5 ? 1.0 / (1.0 + k * FISHEYE_NORM_R2) : 1.0;
@@ -179,28 +347,54 @@ function applyPerspectiveFisheyeToDst(cam, srcCam, stageW, stageH) {
   const sinInv = Math.sin(-cam.camRoll);
   const pYaw = cam.pYaw || 0;
   const pPitch = cam.pPitch || 0;
+  const kXMul = (stageH * 0.5) / cam.camZoom;
+  const focusDiffX = cam.camFocusX - srcCam.srcFocusX;
+  const focusDiffY = cam.camFocusY - srcCam.srcFocusY;
 
-  const stageHalfH = stageH * 0.5;
-  const invCamZoom = 1.0 / cam.camZoom;
+  if (FISHEYE_MODE === 'webgl' && GL) {
+    const gl = GL;
+    const u = GL_UNIFORMS;
+    gl.useProgram(GL_PROG);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, GL_TEX);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, FISHEYE_SRC_CANVAS);
+
+    gl.uniform1f(u.uAspect, aspect);
+    gl.uniform1f(u.uK, k);
+    gl.uniform1f(u.uInvNorm, invNorm);
+    gl.uniform1f(u.uCosInv, cosInv);
+    gl.uniform1f(u.uSinInv, sinInv);
+    gl.uniform1f(u.uPYaw, pYaw);
+    gl.uniform1f(u.uPPitch, pPitch);
+    gl.uniform1f(u.uKXMul, kXMul);
+    gl.uniform1f(u.uFocusDiffX, focusDiffX);
+    gl.uniform1f(u.uFocusDiffY, focusDiffY);
+    gl.uniform1f(u.uSrcZoom, srcCam.srcZoom);
+    gl.uniform1f(u.uInvStageW, 1.0 / stageW);
+    gl.uniform1f(u.uInvStageH, 1.0 / stageH);
+
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    return GL_CANVAS;
+  }
+
+  // CPU 高速回退路径（960x540 Uint32 单次拷贝，兼顾无 WebGL 环境流畅度）
+  const srcImg = FISHEYE_SRC_CTX.getImageData(0, 0, bw, bh);
+  const srcU32 = new Uint32Array(srcImg.data.buffer);
+  const dstU32 = FISHEYE_DST_U32;
   const bufScaleX = bw / stageW;
   const bufScaleY = bh / stageH;
   const srcZoom = srcCam.srcZoom;
-  const focusDiffX = cam.camFocusX - srcCam.srcFocusX;
-  const focusDiffY = cam.camFocusY - srcCam.srcFocusY;
   const halfBW = bw * 0.5;
   const halfBH = bh * 0.5;
-  const maxX = bw - 1.001;
-  const maxY = bh - 1.001;
-  const rowBytes = bw << 2;
-
+  const maxX = bw - 1;
+  const maxY = bh - 1;
   const invHalfBH = 1.0 / halfBH;
   const invHalfBW = 1.0 / halfBW;
-  const kXMul = stageHalfH * invCamZoom;
 
   for (let y = 0; y < bh; y++) {
     const iy = y * invHalfBH - 1.0;
     const iy2 = iy * iy;
-    let di = y * rowBytes;
+    const rowOff = y * bw;
     for (let x = 0; x < bw; x++) {
       const ix = (x * invHalfBW - 1.0) * aspect;
       const r2 = ix * ix + iy2;
@@ -219,39 +413,102 @@ function applyPerspectiveFisheyeToDst(cam, srcCam, stageW, stageH) {
       const worldDx = sxNorm * kXMul + focusDiffX;
       const worldDy = syNorm * kXMul + focusDiffY;
 
-      let sx = worldDx * srcZoom * bufScaleX + halfBW;
-      let sy = worldDy * srcZoom * bufScaleY + halfBH;
+      let sx = (worldDx * srcZoom * bufScaleX + halfBW + 0.5) | 0;
+      let sy = (worldDy * srcZoom * bufScaleY + halfBH + 0.5) | 0;
       if (sx < 0) sx = 0;
       else if (sx > maxX) sx = maxX;
       if (sy < 0) sy = 0;
       else if (sy > maxY) sy = maxY;
 
-      const x0 = sx | 0;
-      const y0 = sy | 0;
-      const fx = sx - x0;
-      const fy = sy - y0;
-      const omFx = 1.0 - fx;
-      const omFy = 1.0 - fy;
-      const w00 = omFx * omFy;
-      const w10 = fx * omFy;
-      const w01 = omFx * fy;
-      const w11 = fx * fy;
-
-      const i00 = y0 * rowBytes + (x0 << 2);
-      const i10 = i00 + 4;
-      const i01 = i00 + rowBytes;
-      const i11 = i01 + 4;
-
-      dstData[di] = (srcData[i00] * w00 + srcData[i10] * w10 + srcData[i01] * w01 + srcData[i11] * w11) | 0;
-      dstData[di + 1] =
-        (srcData[i00 + 1] * w00 + srcData[i10 + 1] * w10 + srcData[i01 + 1] * w01 + srcData[i11 + 1] * w11) | 0;
-      dstData[di + 2] =
-        (srcData[i00 + 2] * w00 + srcData[i10 + 2] * w10 + srcData[i01 + 2] * w01 + srcData[i11 + 2] * w11) | 0;
-      dstData[di + 3] = 255;
-      di += 4;
+      dstU32[rowOff + x] = srcU32[sy * bw + sx];
     }
   }
   FISHEYE_DST_CTX.putImageData(FISHEYE_DST_IMG, 0, 0);
+  return FISHEYE_DST_CANVAS;
+}
+
+/**
+ * 59.25–59.40s 全屏 CRT 断电垂直偏转塌缩转场：
+ *   彻底突破虚拟示波器内框限制，沿 -26.5° 倾斜轴将整个画幅（含机身与控制面板）压缩为贯穿全屏的炽白电子束亮线 + 中央星核，
+ *   并在 59.40s 由 renderFisheyeCrtClimax 沿同一斜轴轰然炸开，形成电影级全屏 CRT 开关机转场！
+ */
+function renderFullScreenCrtShutoff(ctx, w, h, t, cam) {
+  if (t < 59.25 || t >= 59.40) return;
+  const collapseP = easeInOutCubic(clamp((t - 59.25) / 0.142, 0, 1));
+  if (collapseP <= 0.002) return;
+
+  const { crtLocalX, crtLocalY } = WORKBENCH_GEOM;
+  const crtCenter = projectScopeLocalToScreen(crtLocalX, crtLocalY, cam, w, h) || { x: w * 0.45, y: h * 0.48 };
+  // 塌缩过程中焦点从 CRT 屏幕中心丝滑归拢至画幅绝对中心 (w/2, h/2)，与 59.40s 全屏炸开 0.00px 严丝合缝！
+  const cx = lerp(crtCenter.x, w * 0.5, easeInOutCubic(collapseP));
+  const cy = lerp(crtCenter.y, h * 0.5, easeInOutCubic(collapseP));
+  const roll = cam.camRoll;
+
+  const diag = Math.hypot(w, h) * 1.25;
+  const halfW = diag * 0.5;
+  const halfH = diag * 0.5;
+  const openH = lerp(diag, 3.0, Math.pow(collapseP, 0.72));
+  const halfOpen = openH * 0.5;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(roll);
+
+  // 1. 全屏上下纯黑断电遮幕（直接吞没示波器外框、右排按钮与整个视口！）
+  ctx.fillStyle = '#030507';
+  const topCurtainH = Math.max(0, halfH - halfOpen);
+  if (topCurtainH > 0.5) {
+    ctx.fillRect(-halfW, -halfH, diag, topCurtainH);
+    ctx.fillRect(-halfW, halfOpen, diag, topCurtainH);
+  }
+
+  // 2. 缝隙边缘高压磷光压缩亮边（塌缩初期显现电子束能量挤压感）
+  const slitGlowA = smoothstep(0.06, 0.45, collapseP) * (1 - smoothstep(0.82, 1.0, collapseP));
+  if (slitGlowA > 0.01 && halfOpen > 4) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const edgeGradTop = ctx.createLinearGradient(0, -halfOpen, 0, -halfOpen + 26);
+    edgeGradTop.addColorStop(0.0, rgba('#B8FFE8', 0.52 * slitGlowA));
+    edgeGradTop.addColorStop(1.0, 'rgba(120, 255, 220, 0)');
+    ctx.fillStyle = edgeGradTop;
+    ctx.fillRect(-halfW, -halfOpen, diag, 26);
+
+    const edgeGradBot = ctx.createLinearGradient(0, halfOpen - 26, 0, halfOpen);
+    edgeGradBot.addColorStop(0.0, 'rgba(120, 255, 220, 0)');
+    edgeGradBot.addColorStop(1.0, rgba('#B8FFE8', 0.52 * slitGlowA));
+    ctx.fillStyle = edgeGradBot;
+    ctx.fillRect(-halfW, halfOpen - 26, diag, 26);
+    ctx.restore();
+  }
+
+  // 3. 贯穿整个屏幕左右边缘的全幅炽白 CRT 关机亮线 + 中央十字星核！
+  const beamA = smoothstep(0.16, 0.78, collapseP);
+  if (beamA > 0.01) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const bandHalf = lerp(74, 42, collapseP);
+    const bandG = ctx.createLinearGradient(0, -bandHalf, 0, bandHalf);
+    bandG.addColorStop(0.0, 'rgba(80, 255, 210, 0)');
+    bandG.addColorStop(0.32, rgba('#7CFFD8', 0.36 * beamA));
+    bandG.addColorStop(0.50, rgba('#EEFFF9', 0.96 * beamA));
+    bandG.addColorStop(0.68, rgba('#7CFFD8', 0.36 * beamA));
+    bandG.addColorStop(1.0, 'rgba(80, 255, 210, 0)');
+    ctx.fillStyle = bandG;
+    ctx.fillRect(-halfW, -bandHalf, diag, bandHalf * 2);
+
+    const coreH = lerp(2.2, 4.8, collapseP);
+    ctx.fillStyle = rgba('#FFFFFF', 0.99 * beamA);
+    ctx.fillRect(-halfW, -coreH * 0.5, diag, coreH);
+
+    // 过曝荧光星核与十字衍射芒（按画幅分辨率等比缩放，保证 720p/1080p 同样震撼！）
+    const resScale = w / 1280;
+    stampGlow(ctx, 0, 0, lerp(48, 138, collapseP) * resScale, '#9EFFDC', 0.92 * beamA, true);
+    stampGlow(ctx, 0, 0, lerp(22, 58, collapseP) * resScale, '#FFFFFF', 0.96 * beamA, false);
+    drawStarSpark(ctx, 0, 0, lerp(34, 152, collapseP) * resScale, '#FFFFFF', 0.98 * beamA, 0);
+    ctx.restore();
+  }
+
+  ctx.restore();
 }
 
 /**
@@ -490,9 +747,9 @@ function computeScene2Camera(w, h, t) {
 
   // 9. 55.60–58.65s: Stage 2C-4 异色入侵 -> 推进贴近曲面 CRT + 启动正圆各向同性鱼眼与 3D 俯拍透视！
   if (t < 58.65) {
-    const dollyTotal = easeInOutCubic(smoothstep(55.60, 58.65, t));
-    const dollyP = easeInOutCubic(smoothstep(57.20, 58.65, t));
-    const optP = easeInOutCubic(smoothstep(55.70, 58.65, t));
+    const dollyTotal = easeInOutCubic(clamp((t - 55.60) / 3.05, 0, 1));
+    const dollyP = easeInOutCubic(clamp((t - 57.20) / 1.45, 0, 1));
+    const optP = dollyTotal;
     return {
       camFocusX: lerp(revFocusX - 8, TARGET_CRT_FOCUS_X, dollyTotal),
       camFocusY: lerp(revFocusY, TARGET_CRT_FOCUS_Y, dollyTotal),
@@ -541,12 +798,12 @@ export function renderAct2CrtMirror(ctx, state) {
   const warmSpill = smoothstep(59.38, 59.75, t);
   const beamPower = clamp(0.65 + (beat?.rms || 0.4) * 0.55 + (beat?.pulse || 0) * 0.25, 0.4, 1.25);
 
-  // 59.40s 前由真实实验台示波器渲染；55.70–59.48s 推镜贴屏期间启用正圆各向同性鱼眼 + 3D 透视缓冲 + 原生分辨率矢量线稿叠层！
-  if (t < 59.48) {
+  // 59.40s 前由真实实验台示波器渲染；55.60–59.40s 推镜贴屏期间启用 WebGL1 硬件鱼眼 + 3D 透视 + 原生分辨率矢量线稿叠层！
+  if (t < 59.40) {
     const fisheyeK = cam.fisheyeK || 0;
     const pYaw = cam.pYaw || 0;
     const pPitch = cam.pPitch || 0;
-    const useOpticalPass = fisheyeK > 0.001 || Math.abs(pYaw) > 0.001 || Math.abs(pPitch) > 0.001;
+    const useOpticalPass = fisheyeK > 0.0008 || Math.abs(pYaw) > 0.0008 || Math.abs(pPitch) > 0.0008;
 
     if (useOpticalPass) {
       ensureFisheyeBuffers();
@@ -577,12 +834,12 @@ export function renderAct2CrtMirror(ctx, state) {
       });
       FISHEYE_SRC_CTX.restore();
 
-      // 双线性 4-Tap 物理各向同性鱼眼 + 3D 平面透视重映射（零锯齿、零纵横斜拉）
-      applyPerspectiveFisheyeToDst(cam, srcCam, w, h);
+      // WebGL1 GPU 硬件双线性鱼眼 + 3D 透视重映射（< 1ms/帧，零卡顿、零纵横斜拉）
+      const warpedCanvas = renderPerspectiveFisheyeToCanvas(cam, srcCam, w, h);
       ctx.save();
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(FISHEYE_DST_CANVAS, 0, 0, w, h);
+      ctx.drawImage(warpedCanvas, 0, 0, w, h);
       ctx.restore();
 
       // Pass 2: 57.28–58.96s 原生全分辨率矢量绿色磷光人脸线稿，严格裁剪在曲面 CRT 玻璃视口内（0 锯齿、0.00px 对齐 59.40s 实图！）
@@ -607,6 +864,11 @@ export function renderAct2CrtMirror(ctx, state) {
         ctx.fillStyle = vig;
         ctx.fillRect(0, 0, w, h);
         ctx.restore();
+      }
+
+      // Pass 4: 59.25–59.40s 全屏突破边框 CRT 垂直偏转关闭转场（贯穿整个视口的炽白亮线 + 星核！）
+      if (t >= 59.25) {
+        renderFullScreenCrtShutoff(ctx, w, h, t, cam);
       }
     } else {
       renderLonelyWorkbench(ctx, state, {

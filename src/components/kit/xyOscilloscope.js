@@ -243,7 +243,7 @@ function drawCrtGraticuleAndReadouts(ctx, rect, t, beat, opts = {}) {
     else if (t >= 39.78 && t < 41.00) modeTag = 'RF_UNLOCK';
     else if (t >= 41.00 && t < 43.25) modeTag = 'GAIN -> INF';
     else if (isClamp) modeTag = 'SAT_CLIP // LIMITATIONS';
-    else if (isAcDc) modeTag = t >= 47.22 ? 'RC_FILTER -> DC' : t >= 46.68 ? 'HALF_WAVE_RECT' : 'AC_COUPLE 60Hz';
+    else if (isAcDc) modeTag = t >= 47.15 ? 'RC_FILTER -> DC' : t >= 46.68 ? 'HALF_WAVE_RECT' : 'AC_COUPLE 60Hz';
     else if (isDizzy) modeTag = 'OVERDRIVE // BLOOM';
     else if (isRev) modeTag = 'REV_TIMEBASE';
     else if (isChroma) modeTag = t >= 58.65 ? 'H_SYNC_LOSS' : t >= 57.32 ? 'XY_VECTOR_LOCK' : 'PHASE_LOCK // UNITE';
@@ -266,9 +266,9 @@ function drawCrtGraticuleAndReadouts(ctx, rect, t, beat, opts = {}) {
     } else if (isClamp) {
       phaseParam = '±V_SAT: ±0.42V';
     } else if (isAcDc) {
-      const dcP = smoothstep(47.22, 48.10, t);
+      const dcP = easeInOutCubic(smoothstep(47.15, 48.05, t));
       const rip = Math.round(lerp(480, 12, dcP));
-      phaseParam = t < 46.68 ? 'Vpk: ±5.00V AC' : t < 47.22 ? 'HALF-WAVE // DIODE' : `V_DC: +5.00V  RIP ${rip}mV`;
+      phaseParam = t < 46.68 ? 'Vpk: ±5.00V AC' : t < 47.15 ? 'HALF-WAVE // DIODE' : `V_DC: +5.00V  RIP ${rip}mV`;
     } else if (isDizzy) {
       phaseParam = 'XY VORTEX // MAX';
     } else if (isRev) {
@@ -284,7 +284,7 @@ function drawCrtGraticuleAndReadouts(ctx, rect, t, beat, opts = {}) {
     const botLeft = isClamp
       ? 'SAT_CLIP  +V/-V RAIL LOCK'
       : isAcDc
-        ? t >= 47.22
+        ? t >= 47.15
           ? "TRIG'D  RC_CAP_FILTER: ON"
           : t >= 46.68
             ? "TRIG'D  DIODE_HALF_WAVE"
@@ -1657,31 +1657,21 @@ function getAnalogSnowCanvas(tick, greenBias) {
 }
 
 /**
- * 绘制真实模拟 CRT 射频雪花噪点 + 水平脉冲彗星条 + V-Sync 滚动黑带 + 末尾洋红/暖金杂讯火花 (58.94–59.39s)
+ * 绘制真实模拟 CRT 射频雪花噪点 + 水平脉冲彗星条 + V-Sync 滚动黑带 + 末尾洋红/暖金杂讯火花 (58.94–59.40s)
+ * 注：59.25–59.40s 断电偏转塌缩已升级为全屏突破边框转场 (renderFullScreenCrtShutoff)，此处保持纯净雪花基底被全屏遮幕自然吞没！
  */
 function renderAnalogCrtSnowAndCollapse(ctx, rect, t, beat, alpha = 1) {
   if (alpha <= 0.01) return;
-  const { x, y, w, h, cx, cy } = rect;
+  const { x, y, w, h } = rect;
   const tick = Math.floor(t * 60);
-
-  // 59.32–59.39s (最后 4 帧): 垂直偏转塌缩成一条炽白水平扫描线！
-  const collapseP = easeOutCubic(smoothstep(59.315, 59.388, t));
-  const openH = Math.max(2.5, h * (1 - collapseP * 0.992));
-  const topClip = cy - openH * 0.5;
 
   ctx.save();
   // 深黑 CRT 底
   ctx.fillStyle = '#030506';
   ctx.fillRect(x - 10, y - 10, w + 20, h + 20);
 
-  // 裁剪在当前未塌缩的垂直偏转开窗内
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(x - 10, topClip, w + 20, openH);
-  ctx.clip();
-
   // 1. 细腻高对比模拟电视 RF 雪花基底（256x176 精细模拟扫行颗粒，彻底告别方块感！）
-  const snowIntensity = (1 - collapseP * 0.45) * alpha;
+  const snowIntensity = alpha;
   const greenBias = 1 - smoothstep(58.94, 59.16, t);
   const snowCanvas = getAnalogSnowCanvas(tick, greenBias);
   ctx.save();
@@ -1705,8 +1695,8 @@ function renderAnalogCrtSnowAndCollapse(ctx, rect, t, beat, alpha = 1) {
     ctx.fillRect(sx, sy, slen, 1.2 + (i % 2) * 0.6);
   }
 
-  // 3. 雪花末尾 8 帧 (59.16–59.33s) 潜意识洋红/暖金静电杂讯火花（绝不剧透脸部！）
-  const chromaSparkEnv = smoothstep(59.15, 59.22, t) * (1 - collapseP);
+  // 3. 雪花末尾 8 帧 (59.16–59.36s) 潜意识洋红/暖金静电杂讯火花（绝不剧透脸部！）
+  const chromaSparkEnv = smoothstep(59.15, 59.22, t);
   if (chromaSparkEnv > 0.02) {
     for (let k = 0; k < 8; k++) {
       const col = k % 2 === 0 ? PALETTE.eyeMagenta : PALETTE.eyeGold;
@@ -1735,27 +1725,6 @@ function renderAnalogCrtSnowAndCollapse(ctx, rect, t, beat, alpha = 1) {
   // 黑带底缘极细回扫白线
   ctx.fillStyle = rgba('#C8FFE8', 0.42 * snowIntensity);
   ctx.fillRect(x, barY + barH, w, 1.2);
-
-  ctx.restore(); // 结束偏转开窗裁剪
-
-  // 5. 59.32–59.39s 垂直偏转塌缩瞬间的炽白水平电子束亮线 + 中央过曝星核！
-  if (collapseP > 0.02) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const lineA = smoothstep(0.15, 0.85, collapseP) * alpha;
-    const bandG = ctx.createLinearGradient(0, cy - 28, 0, cy + 28);
-    bandG.addColorStop(0.0, 'rgba(120, 255, 220, 0)');
-    bandG.addColorStop(0.5, rgba('#D6FFF4', 0.92 * lineA));
-    bandG.addColorStop(1.0, 'rgba(120, 255, 220, 0)');
-    ctx.fillStyle = bandG;
-    ctx.fillRect(x, cy - 28, w, 56);
-
-    ctx.fillStyle = rgba('#FFFFFF', 0.98 * lineA);
-    ctx.fillRect(x, cy - 1.6, w, 3.2);
-    stampGlow(ctx, cx, cy, lerp(28, 84, collapseP), '#B4FFE8', 0.88 * lineA, true);
-    drawStarSpark(ctx, cx, cy, lerp(18, 66, collapseP), '#FFFFFF', 0.96 * lineA, 0);
-    ctx.restore();
-  }
 
   ctx.restore();
 }
@@ -2150,7 +2119,7 @@ function renderStage2C4AndSilenceFreeze(
       Math.exp(-Math.pow((t - 57.07) / 0.14, 2));
     const rx = w * lerp(0.37, 0.28, uniteP) * (1 - pinchIn * 0.42) * (1 + pulseHit * 0.07);
     const ry = h * lerp(0.34, 0.34, uniteP) * (1 - pinchIn * 0.42) * (1 + pulseHit * 0.07);
-    const segs = 200;
+    const segs = 140;
 
     const evalHelix = (sampleT, channel) => {
       const uP = easeInOutCubic(smoothstep(55.60, 57.25, sampleT));
@@ -2460,8 +2429,9 @@ export function renderFisheyeCrtClimax(ctx, state) {
   const contours = assets?.fisheye_crt_contours || null;
 
   const dt = Math.max(0, t - 59.40);
-  // 3 帧垂直偏转瞬开 (59.40 -> 59.455s)
-  const burstOpen = easeOutCubic(clamp(dt / 0.055, 0, 1));
+  // 5 帧全屏倾斜垂直偏转瞬开 (59.40 -> 59.485s)，沿 -26.5° 与 59.39s 全屏关机白线 0.00px 无缝接力！
+  const burstOpen = easeOutCubic(clamp(dt / 0.085, 0, 1));
+  const shutoffRoll = -0.463;
   // RGB 三枪磁吸收敛 (59.40 -> 59.62s) & 消磁线圈电磁阻尼波纹 (59.40 -> 59.72s)
   const convergeP = easeOutCubic(clamp(dt / 0.22, 0, 1));
   const degaussEnv = dt < 0.36 ? Math.exp(-dt / 0.095) : 0;
@@ -2499,14 +2469,21 @@ export function renderFisheyeCrtClimax(ctx, state) {
 
   ctx.save();
 
-  // 偏转瞬开前 3 帧：从中央白线向全屏上下瞬间展开裁剪窗
-  if (burstOpen < 0.999) {
+  // 偏转瞬开前 5 帧：沿 -26.5° 斜轴从全屏中央炽白关机亮线向全幅上下轰然炸开裁剪窗！
+  const isBurstClipping = burstOpen < 0.999;
+  if (isBurstClipping) {
     ctx.fillStyle = '#030507';
     ctx.fillRect(0, 0, w, h);
-    const openH = Math.max(4, h * burstOpen);
+    ctx.save();
+    const diag = Math.hypot(w, h) * 1.25;
+    const openH = Math.max(4, diag * burstOpen);
+    ctx.translate(w * 0.5, h * 0.5);
+    ctx.rotate(shutoffRoll);
     ctx.beginPath();
-    ctx.rect(0, (h - openH) * 0.5, w, openH);
+    ctx.rect(-diag * 0.5, -openH * 0.5, diag, openH);
     ctx.clip();
+    ctx.rotate(-shutoffRoll);
+    ctx.translate(-w * 0.5, -h * 0.5);
   }
 
   // 2. 绘制全彩高光鱼眼 CRT 原画 (59.40–59.72s 叠加真实 CRT 消磁线圈电磁涟漪 Degauss Wobble！)
@@ -2617,6 +2594,35 @@ export function renderFisheyeCrtClimax(ctx, state) {
 
   // 6. 62.20–66.55s (SATISFACTION): 280 颗紫/青/洋红/金星尘与菱形星光从双眸与发丝逸出，飘浮于曲面玻璃「前方」！
   drawEscapingForegroundStardust(ctx, w, h, t, beat, drawX, drawY, drawW, drawH, feat, peakSurge);
+
+  // 结束开屏倾斜裁剪窗，并在 59.40–59.485s 叠加沿同一斜轴消散的全屏炽白开机余辉亮线与十字星芒！
+  if (isBurstClipping) {
+    ctx.restore();
+    const flashDecay = Math.pow(1 - burstOpen, 1.35);
+    if (flashDecay > 0.015) {
+      const diag = Math.hypot(w, h) * 1.25;
+      const resScale = w / 1280;
+      ctx.save();
+      ctx.translate(w * 0.5, h * 0.5);
+      ctx.rotate(shutoffRoll);
+      ctx.globalCompositeOperation = 'lighter';
+      const bandHalf = lerp(42, 84, burstOpen);
+      const bGrad = ctx.createLinearGradient(0, -bandHalf, 0, bandHalf);
+      bGrad.addColorStop(0.0, 'rgba(120, 255, 220, 0)');
+      bGrad.addColorStop(0.5, rgba('#EEFFF9', 0.92 * flashDecay));
+      bGrad.addColorStop(1.0, 'rgba(120, 255, 220, 0)');
+      ctx.fillStyle = bGrad;
+      ctx.fillRect(-diag * 0.5, -bandHalf, diag, bandHalf * 2);
+
+      const coreH = lerp(4.8, 1.8, burstOpen);
+      ctx.fillStyle = rgba('#FFFFFF', 0.98 * flashDecay);
+      ctx.fillRect(-diag * 0.5, -coreH * 0.5, diag, coreH);
+
+      stampGlow(ctx, 0, 0, lerp(138, 190, burstOpen) * resScale, '#9EFFDC', 0.85 * flashDecay, true);
+      drawStarSpark(ctx, 0, 0, lerp(152, 110, burstOpen) * resScale, '#FFFFFF', 0.96 * flashDecay, 0);
+      ctx.restore();
+    }
+  }
 
   // 8. 66.54–66.65s 锐利 CRT 水平偏转闪断转场（干净利落切入 Act III）
   if (t >= 66.54) {

@@ -629,7 +629,7 @@ function drawBenchtopAmmeter(ctx, cx, cy, t, beat, lighting) {
   const hw = w * 0.5;
   const hh = h * 0.5;
 
-  // 确定性电流表读数与状态机（与示波器全剧目实时耦合！）
+  // 确定性电流表读数与状态机（与示波器 AC->DC 切换及全剧目严格实时耦合！）
   const powered = smoothstep(29.85, 30.25, t);
   const isInf = t >= 40.90 && t < 43.25;
   const isClamp = t >= 43.25 && t < 44.55;
@@ -638,6 +638,10 @@ function drawBenchtopAmmeter(ctx, cx, cy, t, beat, lighting) {
   const isDizzy = t >= 48.30 && t < 51.90;
   const isRev = t >= 51.90 && t < 55.60;
   const isChroma = t >= 55.60;
+  // 与示波器自身 AC/DC 耦合拨键 (drawAcDcCouplingSwitch: t >= 46.68) 严格同步，46.68s 切入 DC 后绝不回跳 AC！
+  const isDcCoupled = t >= 46.68;
+  // 与示波器 RC 电容滤波切入时序 (47.15–48.05s) 严格同步
+  const isRcFilterOn = t >= 47.15 && t < 51.90;
 
   let modeTag = 'AC RMS';
   let displayStr = ' 0.420 A';
@@ -679,20 +683,21 @@ function drawBenchtopAmmeter(ctx, cx, cy, t, beat, lighting) {
     vfdCol = '#4CEEFF';
     barFrac = clamp(cur / 5.0, 0.15, 0.65);
   } else if (isDcStage) {
-    // 46.68s "DC" 瞬间切入半波直流 -> 47.22s RC 滤波平滑收敛至 +5.000 A！
-    const smoothP = easeInOutCubic(smoothstep(47.22, 48.10, t));
+    // 46.68s "DC" 瞬间切入半波直流 -> 47.15–48.05s RC 滤波与示波器同步平滑收敛至 +5.000 A！
+    const smoothP = easeInOutCubic(smoothstep(47.15, 48.05, t));
+    const liveRippleMv = Math.round(lerp(480, 12, smoothP));
     const halfWaveRipple = (1 - smoothP) * Math.max(0, Math.sin((t - 46.68) * 18.0)) * 0.85;
     const cur = lerp(1.592 + halfWaveRipple, 5.000 + tickVal * 0.004, smoothP);
     modeTag = 'DC =';
     displayStr = `+${cur.toFixed(3)} A`;
-    subStr = smoothP > 0.45 ? 'RC_FILT: LOCK  RIP 12mV' : 'HALF_WAVE_DC // DIODE';
+    subStr = smoothP > 0.12 ? `RC_FILT: ON   RIP ${String(liveRippleMv).padStart(3, ' ')}mV` : 'HALF_WAVE_DC // DIODE';
     vfdCol = '#FFC05C';
     barFrac = clamp(cur / 6.0, 0.25, 0.86);
   } else if (isDizzy) {
     const p = smoothstep(48.30, 51.40, t);
     const cur = lerp(6.8, 18.64, p) + pulse * 1.4;
     modeTag = 'DC MAX';
-    displayStr = `${cur.toFixed(2)} A`;
+    displayStr = `+${cur.toFixed(2)} A`;
     subStr = 'BEAM_DRV OVERDRIVE';
     vfdCol = '#DCFFF0';
     warnLed = p > 0.55;
@@ -808,11 +813,20 @@ function drawBenchtopAmmeter(ctx, cx, cy, t, beat, lighting) {
     ctx.fillStyle = rgba(vfdCol, 0.78 * powered * vfdDim);
     ctx.fillText(modeTag, dx + 46, dy + 20.5);
 
-    // 右上 4-WIRE / FILTER 指示字
+    // 右上 4-WIRE / FILTER / 极性指示字（与 VFD 模式及示波器时序严格一致！）
+    const rightIndStr = isRcFilterOn
+      ? 'FILT: RC_ON'
+      : isDcStage
+        ? 'RECT: 1/2W'
+        : isRev
+          ? 'POL: -DC'
+          : isChroma
+            ? 'CPL: DC_DUAL'
+            : 'SENS: 10nA';
     ctx.font = `600 9.5px ${FONTS.mono}`;
     ctx.textAlign = 'right';
     ctx.fillStyle = rgba('#82A8B8', 0.48 * powered * vfdDim);
-    ctx.fillText(isDcStage ? 'FILT: RC_ON' : 'SENS: 10nA', dx + dw - 12, dy + 20);
+    ctx.fillText(rightIndStr, dx + dw - 12, dy + 20);
 
     // 克制清晰高精度主数字读数
     ctx.font = `700 34px ${FONTS.mono}`;
@@ -849,18 +863,37 @@ function drawBenchtopAmmeter(ctx, cx, cy, t, beat, lighting) {
   // 4. 下半区：4 枚功能小键 + 量程小旋钮 + 3 个香蕉头输入端子 (HI A / LO / GND)
   const keyY = dy + dh + 18;
   const dcSwitchFlash = t >= 46.68 && t <= 47.24 ? Math.sin(clamp((t - 46.68) / 0.56, 0, 1) * Math.PI) : 0;
-  drawHardwareButton(ctx, -hw + 18, keyY, 76, 24, isDcStage ? 'DC =' : 'AC ~', isDcStage ? '#FFC05C' : '#4CEEFF', powered * (0.85 + dcSwitchFlash * 0.4));
+  const dcBtnCol = isRev ? '#6CEAFF' : isDizzy ? '#B4FFD8' : '#FFC05C';
+  drawHardwareButton(
+    ctx,
+    -hw + 18,
+    keyY,
+    76,
+    24,
+    isDcCoupled ? 'DC =' : 'AC ~',
+    isDcCoupled ? dcBtnCol : '#4CEEFF',
+    powered * (0.85 + dcSwitchFlash * 0.4)
+  );
   drawHardwareButton(ctx, -hw + 102, keyY, 76, 24, 'RANGE', '#38F59A', powered * 0.72);
-  drawHardwareButton(ctx, -hw + 186, keyY, 76, 24, 'FILTER', isDcStage ? '#FFC05C' : '#38F59A', powered * (isDcStage ? 1.0 : 0.45));
+  drawHardwareButton(
+    ctx,
+    -hw + 186,
+    keyY,
+    76,
+    24,
+    'FILTER',
+    isRcFilterOn ? '#FFC05C' : '#38F59A',
+    powered * (isRcFilterOn ? 1.0 : 0.42)
+  );
   drawHardwareButton(ctx, -hw + 270, keyY, 82, 24, warnLed ? 'CLAMP' : 'ZERO', warnLed ? '#FF5238' : '#3CF2FF', warnLed ? 1.0 : powered * 0.55);
 
   // 底排左侧小型精度旋钮 + 右侧 3 个安全护套香蕉头端子
   const botY = hh - 56;
   drawRotaryEncoderKnob(ctx, -hw + 64, botY - 4, 21, 'NULL', {
-    angle: -0.6 + (isDcStage ? 1.15 : 0) + (isRev ? -1.4 : 0),
+    angle: -0.6 + (isDcCoupled ? 1.15 : 0) + (isRev ? -1.4 : 0),
     activity: dcSwitchFlash > 0.05 ? dcSwitchFlash : isClamp ? 0.8 : 0.08,
     warn: warnLed,
-    accentHex: isDcStage ? '#FFC05C' : null,
+    accentHex: isDcCoupled ? dcBtnCol : null,
   });
 
   const drawBananaJack = (jx, jy, ringCol, lbl) => {
