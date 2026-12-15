@@ -502,18 +502,22 @@ function drawMidnightRoomAndDesk(ctx, w, h, t, beat, lighting) {
   }
   ctx.restore();
 
-  // 7. 桌面左侧金属笔筒与精密工具（严格对应 lidar_room_1_normal.jpg 示波器左侧笔筒位置）
+  // 7. 桌面左侧金属工具筒（镊子/烙铁芯/精密起子）+ 左前侧锥形按压玻璃酒精瓶
   drawDeskPenHolder(ctx, 294, 756, lighting);
+  drawDeskAlcoholBottle(ctx, 206, 782, lighting);
 }
 
 /**
- * 桌面左侧实验笔筒（内插精密起子、记号笔、探针、绘图笔与镊子，受屏外上方冷光与过驱反光照射）
+ * 桌面左侧硬核电子工具筒（内插 ESD 尖头镊子、C245-K 刀头烙铁芯、滚花精密螺丝刀、C210 尖头烙铁芯与一字微起子）
  */
 function drawDeskPenHolder(ctx, x, y, lighting) {
   const { warmSpill = 0, phosphorFlood = 0, chromaSpill = 0, lampFlicker = 1 } = lighting;
   const coldMod = clamp((1 - warmSpill * 0.5) * lampFlicker, 0.16, 1);
   const rimCol = phosphorFlood > 0.35 ? '#B2FFD6' : '#A8D4FF';
   const rimAlpha = clamp(0.46 * coldMod + phosphorFlood * 0.30, 0.12, 0.85);
+  const screenSideCol =
+    chromaSpill > 0.15 ? '#FF5EB0' : phosphorFlood > 0.2 ? '#7CFFC0' : '#38F59A';
+  const bounceAlpha = clamp(0.22 + phosphorFlood * 0.34 + chromaSpill * 0.22, 0.1, 0.65);
 
   ctx.save();
   ctx.translate(x, y);
@@ -524,7 +528,7 @@ function drawDeskPenHolder(ctx, x, y, lighting) {
   ctx.ellipse(18, 52, 68, 16, 0.04, 0, TAU);
   ctx.fill();
 
-  // 2. 笔筒深暗内腔与后缘金属滚边（绘制在笔杆之后，确保笔杆真实插在筒口内部！）
+  // 2. 工具筒深暗内腔与后缘金属滚边（绘制在工具之前，确保工具真实插在筒口内部！）
   ctx.fillStyle = '#05080F';
   ctx.beginPath();
   ctx.ellipse(0, -52, 42, 9.5, 0, 0, TAU);
@@ -535,38 +539,235 @@ function drawDeskPenHolder(ctx, x, y, lighting) {
   ctx.ellipse(0, -52, 42, 9.5, 0, Math.PI, TAU);
   ctx.stroke();
 
-  // 3. 笔筒内部斜插的 5 支工程工具与笔（位于后缘之前、前壁之后，自然插入深暗筒腔内！）
-  const tools = [
-    { x0: -20, y0: -48, angle: -0.22, len: 92, w: 6.5, body: '#1A2438', tip: '#9AC8FF', cap: '#2E4368' }, // 绘图铅笔
-    { x0: -10, y0: -47, angle: -0.10, len: 108, w: 7.5, body: '#1E2534', tip: '#C8D8EC', cap: '#38588A' }, // 精密起子
-    { x0: 0, y0: -46, angle: 0.03, len: 98, w: 8.5, body: '#141B29', tip: '#E8A84C', cap: '#283652' },     // 示波探针笔
-    { x0: 11, y0: -47, angle: 0.13, len: 114, w: 6.0, body: '#222A3A', tip: '#DCEAFF', cap: '#4B5E7E' },   // 金属标尺/镊子
-    { x0: 21, y0: -48, angle: 0.23, len: 86, w: 7.0, body: '#181F2E', tip: '#FF5C8D', cap: '#352642' },    // 记号笔
-  ];
-  for (const tl of tools) {
-    ctx.save();
-    ctx.translate(tl.x0, tl.y0);
-    ctx.rotate(tl.angle);
-    // 笔杆主体（向下延伸进筒身内部，由下方前壁遮挡）
-    ctx.fillStyle = tl.body;
-    traceRoundedRect(ctx, -tl.w * 0.5, -tl.len, tl.w, tl.len + 32, 2);
-    ctx.fill();
-    // 顶部笔帽/金属头
-    ctx.fillStyle = tl.cap;
-    ctx.fillRect(-tl.w * 0.5, -tl.len, tl.w, 16);
-    ctx.fillStyle = rgba(tl.tip, 0.72 * coldMod + phosphorFlood * 0.25);
-    ctx.fillRect(-tl.w * 0.35, -tl.len - 6, tl.w * 0.7, 7);
-    // 左侧冷光高光边
-    ctx.strokeStyle = rgba(rimCol, rimAlpha * 0.75);
-    ctx.lineWidth = 1.0;
-    ctx.beginPath();
-    ctx.moveTo(-tl.w * 0.5, -tl.len);
-    ctx.lineTo(-tl.w * 0.5, 20);
-    ctx.stroke();
-    ctx.restore();
-  }
+  // 3. 工具筒内 5 件辨识度拉满的精密电子维修工具（位于后缘之前、前壁之后）
+  // 3a. 最左侧：ESD 防静电黑化尖头镊子（标志性双岔微张倒 V 尖嘴）
+  ctx.save();
+  ctx.translate(-22, -48);
+  ctx.rotate(-0.22);
+  // 左片镊臂
+  ctx.fillStyle = '#131926';
+  ctx.beginPath();
+  ctx.moveTo(-4.8, 28);
+  ctx.lineTo(-5.8, -32);
+  ctx.quadraticCurveTo(-5.4, -68, -2.5, -96);
+  ctx.lineTo(-1.1, -95);
+  ctx.quadraticCurveTo(-2.2, -66, -1.6, -32);
+  ctx.lineTo(-1.4, 28);
+  ctx.closePath();
+  ctx.fill();
+  // 右片镊臂（中间留出清晰暗缝！）
+  ctx.fillStyle = '#101622';
+  ctx.beginPath();
+  ctx.moveTo(1.2, 28);
+  ctx.lineTo(1.6, -32);
+  ctx.quadraticCurveTo(2.4, -66, 2.2, -94);
+  ctx.lineTo(3.6, -95);
+  ctx.quadraticCurveTo(5.6, -68, 5.4, -32);
+  ctx.lineTo(4.6, 28);
+  ctx.closePath();
+  ctx.fill();
+  // 左外侧冷蓝刃口高光 + 金属尖微亮
+  ctx.strokeStyle = rgba(rimCol, rimAlpha * 0.85);
+  ctx.lineWidth = 1.05;
+  ctx.beginPath();
+  ctx.moveTo(-4.8, 20);
+  ctx.lineTo(-5.8, -32);
+  ctx.quadraticCurveTo(-5.4, -68, -2.3, -96);
+  ctx.stroke();
+  ctx.strokeStyle = rgba('#DCEBFF', 0.46 * coldMod + phosphorFlood * 0.25);
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(2.5, -94.5);
+  ctx.quadraticCurveTo(4.7, -72, 4.9, -42);
+  ctx.stroke();
+  ctx.restore();
 
-  // 4. 哑光深炭黑金属网纹笔筒前壁本体（顶部沿前唇弧线闭合，真实遮挡插在筒内的笔杆下段！）
+  // 3b. 左中：C245 / T12 刀头电烙铁加热芯（K 头斜切刀面 + 陶瓷绝缘色环 + 镀锡尖高光）
+  ctx.save();
+  ctx.translate(-10, -47);
+  ctx.rotate(-0.095);
+  // 不锈钢细长管身
+  const kShaftGrad = ctx.createLinearGradient(-3.0, 0, 3.0, 0);
+  kShaftGrad.addColorStop(0.0, '#364A68');
+  kShaftGrad.addColorStop(0.42, '#1E2A3D');
+  kShaftGrad.addColorStop(1.0, '#0F1622');
+  ctx.fillStyle = kShaftGrad;
+  ctx.fillRect(-2.7, -86, 5.4, 118);
+  // 加热芯标志性两道深色陶瓷绝缘环 + 低饱和蓝钢定位环
+  ctx.fillStyle = '#0A0E16';
+  ctx.fillRect(-3.1, -34, 6.2, 5.0);
+  ctx.fillRect(-3.1, -46, 6.2, 4.2);
+  ctx.fillStyle = rgba('#5A87BA', 0.55 * coldMod + phosphorFlood * 0.2);
+  ctx.fillRect(-3.0, -40.8, 6.0, 4.5);
+  // 颈部极克制的热氧化暗金过渡段
+  ctx.fillStyle = rgba('#8E6F46', 0.42 * coldMod + warmSpill * 0.2);
+  ctx.fillRect(-2.6, -94, 5.2, 9);
+  // 顶部标志性 K 刀头斜切多边形（左高右低斜角刃）
+  ctx.fillStyle = '#2A3950';
+  ctx.beginPath();
+  ctx.moveTo(-2.6, -94);
+  ctx.lineTo(-2.6, -118);
+  ctx.lineTo(-0.4, -120);
+  ctx.lineTo(3.4, -104);
+  ctx.lineTo(2.6, -94);
+  ctx.closePath();
+  ctx.fill();
+  // 刀头斜刃镀锡银白高光面
+  ctx.fillStyle = rgba('#D6EAFF', 0.72 * coldMod + phosphorFlood * 0.28);
+  ctx.beginPath();
+  ctx.moveTo(-1.2, -119);
+  ctx.lineTo(3.4, -104);
+  ctx.lineTo(1.8, -102.5);
+  ctx.lineTo(-2.1, -116);
+  ctx.closePath();
+  ctx.fill();
+  // 左侧锐利金属高光线
+  ctx.strokeStyle = rgba(rimCol, rimAlpha * 0.85);
+  ctx.lineWidth = 1.0;
+  ctx.beginPath();
+  ctx.moveTo(-2.7, 20);
+  ctx.lineTo(-2.7, -118);
+  ctx.stroke();
+  ctx.restore();
+
+  // 3c. 正中：精密滚花螺丝刀（铝合金滚花粗手柄朝上 + 阳极暗琥珀环 + 独立旋转尾帽）
+  ctx.save();
+  ctx.translate(2, -46);
+  ctx.rotate(0.025);
+  // 粗手柄主体
+  const drvGrad = ctx.createLinearGradient(-5.5, 0, 5.5, 0);
+  drvGrad.addColorStop(0.0, '#2C3A52');
+  drvGrad.addColorStop(0.38, '#192233');
+  drvGrad.addColorStop(1.0, '#0C111C');
+  ctx.fillStyle = drvGrad;
+  traceRoundedRect(ctx, -5.2, -80, 10.4, 112, 2.2);
+  ctx.fill();
+  // 手柄竖向微滚花防滑纹理槽
+  ctx.strokeStyle = rgba('#7CA6DA', 0.16 * coldMod + phosphorFlood * 0.12);
+  ctx.lineWidth = 0.85;
+  ctx.beginPath();
+  for (let kx = -3.0; kx <= 3.0; kx += 2.0) {
+    ctx.moveTo(kx, -68);
+    ctx.lineTo(kx, -14);
+  }
+  ctx.stroke();
+  // 工业阳极氧化暗琥珀/铜金辨识色环（压低饱和度不抢戏）
+  ctx.fillStyle = rgba('#B8843E', 0.68 * coldMod + warmSpill * 0.22);
+  ctx.fillRect(-5.2, -77, 10.4, 4.8);
+  // 轴承旋转尾帽收腰暗槽
+  ctx.fillStyle = '#070A12';
+  ctx.fillRect(-3.8, -84.5, 7.6, 4.8);
+  // 顶部略宽倒角自由旋转尾帽
+  ctx.fillStyle = '#253348';
+  ctx.beginPath();
+  ctx.moveTo(-4.8, -84.5);
+  ctx.lineTo(-5.4, -95.5);
+  ctx.lineTo(-3.4, -99.0);
+  ctx.lineTo(3.4, -99.0);
+  ctx.lineTo(5.4, -95.5);
+  ctx.lineTo(4.8, -84.5);
+  ctx.closePath();
+  ctx.fill();
+  // 尾帽顶缘与左侧冷光轮廓丝
+  ctx.strokeStyle = rgba(rimCol, rimAlpha * 0.86);
+  ctx.lineWidth = 1.05;
+  ctx.beginPath();
+  ctx.moveTo(-5.2, 18);
+  ctx.lineTo(-5.2, -80);
+  ctx.moveTo(-5.4, -95.5);
+  ctx.lineTo(-3.4, -99.0);
+  ctx.lineTo(3.4, -99.0);
+  ctx.stroke();
+  ctx.restore();
+
+  // 3d. 右中：C210 细尖锥头电烙铁加热芯（修长钢针 + 绝缘环 + 极细镀锡针尖）
+  ctx.save();
+  ctx.translate(13, -47);
+  ctx.rotate(0.115);
+  const iShaftGrad = ctx.createLinearGradient(-2.1, 0, 2.1, 0);
+  iShaftGrad.addColorStop(0.0, '#3D5272');
+  iShaftGrad.addColorStop(0.5, '#1D293B');
+  iShaftGrad.addColorStop(1.0, '#0E1521');
+  ctx.fillStyle = iShaftGrad;
+  ctx.fillRect(-2.0, -90, 4.0, 122);
+  // 阶梯卡套 + 绝缘环
+  ctx.fillStyle = '#141D2C';
+  ctx.fillRect(-2.7, -36, 5.4, 14);
+  ctx.fillStyle = '#090D15';
+  ctx.fillRect(-2.8, -42, 5.6, 3.6);
+  ctx.fillRect(-2.8, -51, 5.6, 3.6);
+  // 细锥形尖头（I 型针头）+ 镀锡银尖
+  ctx.fillStyle = '#2F415B';
+  ctx.beginPath();
+  ctx.moveTo(-2.0, -90);
+  ctx.lineTo(-0.45, -121);
+  ctx.lineTo(0.45, -121);
+  ctx.lineTo(2.0, -90);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = rgba('#E2F2FF', 0.78 * coldMod + phosphorFlood * 0.22);
+  ctx.beginPath();
+  ctx.moveTo(-0.95, -108);
+  ctx.lineTo(-0.35, -121.5);
+  ctx.lineTo(0.35, -121.5);
+  ctx.lineTo(0.95, -108);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = rgba(rimCol, rimAlpha * 0.72);
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(-2.0, 16);
+  ctx.lineTo(-2.0, -90);
+  ctx.stroke();
+  ctx.restore();
+
+  // 3e. 最右侧：一字微精密起子（批头朝上：深色阶梯护套 + 细钢杆 + 标志性小扁凿头）
+  ctx.save();
+  ctx.translate(22, -48);
+  ctx.rotate(0.22);
+  // 下段防滑护套（伸入筒内）
+  ctx.fillStyle = '#182132';
+  traceRoundedRect(ctx, -4.0, -34, 8.0, 64, 2);
+  ctx.fill();
+  // 锥形金属收口夹头
+  ctx.fillStyle = '#27364E';
+  ctx.beginPath();
+  ctx.moveTo(-3.8, -34);
+  ctx.lineTo(-1.7, -45);
+  ctx.lineTo(1.7, -45);
+  ctx.lineTo(3.8, -34);
+  ctx.closePath();
+  ctx.fill();
+  // 细亮钢批头杆
+  ctx.fillStyle = '#2E405B';
+  ctx.fillRect(-1.35, -83, 2.7, 39);
+  // 顶部标志性微扁一字起子头
+  ctx.fillStyle = rgba('#CFE5FF', 0.72 * coldMod + phosphorFlood * 0.24);
+  ctx.beginPath();
+  ctx.moveTo(-1.35, -82);
+  ctx.lineTo(-2.3, -90);
+  ctx.lineTo(2.3, -90);
+  ctx.lineTo(1.35, -82);
+  ctx.closePath();
+  ctx.fill();
+  // 左侧冷光 + 右侧屏幕反光丝
+  ctx.strokeStyle = rgba(rimCol, rimAlpha * 0.72);
+  ctx.lineWidth = 0.95;
+  ctx.beginPath();
+  ctx.moveTo(-4.0, 18);
+  ctx.lineTo(-4.0, -34);
+  ctx.moveTo(-1.35, -45);
+  ctx.lineTo(-1.35, -83);
+  ctx.stroke();
+  ctx.strokeStyle = rgba(screenSideCol, bounceAlpha * 0.8);
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(4.0, 18);
+  ctx.lineTo(4.0, -34);
+  ctx.stroke();
+  ctx.restore();
+
+  // 4. 哑光深炭黑金属网纹工具筒前壁本体（顶部沿前唇弧线闭合，真实遮挡插在筒内的工具下段！）
   const cupGrad = ctx.createLinearGradient(-44, -52, 46, 52);
   cupGrad.addColorStop(0.0, '#1C2536');
   cupGrad.addColorStop(0.32, '#111724');
@@ -580,7 +781,7 @@ function drawDeskPenHolder(ctx, x, y, lighting) {
   ctx.closePath();
   ctx.fill();
 
-  // 笔筒表面精细冲孔竖向微网格纹理（工业实验室金属笔筒质感）
+  // 筒身表面精细冲孔竖向微网格纹理（工业实验室金属网筒质感）
   ctx.save();
   ctx.clip();
   ctx.strokeStyle = rgba('#6D92C4', 0.08 * coldMod + phosphorFlood * 0.08);
@@ -597,7 +798,7 @@ function drawDeskPenHolder(ctx, x, y, lighting) {
   ctx.stroke();
   ctx.restore();
 
-  // 5. 笔筒前缘金属滚边高光（仅描前半弧 0..π，清脆压在笔杆前方！）
+  // 5. 工具筒前缘金属滚边高光（仅描前半弧 0..π，清脆压在工具前方！）
   ctx.strokeStyle = rgba(rimCol, rimAlpha * 0.98);
   ctx.lineWidth = 1.7;
   ctx.beginPath();
@@ -612,14 +813,217 @@ function drawDeskPenHolder(ctx, x, y, lighting) {
   ctx.lineTo(-36.5, 43);
   ctx.stroke();
 
-  const screenSideCol =
-    chromaSpill > 0.15 ? '#FF5EB0' : phosphorFlood > 0.2 ? '#7CFFC0' : '#38F59A';
-  ctx.strokeStyle = rgba(screenSideCol, 0.24 + phosphorFlood * 0.35 + chromaSpill * 0.22);
+  ctx.strokeStyle = rgba(screenSideCol, bounceAlpha);
   ctx.lineWidth = 1.2;
   ctx.beginPath();
   ctx.moveTo(40.5, -46);
   ctx.lineTo(36, 42);
   ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * 桌面左前侧按压式锥形玻璃酒精瓶（IPA Dispenser Bottle：圆台玻璃瓶身 + 半瓶液体液面 + 折射吸管 + 暗琥珀翻盖按压泵）
+ */
+function drawDeskAlcoholBottle(ctx, x, y, lighting) {
+  const { warmSpill = 0, phosphorFlood = 0, chromaSpill = 0, lampFlicker = 1 } = lighting;
+  const coldMod = clamp((1 - warmSpill * 0.5) * lampFlicker, 0.16, 1);
+  const rimCol = phosphorFlood > 0.35 ? '#B2FFD6' : '#A8D4FF';
+  const rimAlpha = clamp(0.46 * coldMod + phosphorFlood * 0.30, 0.12, 0.85);
+  const screenSideCol =
+    chromaSpill > 0.15 ? '#FF5EB0' : phosphorFlood > 0.2 ? '#7CFFC0' : '#38F59A';
+  const bounceAlpha = clamp(0.24 + phosphorFlood * 0.38 + chromaSpill * 0.26, 0.12, 0.72);
+
+  // 锥台玻璃瓶轮廓路径辅助（颈底 y=-26 hw=13.5 -> 瓶底圆角 y=+32 hw=30）
+  const traceBottleBody = () => {
+    ctx.beginPath();
+    ctx.moveTo(-13.5, -26);
+    ctx.lineTo(13.5, -26);
+    ctx.quadraticCurveTo(16.0, -21, 18.5, -13);
+    ctx.lineTo(29.0, 21);
+    ctx.quadraticCurveTo(31.2, 29, 25.0, 34);
+    ctx.quadraticCurveTo(0, 40.5, -25.0, 34);
+    ctx.quadraticCurveTo(-31.2, 29, -29.0, 21);
+    ctx.lineTo(-18.5, -13);
+    ctx.quadraticCurveTo(-16.0, -21, -13.5, -26);
+    ctx.closePath();
+  };
+
+  ctx.save();
+  ctx.translate(x, y);
+
+  // 1. 贴合桌面的柔和投影（与工具筒同向微偏右下）
+  ctx.fillStyle = 'rgba(2, 4, 9, 0.74)';
+  ctx.beginPath();
+  ctx.ellipse(10, 37, 42, 11.5, 0.04, 0, TAU);
+  ctx.fill();
+
+  // 2. 半透明冷暗玻璃瓶体基底（透出后方深靛桌面，营造通透材质对比）
+  traceBottleBody();
+  const glassGrad = ctx.createLinearGradient(-30, -24, 30, 34);
+  glassGrad.addColorStop(0.0, rgba('#608EC7', 0.24 * coldMod + phosphorFlood * 0.12));
+  glassGrad.addColorStop(0.32, rgba('#152236', 0.56));
+  glassGrad.addColorStop(0.75, rgba('#0A101C', 0.64));
+  glassGrad.addColorStop(1.0, rgba(screenSideCol, bounceAlpha * 0.34));
+  ctx.fillStyle = glassGrad;
+  ctx.fill();
+
+  // 3. 瓶体内部裁剪层：液体容积 + 折光吸管 + 玻璃厚底 + 液面高光
+  ctx.save();
+  traceBottleBody();
+  ctx.clip();
+
+  // 3a. 上半段空气中斜插的细吸管（从瓶盖中心向下微偏右）
+  const meniscusY = 3.5;
+  ctx.strokeStyle = rgba('#B4D4F8', 0.34 * coldMod + phosphorFlood * 0.16);
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(0, -26);
+  ctx.lineTo(4.2, meniscusY);
+  ctx.stroke();
+
+  // 3b. 下半段 IPA 无水酒精液体体积（~58% 液位）
+  const liqGrad = ctx.createLinearGradient(-29, meniscusY, 29, 36);
+  liqGrad.addColorStop(0.0, rgba('#78B0EE', 0.25 * coldMod + phosphorFlood * 0.14));
+  liqGrad.addColorStop(0.45, rgba('#274368', 0.44));
+  liqGrad.addColorStop(0.84, rgba('#162842', 0.48));
+  liqGrad.addColorStop(1.0, rgba(screenSideCol, bounceAlpha * 0.46));
+  ctx.fillStyle = liqGrad;
+  ctx.fillRect(-34, meniscusY, 68, 40);
+
+  // 3c. 液体中因折射产生微小横向错位的下段吸管（直抵瓶底！）
+  ctx.strokeStyle = rgba('#CBE4FF', 0.38 * coldMod + phosphorFlood * 0.18);
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(5.8, meniscusY + 0.5);
+  ctx.lineTo(10.8, 31.5);
+  ctx.stroke();
+  ctx.strokeStyle = rgba('#050911', 0.55);
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(7.1, meniscusY + 0.5);
+  ctx.lineTo(12.1, 31.5);
+  ctx.stroke();
+
+  // 3d. 透明酒精液面椭圆（左冷蓝高光 + 右侧示波器屏幕倒影高光弧！）
+  ctx.fillStyle = rgba('#9AC8FA', 0.15 * coldMod + phosphorFlood * 0.14);
+  ctx.beginPath();
+  ctx.ellipse(0, meniscusY, 22.8, 4.3, 0, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = rgba(rimCol, rimAlpha * 0.72);
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.ellipse(0, meniscusY, 22.8, 4.3, 0, Math.PI * 0.62, Math.PI * 1.48);
+  ctx.stroke();
+  ctx.strokeStyle = rgba(screenSideCol, bounceAlpha * 0.92);
+  ctx.lineWidth = 1.15;
+  ctx.beginPath();
+  ctx.ellipse(0, meniscusY, 22.8, 4.3, 0, -Math.PI * 0.32, Math.PI * 0.36);
+  ctx.stroke();
+
+  // 3e. 底部厚重玻璃折光底缘（典型实验室锥形玻璃瓶特征）
+  ctx.fillStyle = rgba('#5D8CC4', 0.20 * coldMod + phosphorFlood * 0.14);
+  ctx.beginPath();
+  ctx.ellipse(0, 32.5, 27.5, 5.8, 0, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = rgba(rimCol, rimAlpha * 0.52);
+  ctx.lineWidth = 1.0;
+  ctx.beginPath();
+  ctx.ellipse(0, 31.2, 26.2, 4.8, 0, 0.15, Math.PI - 0.15);
+  ctx.stroke();
+
+  // 3f. 极简玻璃液位刻度微线（无模糊文字，3 道干净短刻度）
+  ctx.strokeStyle = rgba('#9AC4F4', 0.24 * coldMod + phosphorFlood * 0.12);
+  ctx.lineWidth = 0.85;
+  ctx.beginPath();
+  ctx.moveTo(-19.5, 16);
+  ctx.lineTo(-13.5, 16);
+  ctx.moveTo(-17.2, 6);
+  ctx.lineTo(-12.2, 6);
+  ctx.moveTo(-14.6, -4);
+  ctx.lineTo(-10.8, -4);
+  ctx.stroke();
+
+  ctx.restore();
+
+  // 4. 玻璃外轮廓锐利高光（左冷台灯折射带 + 右示波器屏幕色温反光带）
+  traceBottleBody();
+  ctx.strokeStyle = rgba(rimCol, rimAlpha * 0.42);
+  ctx.lineWidth = 1.15;
+  ctx.stroke();
+
+  // 左侧弯曲冷白玻璃反光高光弧
+  ctx.strokeStyle = rgba(rimCol, rimAlpha * 0.92);
+  ctx.lineWidth = 1.65;
+  ctx.beginPath();
+  ctx.moveTo(-14.2, -16);
+  ctx.lineTo(-24.6, 19);
+  ctx.quadraticCurveTo(-26.0, 24.5, -21.5, 28.0);
+  ctx.stroke();
+
+  // 右侧玻璃斜壁示波器反光丝
+  ctx.strokeStyle = rgba(screenSideCol, bounceAlpha * 0.95);
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(15.5, -14);
+  ctx.lineTo(26.2, 20);
+  ctx.quadraticCurveTo(27.2, 25.0, 22.5, 28.5);
+  ctx.stroke();
+
+  // 5. 瓶颈螺旋口 + 暗夜低饱和工业暗琥珀拧盖 + 顶部不锈钢按压碟与翻盖铰链
+  // 玻璃颈环
+  ctx.fillStyle = '#101827';
+  traceRoundedRect(ctx, -13.2, -32, 26.4, 7.5, 2);
+  ctx.fill();
+  ctx.strokeStyle = rgba(rimCol, rimAlpha * 0.55);
+  ctx.lineWidth = 0.95;
+  ctx.stroke();
+
+  // 压暗工业暗琥珀拧盖（致敬经典黄盖按压瓶，但严格压入暗夜色域绝不刺眼！）
+  const capGrad = ctx.createLinearGradient(-15, -47, 15, -31);
+  capGrad.addColorStop(0.0, '#6B5324');
+  capGrad.addColorStop(0.42, '#423316');
+  capGrad.addColorStop(1.0, '#221A0B');
+  ctx.fillStyle = capGrad;
+  traceRoundedRect(ctx, -14.5, -46.5, 29.0, 15.5, 2.5);
+  ctx.fill();
+
+  // 拧盖防滑竖棱纹
+  ctx.strokeStyle = rgba('#D4B16A', 0.16 * coldMod + warmSpill * 0.15);
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  for (let rx = -10; rx <= 10; rx += 4) {
+    ctx.moveTo(rx, -44.5);
+    ctx.lineTo(rx, -33.0);
+  }
+  ctx.stroke();
+
+  // 拧盖冷光左侧描边 + 右侧微反光
+  ctx.strokeStyle = rgba(rimCol, rimAlpha * 0.80);
+  ctx.lineWidth = 1.15;
+  ctx.beginPath();
+  ctx.moveTo(-14.5, -31.5);
+  ctx.lineTo(-14.5, -45.0);
+  ctx.lineTo(13.0, -45.0);
+  ctx.stroke();
+
+  // 顶部标志性不锈钢按压泵碟（凹碟 + 中心喷液孔 + 右侧翻盖小铰链耳）
+  ctx.fillStyle = '#253247';
+  ctx.beginPath();
+  ctx.ellipse(0, -47.0, 12.6, 3.2, 0, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = rgba(rimCol, rimAlpha * 0.90);
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
+  // 中央按压阀口微暗圆点
+  ctx.fillStyle = '#090D16';
+  ctx.beginPath();
+  ctx.ellipse(0, -47.2, 3.2, 1.0, 0, 0, TAU);
+  ctx.fill();
+  // 右侧翻盖铰链小卡扣轮廓
+  ctx.fillStyle = '#382B13';
+  ctx.fillRect(13.5, -47.8, 3.2, 5.0);
 
   ctx.restore();
 }
