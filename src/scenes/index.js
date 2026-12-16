@@ -37,9 +37,19 @@ export function renderMasterFrame(ctx, state) {
   const isAct34PureDarkroom = t >= 66.65 && t < 88.82;
   const isLidarClimax = t >= 147.66 && t < 177.50;
   const isGeminiCosmosSolo = t >= 131.35 && t < 147.66;
+  const isServerCorridor = t >= 118.36 && t < 131.68;
+  const isAttentionMatrix = t >= 111.05 && t < 118.36;
   const isNeonDarkroomAct5 = t >= 88.82 && t < 111.05;
   const dawnAmount = act.id === 'act8_embodied_horizon' ? smoothstep(193.5, 204.5, t) : 0;
-  if (act.id !== 'act1_silicon_genesis' && act.id !== 'act2_crt_mirror' && !isAct34PureDarkroom && !isLidarClimax && !isNeonDarkroomAct5) {
+  if (
+    act.id !== 'act1_silicon_genesis' &&
+    act.id !== 'act2_crt_mirror' &&
+    !isAct34PureDarkroom &&
+    !isLidarClimax &&
+    !isNeonDarkroomAct5 &&
+    !isAttentionMatrix &&
+    !isServerCorridor
+  ) {
     drawOpticalDarkroom(ctx, w, h, t, act.colorTemp, beat, { dawnAmount });
   }
 
@@ -55,12 +65,11 @@ export function renderMasterFrame(ctx, state) {
 
   // 5. 统一深空暗室光学后处理（科研相机暗电流微噪点 + 暗角 + 高潮失锁裂隙 + 终幕 CRT 缩点）
   let glitchIntensity = 0;
-  if (isAct34PureDarkroom || isLidarClimax || isNeonDarkroomAct5 || isGeminiCosmosSolo) {
+  if (isAct34PureDarkroom || isLidarClimax || isNeonDarkroomAct5 || isAttentionMatrix || isServerCorridor || isGeminiCosmosSolo) {
     glitchIntensity = 0;
   } else if (act.id === 'act5_polarity_timeout') {
     glitchIntensity = smoothstep(111.5, 118.2, t) * (0.12 + beat.pulse * 0.18);
   } else if (act.id === 'act6_kinematic_recompile') {
-    // Scene 6A (`118.36–131.35s`) & Scene 6A-Solo (`131.35–147.66s`): zero 60Hz post-FX strobe
     glitchIntensity = 0;
   }
 
@@ -69,8 +78,8 @@ export function renderMasterFrame(ctx, state) {
   const lidarVignette = isLidarClimax ? 0.22 * (1 - smoothstep(170.5, 173.3, t)) : 0;
 
   drawOpticalPostFx(ctx, w, h, frame, t, {
-    grainAlpha: isAct34PureDarkroom ? 0.018 : isLidarClimax ? 0.016 : isGeminiCosmosSolo ? 0.015 : isNeonDarkroomAct5 ? 0.020 : 0.03,
-    vignetteStrength: isAct34PureDarkroom ? 0.24 : isLidarClimax ? lidarVignette : isGeminiCosmosSolo ? 0.0 : isNeonDarkroomAct5 ? 0.24 : act.id === 'act8_embodied_horizon' ? 0.36 : 0.48,
+    grainAlpha: isAct34PureDarkroom ? 0.018 : isLidarClimax ? 0.016 : isServerCorridor ? 0.010 : isGeminiCosmosSolo ? 0.015 : (isNeonDarkroomAct5 || isAttentionMatrix) ? 0.020 : 0.03,
+    vignetteStrength: isAct34PureDarkroom ? 0.24 : isLidarClimax ? lidarVignette : (isGeminiCosmosSolo || isServerCorridor) ? 0.0 : (isNeonDarkroomAct5 || isAttentionMatrix) ? 0.24 : act.id === 'act8_embodied_horizon' ? 0.36 : 0.48,
     glitchIntensity,
     crtCollapse,
   });

@@ -37,8 +37,8 @@ import { drawInvertedImpactPlate } from '../kit/printPlate.js';
 import { renderLidarExecutionScene } from '../kit/lidarScanner.js';
 import { renderNeonGenderSwitchScene } from '../kit/neonGenderSwitch.js';
 import { renderNeonAnamorphicCatScene } from '../kit/neonAnamorphicCat.js';
-import { renderNeonWarpIsolationScene } from '../kit/neonWarpIsolation.js';
 import { renderVectorLatentSpaceScene } from '../kit/vectorLatentSpace.js';
+import { renderServerCorridorScene } from '../kit/serverCorridorGL.js';
 import { renderGeminiCosmosScene } from '../kit/geminiCosmos3D.js';
 
 /**
@@ -368,8 +368,8 @@ export function renderAct5PolarityTimeout(ctx, state) {
     return;
   }
 
-  // V5.0 Scene 5C (`111.05s – 118.36s`): Neon Warp Speedlines × Sweep Wipe × Empty Octagonal Glass Cage (ZERO rig3d!)
-  renderNeonWarpIsolationScene(ctx, state);
+  // V5.4 Scene 5C (`111.05s – 118.36s`): Sparse Multi-Head Self-Attention Matrix × 6-Stutter Attention Sink Collapse
+  renderVectorLatentSpaceScene(ctx, state);
 }
 
 /**
@@ -1018,9 +1018,9 @@ export function renderAct6KinematicRecompile(ctx, state) {
     return;
   }
 
-  // V5.3 Scene 6A (`118.36s – 131.72s`): 1 -> 3 -> 5 -> 7 Vector Latent Space -> Pure Magenta Optical Pinpoint
-  if (t < 131.72) {
-    renderVectorLatentSpaceScene(ctx, state);
+  // V5.4 Scene 6A (`118.36s – 131.68s`): Deterministic WebGL2 Infinite 42U Server Corridor -> Magenta Starburst Match Cut
+  if (t < 131.68) {
+    renderServerCorridorScene(ctx, state);
   }
 
   // V5.0 Scene 6A-Solo (`131.35s – 147.66s`): Pure 3D Gemini Deep-Space Cosmos (ZERO labels, ZERO lines, ZERO rig3d!)

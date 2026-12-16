@@ -131,7 +131,8 @@ async function renderChunkRaw({ executablePath, baseUrl, opts, startFrame, endFr
       '--disable-dev-shm-usage',
       '--hide-scrollbars',
       '--disable-web-security',
-      '--disable-gpu',
+      '--enable-webgl',
+      '--ignore-gpu-blocklist',
     ],
   });
   const page = await browser.newPage({
