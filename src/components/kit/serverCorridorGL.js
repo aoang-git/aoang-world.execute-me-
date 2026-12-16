@@ -1,30 +1,31 @@
 /**
- * V5.4 Scene 6A (`01:58.36 – 02:11.65`, Act VI: `118.36s – 131.65s`, Real Audio BAR 64–70):
+ * V5.5 Scene 6A (`01:58.36 – 02:11.65`, Act VI: `118.36s – 131.65s`, Real Audio BAR 64–70):
  * "If I can erase all the pointless FRAGMENTS / Then maybe you won't leave me so DISHEARTENED /
  *  Challenging your God / You have made some ILLEGAL ARGUMENTS"
  *
  * Infinite 42U Server Corridor — Zero-Dependency Pure WebGL2 GLSL Engine
- * Ported directly from the standalone Server Corridor GLSL shaders + cinema choreography,
- * re-engineered as a 100% PURE DETERMINISTIC function of `state.t` & `state.beat` (ZERO `dt` drift!).
  *
- * Visual Layers (100% faithful to the demo shaders, composited seamlessly onto Master 2D Canvas):
- *   1. Left & Right 42U Procedural Modular Server Rack Walls (GLSL):
- *      - Modular cabinet bays (`3.3m`), recessed dark seams, vertical status strips
- *      - 22 stacked U-blade slots/deck: Type A (8/12 drive-bay LED arrays), Type B (compute-blade
- *        light bars with scan pulses), Type C (16-segment live load meters) + rack-ear LEDs
- *      - Pure `#04040A` obsidian void (NO floor, NO ceiling) + far-end magenta singularity bounce
- *   2. Perspective Guide Rails (19 tiers × 2 walls)
- *   3. 220 Instanced 3D Protruding Blade Light Bars (genuine close-up parallax during Wall-Skim)
- *   4. 150 Instanced High-Speed Optical Light Streaks (dual-color transitions + bright tip sparks)
- *   5. Central Vanishing-Point Magenta 4-Point Starburst Singularity (GLSL)
- *   6. FBO Cinema Post-Pass (soft optical bloom + radial RGB chromatic aberration + ACES filmic + vignette)
+ * V5.5 Director-Spec Precision Calibration:
+ *   1. Architectural Proportions (spacious, zero claustrophobia):
+ *      - `CORRIDOR_WIDTH = 8.6`, `WALL_HALF_HEIGHT = 9.5`, `WALL_SPLAY_DEG = +2.0°`, `BASE_FOV = 70°`
+ *   2. Strictly Monotonic Zero-Deceleration Velocity Curve (`dv/dt >= 0` everywhere!):
+ *      - Entry (`lt = 0.00s`): calm `0.30×` cruise during left-wall Wall-Skim Whip (`0.00–4.30s`),
+ *        accelerating smoothly across the whip back to center (`0.30× -> 0.68×`).
+ *      - Connected Dolly Zoom Surge (`4.30–8.00s`): continues seamlessly from `0.68×` with ZERO
+ *        speed drop, ramping smoothly `0.68× -> 1.15×` as FOV widens & center starlight awakens.
+ *      - Single Slow Roll + 90° Breakout Surge (`8.00–12.55s`): ONE slow, comfortable axial roll
+ *        (`0° -> 180°`, zero dizzying double roll!). Right as roll crosses `90°` (`lt ≈ 10.10s`),
+ *        velocity surges sharply (`1.38× -> 3.05×`), physically bursting out the end of the hall!
+ *   3. Real Physical Corridor Exit (`uExitZ` world-space clip, ZERO mid-air opacity fade!):
+ *      - Beyond the physical end of the server hall (`worldZ < uExitZ`), racks, rails, blades,
+ *        and streaks physically terminate so the final cabinet bays rush past both sides of the
+ *        lens by `lt = 12.55s` (`t = 130.91s`), bursting into pure void with ONLY the blazing
+ *        magenta 4-point starlight dead ahead -> pixel-exact Match Cut into `geminiCosmos3D.js`!
+ *   4. Progressive Starlight Arc:
+ *      - Dim/distant at entry (`0.10 -> 0.24`), awakens cleanly mid-corridor (`0.24 -> 0.95`),
+ *        blazes bright during the 90° breakout surge (`0.95 -> 1.75`), settles cleanly at `131.35s`.
  *
- * Deterministic 13.29s Cinema Choreography (`lt = t - 118.36`):
- *   - Phase 1 (`0.00–4.10s`, `118.36–122.46s`): Wall-Skim Whip (`wallSkim`) -> sweeps to dead center
- *   - Phase 2 (`4.10–7.35s`, `122.46–125.71s`): Hitchcock Dolly Zoom (`dollyZoom`) with optically locked flare
- *   - Phase 3 (`7.35–11.95s`, `125.71–130.31s`): 360° Axial Barrel Roll + Hyperspeed Warp Ramp (`barrelRoll` + `speedRamp`)
- *   - Phase 4 (`11.95–13.29s`, `130.31–131.65s`): Void Dissolution -> Pixel-Perfect Magenta Starburst Match Cut
- *     into `geminiCosmos3D.js` (`μ Tejat` at `02:11.35`, crossfade `131.35–131.65s`).
+ * 100% pure deterministic function of `state.t` & `state.beat` (zero `dt` state drift!).
  */
 
 import { PALETTE } from '../../engine/theme.js';
@@ -37,15 +38,26 @@ export const CORRIDOR_END_T = 131.68;
 
 const DEG = Math.PI / 180;
 const BASE_VELOCITY = 54.0;
-const CORRIDOR_WIDTH = 9.8;
-const WALL_HALF_HEIGHT = 21.0;
+
+// Exact director-specified airy corridor geometry
+const CORRIDOR_WIDTH = 8.6;
+const WALL_HALF_HEIGHT = 9.5;
+const WALL_SPLAY_DEG = 2.0;
+const BASE_FOV = 70.0;
+
 const CORRIDOR_DEPTH = 264.0;
 const NEAR_WRAP_Z = 14.0;
 const VANISHING_Z = -250.0;
 const RACK_BAY_LENGTH = 3.3;
-const RAIL_TIERS = 19;
-const STREAK_COUNT = 150;
-const BLADE_BAR_COUNT = 220;
+const RAIL_TIERS = 15;
+const STREAK_COUNT = 130;
+const BLADE_BAR_COUNT = 190;
+
+// Exact wall splay transform (`computeWallTransform(8.6, +2.0, 250)`)
+const SPLAY_NORM = WALL_SPLAY_DEG / 15.0;
+const NEAR_HALF_WIDTH = CORRIDOR_WIDTH * (1.0 + SPLAY_NORM * 0.92);
+const FAR_HALF_WIDTH = CORRIDOR_WIDTH * (1.0 - SPLAY_NORM * 0.72);
+const WALL_YAW_RAD = Math.atan2(NEAR_HALF_WIDTH - FAR_HALF_WIDTH, Math.abs(VANISHING_Z));
 
 const PALETTE_RGB = [
   { rgb: [0.235, 0.894, 1.0], weight: 0.45 },   // Electric Cyan
@@ -82,7 +94,7 @@ function computeRailTierYs(tierCount = RAIL_TIERS, halfHeight = WALL_HALF_HEIGHT
   const ys = [];
   for (let i = 0; i < tierCount; i++) {
     const norm = (i / (tierCount - 1)) * 2 - 1;
-    const shaped = Math.sign(norm) * Math.pow(Math.abs(norm), 1.08);
+    const shaped = Math.sign(norm) * Math.pow(Math.abs(norm), 1.06);
     ys.push(shaped * halfHeight);
   }
   return ys;
@@ -149,11 +161,6 @@ function mat4RotZ(a, out = new Float32Array(16)) {
   return out;
 }
 
-/**
- * View matrix matching Three.js camera with YXZ Euler order:
- *   M_cam = T(px, py, 0) * Ry(yaw) * Rx(pitch) * Rz(roll)
- *   V     = Rz(-roll) * Rx(-pitch) * Ry(-yaw) * T(-px, -py, 0)
- */
 function buildCameraViewMatrix(px, py, pitch, yaw, roll) {
   const m = mat4RotZ(-roll);
   mat4Multiply(m, mat4RotX(-pitch), m);
@@ -163,41 +170,37 @@ function buildCameraViewMatrix(px, py, pitch, yaw, roll) {
 }
 
 // ============================================================================
-// Pure Deterministic Cinema Choreography (`lt = t - 118.36`, `0 .. 13.29s`)
+// Monotonic Zero-Deceleration Velocity & Seamless 3-Move Choreography
 // ============================================================================
 
+/**
+ * Strictly monotonic non-decreasing velocity multiplier (`dv/dt >= 0` everywhere!):
+ *   - `0.00–4.30s` (Wall-Skim Whip): enters calm at `0.30×`, smoothly accelerates to `0.68×`
+ *   - `4.30–8.00s` (Dolly Zoom Surge): continues directly from `0.68× -> 1.15×` (ZERO slowdown!)
+ *   - `8.00–10.10s` (Slow Roll `0° -> 90°`): climbs smoothly `1.15× -> 1.42×`
+ *   - `10.10–12.55s` (90° Breakout Surge -> Exit): accelerates strongly `1.42× -> 3.05×`
+ */
 function evaluateCorridorVelocityMul(lt) {
-  // Phase 1 (0.00 - 4.10s): Wall-Skim Whip
-  if (lt < 4.10) {
-    const p = clamp(lt / 4.10, 0, 1);
-    const whipBoost = Math.sin(smoothstep(0.32, 0.84, p) * Math.PI);
-    return 1.25 + 1.05 * whipBoost;
-  }
-  // Phase 2 (4.10 - 7.35s): Dolly Zoom
-  if (lt < 7.35) {
-    const p = clamp((lt - 4.10) / 3.25, 0, 1);
-    const easedSweep = Math.pow(Math.sin(p * Math.PI), 0.85);
-    return 0.78 + 1.45 * easedSweep;
-  }
-  // Phase 3 (7.35 - 11.95s): 360° Barrel Roll + Hyperspeed Ramp
-  if (lt < 11.95) {
-    const p = clamp((lt - 7.35) / 4.60, 0, 1);
-    const env = Math.sin(p * Math.PI);
-    const ramp = smoothstep(0.18, 0.55, p) * (1 - smoothstep(0.76, 1.0, p));
-    return 1.15 + 1.35 * env + 1.15 * ramp;
-  }
-  // Phase 4 (11.95 - 13.29s): Smooth deceleration into pure void
-  const p = clamp((lt - 11.95) / 1.34, 0, 1);
-  return lerp(1.15, 0.35, easeInOutCubic(p));
+  const t = Math.max(0, lt);
+  // Base calm 0.30× entry
+  const v0 = 0.30;
+  // Phase 1 whip acceleration (`0.30 -> 0.68`)
+  const p1 = smoothstep(1.90, 4.30, t) * 0.38;
+  // Phase 2 Dolly Zoom seamless ramp (`0.68 -> 1.15`)
+  const p2 = smoothstep(4.30, 8.00, t) * 0.47;
+  // Phase 3a Slow Roll 0° -> 90° (`1.15 -> 1.42`)
+  const p3a = smoothstep(8.00, 10.10, t) * 0.27;
+  // Phase 3b 90° Breakout Hyperspeed Surge (`1.42 -> 3.05`)
+  const p3b = Math.pow(smoothstep(10.00, 12.40, t), 1.35) * 1.63;
+  return v0 + p1 + p2 + p3a + p3b;
 }
 
 /**
- * 100% deterministic analytical integral of `travel(lt)` via 80-step midpoint quadrature.
- * Guarantees pixel-identical corridor Z scroll on ANY random frame seek or parallel render chunk!
+ * 100% deterministic analytical integral of `travel(lt)` via 96-step midpoint quadrature.
  */
 function integrateTravelDistance(lt) {
   if (lt <= 0) return 0;
-  const steps = 80;
+  const steps = 96;
   const h = lt / steps;
   let sum = 0;
   for (let i = 0; i < steps; i++) {
@@ -206,106 +209,104 @@ function integrateTravelDistance(lt) {
   return sum * h * BASE_VELOCITY;
 }
 
+// Physical end of the server hall: trailing edge passes behind lens (`z = +14`) at `lt = 12.55s` (`t = 130.91s`)
+const CORRIDOR_EXIT_LT = 12.55;
+const HALL_EXIT_COORD = -integrateTravelDistance(CORRIDOR_EXIT_LT) + NEAR_WRAP_Z;
+
 /**
- * Pure deterministic camera pose & optical multipliers at local time `lt = t - 118.36`.
+ * Pure deterministic camera pose, starlight progression & optical parameters at `lt = t - 118.36`.
  */
 function evaluateCorridorChoreography(lt, beat) {
-  const baseFov = 62.0;
   const bassDrive = beat?.bass ?? beat?.pulse ?? 0;
-  const safeMaxX = CORRIDOR_WIDTH - 2.1; // 7.7
+  const safeMaxX = CORRIDOR_WIDTH - 2.2; // 6.4
 
   let posX = 0;
   let posY = 0;
   let pitch = 0;
   let yaw = 0;
   let roll = 0;
-  let fov = baseFov;
-  let flareIntensity = 1.05;
-  let flareScale = 1.0;
+  let fov = BASE_FOV;
   let streakBoost = 0.0;
-  let aberration = 0.0018;
+  let aberration = 0.0014;
   let shake = 0.0;
-  let wallAlpha = 1.0;
 
-  if (lt < 4.10) {
-    // Phase 1: Wall-Skim Whip ("If I can erase all the pointless FRAGMENTS")
-    const p = clamp(lt / 4.10, 0, 1);
-    const hugFactor = 1.0 - smoothstep(0.30, 0.76, p);
-    const overshoot = Math.sin(smoothstep(0.45, 0.96, p) * Math.PI) * 0.14;
-    const whipBoost = Math.sin(smoothstep(0.34, 0.82, p) * Math.PI);
+  if (lt < 4.30) {
+    // Shot 1 (`0.00–4.30s`): Calm 0.3× Entry -> Wall-Skim Whip smoothly to dead center (`0.68×`)
+    const p = clamp(lt / 4.30, 0, 1);
+    const hugFactor = 1.0 - smoothstep(0.32, 0.86, p);
+    const whipEnv = Math.sin(smoothstep(0.36, 0.96, p) * Math.PI);
 
-    posX = -safeMaxX * 0.86 * hugFactor + safeMaxX * overshoot;
-    posY = Math.sin(p * Math.PI * 2) * 1.15 * (1 - smoothstep(0.75, 1.0, p));
-    yaw = 13.5 * DEG * hugFactor - 3.5 * DEG * overshoot;
-    pitch = 3.2 * DEG * Math.sin(p * Math.PI);
-    roll =
-      -14.5 * DEG * smoothstep(0.0, 0.22, p) * (1.0 - smoothstep(0.36, 0.74, p)) +
-      7.2 * DEG * Math.sin(smoothstep(0.46, 0.96, p) * Math.PI);
-    fov = baseFov + 9.5 * whipBoost + 3.5 * hugFactor;
-    flareIntensity = 0.95 + 0.35 * smoothstep(0.50, 0.95, p);
-    flareScale = 1.0 + 0.10 * whipBoost;
-    streakBoost = 0.42 * whipBoost;
-    aberration = 0.0018 + 0.0022 * whipBoost;
-    shake = 0.018 * whipBoost;
-  } else if (lt < 7.35) {
-    // Phase 2: Hitchcock Dolly Zoom ("Then maybe you won't leave me so DISHEARTENED")
-    const p = clamp((lt - 4.10) / 3.25, 0, 1);
-    const sweep = Math.sin(p * Math.PI);
-    const easedSweep = Math.pow(sweep, 0.85);
-    const narrowFov = 46.0;
-    const wideFov = 86.0;
-    fov = lerp(narrowFov, wideFov, easedSweep);
-    // Smooth blend at phase edges so FOV never jumps
-    const edgeBlend = smoothstep(0.0, 0.14, p) * (1 - smoothstep(0.86, 1.0, p));
-    fov = lerp(baseFov, fov, edgeBlend);
-
-    // Keep central pink singularity optically locked in screen size during Dolly Zoom!
-    const tanBase = Math.tan(baseFov * 0.5 * DEG);
-    const tanCur = Math.tan(fov * 0.5 * DEG);
-    flareScale = clamp(tanCur / tanBase, 0.62, 1.75);
-    flareIntensity = 1.10 + 0.42 * easedSweep;
-    roll = 2.8 * DEG * Math.sin(p * Math.PI * 2);
-    streakBoost = 0.38 * easedSweep;
-    aberration = 0.0018 + 0.0032 * easedSweep;
-    shake = 0.012 * easedSweep;
-  } else if (lt < 11.95) {
-    // Phase 3: 360° Barrel Roll + Hyperspeed Ramp ("Challenging your God / ILLEGAL ARGUMENTS")
-    const p = clamp((lt - 7.35) / 4.60, 0, 1);
-    const rollEased = easeInOutCubic(p);
-    roll = rollEased * Math.PI * 2;
-    const env = Math.sin(p * Math.PI);
-    const orbitR = 1.25;
-
-    posX = Math.sin(roll) * orbitR * env;
-    posY = (Math.cos(roll) - 1.0) * orbitR * 0.50 * env;
-    fov = baseFov + 22.0 * env;
-    flareIntensity = 1.15 + 0.58 * env;
-    flareScale = 1.0 + 0.24 * env;
-    streakBoost = 0.95 * env;
-    aberration = 0.0020 + 0.0044 * env;
-    shake = 0.026 * env;
+    posX = -safeMaxX * 0.84 * hugFactor;
+    posY = Math.sin(p * Math.PI) * 0.85 * hugFactor;
+    yaw = 11.5 * DEG * hugFactor;
+    pitch = 2.2 * DEG * Math.sin(p * Math.PI) * (1 - smoothstep(0.75, 1.0, p));
+    roll = -11.5 * DEG * smoothstep(0.0, 0.20, p) * hugFactor;
+    fov = BASE_FOV + 4.5 * whipEnv;
+    streakBoost = 0.25 * smoothstep(0.45, 1.0, p);
+    aberration = 0.0014 + 0.0014 * whipEnv;
+    shake = 0.008 * whipEnv;
+  } else if (lt < 8.00) {
+    // Shot 2 (`4.30–8.00s`): Connected Hitchcock Dolly Zoom Surge (`0.68× -> 1.15×`, ZERO speed drop!)
+    const p = clamp((lt - 4.30) / 3.70, 0, 1);
+    // Smooth wide-angle vertigo push: starts cleanly at BASE_FOV (70°), widens to 88°, eases to 76°
+    const surgeBell = Math.sin(p * Math.PI);
+    const rampUp = easeInOutCubic(p);
+    fov = BASE_FOV + 6.0 * rampUp + 14.5 * Math.pow(surgeBell, 0.9);
+    roll = 2.2 * DEG * Math.sin(p * Math.PI);
+    streakBoost = 0.25 + 0.40 * rampUp;
+    aberration = 0.0016 + 0.0024 * surgeBell;
+    shake = 0.012 * surgeBell;
   } else {
-    // Phase 4: Void Dissolution -> Pixel-Perfect Match Cut to Gemini Cosmos (130.31s - 131.65s)
-    const p = clamp((lt - 11.95) / 1.00, 0, 1);
-    wallAlpha = 1.0 - easeInOutCubic(p);
-    fov = lerp(baseFov, 58.0, easeInOutCubic(p));
-    flareIntensity = lerp(1.22, 0.92, p);
-    flareScale = lerp(1.0, 0.85, p);
-    // Gentle vertical offset so the vanishing star aligns cleanly with geminiCosmos3D (h * 0.49)
-    pitch = lerp(0, -0.011, easeInOutCubic(p));
-    aberration = lerp(0.0018, 0.0004, p);
+    // Shot 3 (`8.00–13.29s`): Single Slow Axial Roll (`0° -> 180°`) + 90° Breakout Hyperspeed Surge!
+    const pRoll = clamp((lt - 8.00) / 4.55, 0, 1);
+    // ONE slow, comfortable 180° roll (reaches exact 90° around lt = 10.10s!)
+    roll = easeInOutCubic(pRoll) * Math.PI;
+    const surge90 = smoothstep(9.95, 12.10, lt) * (1 - smoothstep(12.45, 13.05, lt));
+
+    // Gentle orbital float during roll that settles dead-center as we exit the hall
+    const orbitEnv = Math.sin(pRoll * Math.PI);
+    posX = Math.sin(roll) * 0.65 * orbitEnv;
+    posY = (Math.cos(roll) - 1.0) * 0.30 * orbitEnv;
+
+    fov = lerp(BASE_FOV + 6.0, 92.0, surge90) * (1 - smoothstep(12.50, 13.15, lt)) + 58.0 * smoothstep(12.50, 13.15, lt);
+    streakBoost = 0.65 + 0.85 * surge90;
+    aberration = lerp(0.0022, 0.0052, surge90) * (1 - smoothstep(12.45, 13.10, lt)) + 0.0004;
+    shake = 0.022 * surge90;
+
+    // After exiting the corridor (`12.55–13.29s`), subtly align center star with `geminiCosmos3D` (`h * 0.49`)
+    pitch = lerp(0, -0.011, smoothstep(12.50, 13.15, lt));
   }
 
-  // Deterministic beat-locked micro-trauma shake (zero Math.random!)
-  const shakeAmt = shake + bassDrive * 0.008 * wallAlpha;
-  const shakeX = Math.sin(lt * 41.3) * shakeAmt;
-  const shakeY = Math.cos(lt * 37.1) * shakeAmt;
-  posX += shakeX;
-  posY += shakeY;
+  // Progressive Center Starlight Arc:
+  //   - Early (`0–4.2s`): very dim / faint distant glimmer (`0.09 -> 0.24`)
+  //   - Mid (`4.2–8.5s`): awakens cleanly as Dolly Zoom locks on (`0.24 -> 0.96`)
+  //   - Late (`8.5–12.55s`): blazes up strongly during 90° breakout surge (`0.96 -> 1.72`)
+  //   - Match Cut (`12.55–13.29s`): settles cleanly to `0.95` for pixel-exact `μ Tejat` handoff
+  const starAwaken = smoothstep(3.40, 8.20, lt);
+  const starBlaze = smoothstep(8.80, 12.20, lt) * (1 - smoothstep(12.50, 13.15, lt));
+  const starSettle = smoothstep(12.50, 13.15, lt);
+  const flareIntensity =
+    lerp(0.10, 0.96, starAwaken) +
+    starBlaze * 0.78 -
+    starSettle * 0.04 +
+    bassDrive * 0.14 * starAwaken;
+
+  // Optical Dolly-Zoom size lock + progressive starlight growth
+  const tanBase = Math.tan(BASE_FOV * 0.5 * DEG);
+  const tanCur = Math.tan(fov * 0.5 * DEG);
+  const fovComp = clamp(tanCur / tanBase, 0.75, 1.55);
+  const flareScale =
+    lerp(0.46, 1.05, starAwaken) * fovComp * (1 + starBlaze * 0.22) * (1 - starSettle * 0.15);
 
   const velMul = evaluateCorridorVelocityMul(lt);
-  const speedNorm = clamp((velMul - 0.5) / 2.2, 0, 1.5);
-  const boost = clamp((velMul - 1.5) / 1.6, 0, 1.0);
+  const speedNorm = clamp((velMul - 0.30) / 2.2, 0, 1.5);
+  const boost = clamp((velMul - 1.35) / 1.7, 0, 1.0);
+
+  // Deterministic beat-locked micro-trauma shake (fades to 0 once in pure void)
+  const inCorridor = 1 - smoothstep(12.40, 12.75, lt);
+  const shakeAmt = (shake + bassDrive * 0.006) * inCorridor;
+  posX += Math.sin(lt * 41.3) * shakeAmt;
+  posY += Math.cos(lt * 37.1) * shakeAmt;
 
   return {
     posX,
@@ -313,23 +314,22 @@ function evaluateCorridorChoreography(lt, beat) {
     pitch,
     yaw,
     roll,
-    fov: fov + bassDrive * 1.4 * wallAlpha,
-    flareIntensity: flareIntensity + bassDrive * 0.16,
+    fov: fov + bassDrive * 1.0 * inCorridor,
+    flareIntensity,
     flareScale,
     streakBoost,
     aberration,
-    wallAlpha,
     speedNorm,
     boost,
-    flickerRate: 1.15 + speedNorm * 0.65,
-    loadActivity: 0.82 + bassDrive * 0.18,
-    lengthScale: 1.0 + streakBoost * 0.95,
-    streakOpacity: 0.66 + streakBoost * 0.35,
+    flickerRate: 0.75 + speedNorm * 0.95,
+    loadActivity: 0.76 + bassDrive * 0.22,
+    lengthScale: 0.72 + speedNorm * 1.15 + streakBoost * 0.55,
+    streakOpacity: 0.54 + speedNorm * 0.32 + streakBoost * 0.28,
   };
 }
 
 // ============================================================================
-// GLSL Shaders (Faithful Port of Demo `shaders.ts` + Single-Pass Cinema Bloom)
+// GLSL Shaders (Faithful 42U Server Corridor + Physical Corridor Exit `uExitZ`)
 // ============================================================================
 
 const SERVER_WALL_VS = `#version 300 es
@@ -348,7 +348,8 @@ out vec2 vUv;
 
 void main() {
   vUv = aUv;
-  float corridorZ = uCenterZ + aPos.x * (-uWallSide);
+  // Left wall (uWallSide=-1) rotates +90deg Y (+x -> -z); right wall (uWallSide=+1) rotates -90deg Y (+x -> +z)
+  float corridorZ = uCenterZ + aPos.x * uWallSide;
   vWallPos = vec2(corridorZ, aPos.y);
   gl_Position = uProj * uView * uModel * vec4(aPos, 1.0);
 }
@@ -359,6 +360,7 @@ precision highp float;
 
 uniform float uTime;
 uniform float uTravel;
+uniform float uExitZ;
 uniform float uFlickerRate;
 uniform float uLoadActivity;
 uniform float uSpeedNorm;
@@ -368,7 +370,6 @@ uniform float uBayLength;
 uniform float uFarZ;
 uniform float uNearZ;
 uniform float uWallHalfHeight;
-uniform float uMasterAlpha;
 
 in vec2 vWallPos;
 in vec2 vUv;
@@ -403,19 +404,21 @@ float serverBlink(float t, float seed, float rate) {
 }
 
 void main() {
-  if (uMasterAlpha <= 0.002) discard;
-
   float worldZ = vWallPos.x;
-  float scrollZ = worldZ + uTravel;
   float worldY = vWallPos.y;
 
+  // REAL PHYSICAL CORRIDOR EXIT: racks terminate cleanly at uExitZ and fly past the camera!
+  if (worldZ < uExitZ) discard;
   if (abs(worldY) > uWallHalfHeight * 1.03) discard;
+
+  // Forward-locked wall scroll coordinate (hallZ = worldZ - uTravel, synced 1:1 with 3D blade bars!)
+  float scrollZ = worldZ - uTravel;
 
   float depthNorm = clamp((worldZ - uFarZ) / (uNearZ - uFarZ), 0.0, 1.0);
   float farFade = smoothstep(0.0, 0.12, depthNorm);
   float nearFade = 1.0 - smoothstep(0.95, 1.0, depthNorm);
   float verticalNorm = abs(worldY) / max(1.0, uWallHalfHeight);
-  float verticalFade = 1.0 - smoothstep(0.74, 1.0, verticalNorm);
+  float verticalFade = 1.0 - smoothstep(0.76, 1.0, verticalNorm);
 
   float bayCoord = scrollZ / uBayLength;
   float bayIndex = floor(bayCoord);
@@ -470,10 +473,9 @@ void main() {
     float ventGridX = smoothstep(0.25, 0.65, sin(bU * 95.0) * 0.5 + 0.5);
     float ventGridY = smoothstep(0.25, 0.65, sin(bladeV * 24.0) * 0.5 + 0.5);
     float ventGlow = ventGridX * ventGridY * smoothstep(0.18, 0.35, bladeV) * smoothstep(0.82, 0.65, bladeV);
-    color += primaryCol * ventGlow * 0.028 * uLoadActivity * bladeMask;
+    color += primaryCol * ventGlow * 0.026 * uLoadActivity * bladeMask;
 
     if (bladeType < 0.54) {
-      // Type A: 8 / 12 Drive-Bay Sled LED Array
       float cols = bladeSeed > 0.5 ? 12.0 : 8.0;
       if (bU > 0.10 && bU < 0.86) {
         float cellX = (bU - 0.10) / 0.76 * cols;
@@ -504,7 +506,6 @@ void main() {
         color += (ioCol * botDot * 0.65 + mix(ioCol, vec3(1.0), 0.5) * botCore * 1.15) * ioBlink * driveOnline * uLoadActivity * bladeMask;
       }
     } else if (bladeType < 0.82) {
-      // Type B: Supercomputer Compute Blade Light Strip
       float barStart = 0.08 + bladeSeed * 0.12;
       float barEnd = 0.90 - fract(bladeSeed * 5.3) * 0.18;
       float barMaskX = smoothstep(barStart, barStart + 0.02, bU) * smoothstep(barEnd, barEnd - 0.02, bU);
@@ -525,7 +526,6 @@ void main() {
       color += (barCol * barHalo + mix(barCol, vec3(0.96, 0.99, 1.0), 0.25) * barCore * 1.25)
              * barMaskX * segWave * blinkMod * scanPulse * bladeMask;
     } else {
-      // Type C: 16-Segment Live Load Meter
       float ports = 16.0;
       if (bU > 0.08 && bU < 0.92) {
         float pCoord = (bU - 0.08) / 0.84 * ports;
@@ -549,7 +549,6 @@ void main() {
       }
     }
 
-    // Rack-ear status LEDs
     vec2 dEarL = vec2((bU - 0.042) * 34.0, (bladeV - 0.50) * 6.0);
     float earL = exp(-dot(dEarL, dEarL) * 2.4);
     float earLBlink = 0.5 + 0.5 * serverBlink(uTime, bladeSeed + 0.41, 3.6 * uFlickerRate);
@@ -562,10 +561,15 @@ void main() {
     color += earRCol * earR * earRBlink * 1.15 * bladeMask;
   }
 
+  // Crisp luminous rim edge right along the physical exit portal of the server hall!
+  float exitDist = worldZ - uExitZ;
+  float exitRim = exp(-exitDist * 1.6) * 0.48 * step(uFarZ + 2.0, uExitZ);
+  color += vec3(0.96, 0.28, 0.68) * exitRim * (0.4 + 0.6 * (1.0 - verticalNorm));
+
   float singularityBounce = exp(-depthNorm * 12.5) * 0.14 * inCabinet;
   color += vec3(0.85, 0.18, 0.58) * singularityBounce * (0.4 + 0.6 * (1.0 - verticalNorm));
 
-  float finalMask = farFade * nearFade * verticalFade * uMasterAlpha;
+  float finalMask = farFade * nearFade * verticalFade;
   color *= finalMask;
   fragColor = vec4(color, 1.0);
 }
@@ -594,38 +598,40 @@ const RAIL_FS = `#version 300 es
 precision highp float;
 uniform float uFarZ;
 uniform float uNearZ;
+uniform float uExitZ;
 uniform float uTime;
-uniform float uMasterAlpha;
 
 in float vZ;
 in vec3 vColor;
 out vec4 fragColor;
 
 void main() {
+  if (vZ < uExitZ) discard;
   float t = clamp((vZ - uFarZ) / (uNearZ - uFarZ), 0.0, 1.0);
   float wave = 0.86 + 0.14 * sin(vZ * 0.08 + uTime * 3.0);
   float farFade = smoothstep(0.0, 0.12, t);
   float nearFade = 1.0 - smoothstep(0.92, 1.0, t);
-  float alpha = farFade * nearFade * 0.26 * wave * uMasterAlpha;
+  float alpha = farFade * nearFade * 0.24 * wave;
   fragColor = vec4(vColor * alpha, 1.0);
 }
 `;
 
 const STREAK_VS = `#version 300 es
 precision highp float;
-in vec2 aQuadPos; // [-0.5..0.5]
+in vec2 aQuadPos;
 in vec2 aQuadUv;
-in vec3 aAnchor;  // localX, y, initZ
-in vec4 aParams;  // length, thickness, speedRatio, phase
+in vec3 aAnchor;
+in vec4 aParams;
 in vec3 aColorA;
 in vec3 aColorB;
-in vec4 aFlags;   // isDual, flickerFreq, visRank, side
+in vec4 aFlags;
 
 uniform mat4 uModel;
 uniform mat4 uView;
 uniform mat4 uProj;
 uniform float uTime;
 uniform float uTravel;
+uniform float uExitZ;
 uniform float uNearWrapZ;
 uniform float uCorridorDepth;
 uniform float uLengthScale;
@@ -666,7 +672,9 @@ void main() {
   vDepthNorm = depthNorm;
   float farFade = smoothstep(0.0, 0.14, depthNorm);
   float nearFade = 1.0 - smoothstep(0.92, 0.995, depthNorm);
-  vAlpha = farFade * nearFade;
+  // Clip streaks physically once beyond the server hall exit
+  float exitMask = smoothstep(uExitZ - 4.0, uExitZ + 6.0, wrappedZ);
+  vAlpha = farFade * nearFade * exitMask;
 
   gl_Position = uProj * uView * uModel * vec4(localX, localY, localZ, 1.0);
 }
@@ -675,7 +683,6 @@ void main() {
 const STREAK_FS = `#version 300 es
 precision highp float;
 uniform float uGlowBoost;
-uniform float uMasterAlpha;
 
 in vec2 vUv;
 in vec3 vColorA;
@@ -687,7 +694,7 @@ in float vDepthNorm;
 out vec4 fragColor;
 
 void main() {
-  if (vAlpha * uMasterAlpha < 0.004) discard;
+  if (vAlpha < 0.004) discard;
 
   float along = smoothstep(0.0, 0.05, vUv.x) * smoothstep(1.0, 0.94, vUv.x);
   float dy = abs(vUv.y - 0.5) * 2.0;
@@ -711,7 +718,7 @@ void main() {
            + coreTint * core * 1.15
            + mix(baseColor, vec3(1.0), 0.75) * (midHotspot + tipSpark * 0.8);
 
-  float intensity = vFlicker * vAlpha * uGlowBoost * uMasterAlpha * (0.4 + 0.65 * vDepthNorm);
+  float intensity = vFlicker * vAlpha * uGlowBoost * (0.4 + 0.65 * vDepthNorm);
   fragColor = vec4(rgb * along * intensity, 1.0);
 }
 `;
@@ -719,8 +726,8 @@ void main() {
 const BLADE_BAR_VS = `#version 300 es
 precision highp float;
 in vec2 aQuadPos;
-in vec3 aAnchor;  // localX, y, initZ
-in vec3 aParams;  // lengthZ, phase, blinkFreq
+in vec3 aAnchor;
+in vec3 aParams;
 in vec3 aColor;
 
 uniform mat4 uModel;
@@ -728,6 +735,7 @@ uniform mat4 uView;
 uniform mat4 uProj;
 uniform float uTime;
 uniform float uTravel;
+uniform float uExitZ;
 uniform float uNearWrapZ;
 uniform float uCorridorDepth;
 uniform float uFlickerRate;
@@ -743,10 +751,11 @@ void main() {
   float depthNorm = clamp((wrappedZ - farZ) / uCorridorDepth, 0.0, 1.0);
   float farFade = smoothstep(0.0, 0.14, depthNorm);
   float nearFade = 1.0 - smoothstep(0.93, 0.99, depthNorm);
+  float exitMask = step(uExitZ, wrappedZ);
 
   float blink = 0.45 + 0.55 * (0.5 + 0.5 * sin(uTime * aParams.z * uFlickerRate + aParams.y));
   vColor = aColor;
-  vAlpha = farFade * nearFade * blink * 0.68;
+  vAlpha = farFade * nearFade * exitMask * blink * 0.68;
 
   float localZ = wrappedZ + aQuadPos.x * aParams.x;
   float localY = aAnchor.y + aQuadPos.y * 0.075;
@@ -756,13 +765,13 @@ void main() {
 
 const BLADE_BAR_FS = `#version 300 es
 precision highp float;
-uniform float uMasterAlpha;
 in vec3 vColor;
 in float vAlpha;
 out vec4 fragColor;
 
 void main() {
-  fragColor = vec4(vColor * vAlpha * uMasterAlpha, 1.0);
+  if (vAlpha < 0.004) discard;
+  fragColor = vec4(vColor * vAlpha, 1.0);
 }
 `;
 
@@ -883,13 +892,11 @@ void main() {
   float dist = length(offset);
   vec2 dir = offset * dist * uAberration;
 
-  // Radial RGB chromatic dispersion
   float r = texture(uSceneTex, vUv - dir).r;
   float g = texture(uSceneTex, vUv).g;
   float b = texture(uSceneTex, vUv + dir).b;
   vec3 base = vec3(r, g, b);
 
-  // Soft 8-tap optical bloom strictly around bright LEDs & starburst (keeps chassis jet-black!)
   vec3 bloom = vec3(0.0);
   vec2 t1 = uTexel * 2.5;
   vec2 t2 = uTexel * 6.5;
@@ -973,7 +980,7 @@ function initWebGL2Corridor(width, height) {
   const flareProg = createProgram(gl, FLARE_VS, FLARE_FS);
   const postProg = createProgram(gl, POST_VS, POST_FS);
 
-  // 1. Server Wall Quad VAO (corridorDepth × 2*WALL_HALF_HEIGHT in XY plane)
+  // 1. Server Wall Quad VAO (`CORRIDOR_DEPTH × 2*WALL_HALF_HEIGHT`)
   const hw = CORRIDOR_DEPTH * 0.5;
   const hh = WALL_HALF_HEIGHT;
   const wallVerts = new Float32Array([
@@ -996,7 +1003,7 @@ function initWebGL2Corridor(width, height) {
   gl.enableVertexAttribArray(wUvLoc);
   gl.vertexAttribPointer(wUvLoc, 2, gl.FLOAT, false, 20, 12);
 
-  // 2. Perspective Rail Lines VAO (Left & Right)
+  // 2. Perspective Rail Lines VAO
   const tierYs = computeRailTierYs();
   const railColors = [
     [0.32, 0.25, 0.39],
@@ -1030,7 +1037,6 @@ function initWebGL2Corridor(width, height) {
   const leftRails = buildRailVao(0.04);
   const rightRails = buildRailVao(-0.04);
 
-  // Shared Unit Quad Buffer for Instanced Streaks, Blade Bars & Center Flare
   const unitQuad = new Float32Array([
     -0.5, -0.5,  0, 0,
      0.5, -0.5,  1, 0,
@@ -1043,7 +1049,7 @@ function initWebGL2Corridor(width, height) {
   gl.bindBuffer(gl.ARRAY_BUFFER, unitQuadVbo);
   gl.bufferData(gl.ARRAY_BUFFER, unitQuad, gl.STATIC_DRAW);
 
-  // 3. Instanced High-Speed Optical Streaks (Left & Right)
+  // 3. Instanced Optical Light Streaks (clipped strictly within WALL_HALF_HEIGHT = 9.5)
   const streakRand = createSeededRandom(20261216);
   const streakLeftData = [];
   const streakRightData = [];
@@ -1053,7 +1059,7 @@ function initWebGL2Corridor(width, height) {
     const stratum = (i + streakRand()) / STREAK_COUNT;
     const z = NEAR_WRAP_Z - stratum * CORRIDOR_DEPTH;
     const length = 6.5 + Math.pow(streakRand(), 1.35) * 21.0;
-    const thickness = 0.032 + streakRand() * 0.026;
+    const thickness = 0.030 + streakRand() * 0.024;
     const speedRatio = 0.88 + streakRand() * 0.34;
     const phase = streakRand() * Math.PI * 2;
     const flickerFreq = 1.2 + streakRand() * 3.8;
@@ -1109,17 +1115,18 @@ function initWebGL2Corridor(width, height) {
   const leftStreaks = buildStreakVao(streakLeftData);
   const rightStreaks = buildStreakVao(streakRightData);
 
-  // 4. Instanced 3D Protruding Blade Light Bars (Left & Right)
+  // 4. Instanced 3D Protruding Blade Light Bars (strictly within `±WALL_HALF_HEIGHT * 0.90`)
   const bladeRand = createSeededRandom(773109);
   const totalBays = Math.floor(CORRIDOR_DEPTH / RACK_BAY_LENGTH);
   const bladePitchY = 9.6 / 22;
+  const maxBladeRows = Math.floor((WALL_HALF_HEIGHT * 0.90) / bladePitchY);
   const bladeLeftData = [];
   const bladeRightData = [];
   for (let i = 0; i < BLADE_BAR_COUNT; i++) {
     const side = i % 2 === 0 ? -1 : 1;
     const bayIdx = Math.floor(bladeRand() * totalBays);
     const bayZ = NEAR_WRAP_Z - (bayIdx + 0.5) * RACK_BAY_LENGTH;
-    const rowOff = Math.floor((bladeRand() * 2 - 1) * 34);
+    const rowOff = Math.floor((bladeRand() * 2 - 1) * maxBladeRows);
     const y = (rowOff + 0.5) * bladePitchY;
     const lenZ = RACK_BAY_LENGTH * (0.42 + bladeRand() * 0.36);
     const z = bayZ + (bladeRand() - 0.5) * (RACK_BAY_LENGTH * 0.14);
@@ -1173,7 +1180,7 @@ function initWebGL2Corridor(width, height) {
   gl.enableVertexAttribArray(fUvLoc);
   gl.vertexAttribPointer(fUvLoc, 2, gl.FLOAT, false, 16, 8);
 
-  // 6. Post-Process Fullscreen Triangle/Quad VAO
+  // 6. Post-Process Fullscreen Quad VAO
   const postVao = gl.createVertexArray();
   gl.bindVertexArray(postVao);
   const postVbo = gl.createBuffer();
@@ -1187,7 +1194,7 @@ function initWebGL2Corridor(width, height) {
   gl.enableVertexAttribArray(postLoc);
   gl.vertexAttribPointer(postLoc, 2, gl.FLOAT, false, 0, 0);
 
-  // 7. Offscreen Scene FBO for Cinema Post-Pass
+  // 7. Offscreen Scene FBO
   const fbo = gl.createFramebuffer();
   const sceneTex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, sceneTex);
@@ -1200,11 +1207,16 @@ function initWebGL2Corridor(width, height) {
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sceneTex, 0);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
-  // Precomputed Static Wall Model Matrices
+  // Precomputed Static Wall Model Matrices with exact `+2°` splay (`NEAR_HALF_WIDTH`, `WALL_YAW_RAD`)
   const centerZ = NEAR_WRAP_Z - CORRIDOR_DEPTH * 0.5;
-  // Left wall group: T(-CORRIDOR_WIDTH, 0, 0); Wall plane inside group: T(0, 0, centerZ) * Ry(+PI/2)
-  const leftGroupModel = mat4Translate(-CORRIDOR_WIDTH, 0, 0);
-  const rightGroupModel = mat4Translate(CORRIDOR_WIDTH, 0, 0);
+  const leftGroupModel = mat4Multiply(
+    mat4Translate(-NEAR_HALF_WIDTH, 0, 0),
+    mat4RotY(-WALL_YAW_RAD)
+  );
+  const rightGroupModel = mat4Multiply(
+    mat4Translate(NEAR_HALF_WIDTH, 0, 0),
+    mat4RotY(WALL_YAW_RAD)
+  );
 
   const leftWallModel = mat4Multiply(
     leftGroupModel,
@@ -1246,7 +1258,6 @@ function initWebGL2Corridor(width, height) {
 }
 
 function ensureWebGL2Corridor(targetW, targetH) {
-  // Cap internal GL buffer to 1920x1080 max for crispness & speed
   const w = Math.min(1920, Math.max(640, Math.round(targetW)));
   const h = Math.min(1080, Math.max(360, Math.round(targetH)));
   if (!glState) {
@@ -1269,6 +1280,8 @@ function renderWebGL2Frame(st, lt, beat) {
   const { gl, width, height } = st;
   const ch = evaluateCorridorChoreography(lt, beat);
   const travel = integrateTravelDistance(lt);
+  // Real world-space Z coordinate of the physical end of the server hall!
+  const exitZ = HALL_EXIT_COORD + travel;
 
   const proj = mat4Perspective(ch.fov * DEG, width / height, 0.1, 460.0);
   const view = buildCameraViewMatrix(ch.posX, ch.posY, ch.pitch, ch.yaw, ch.roll);
@@ -1278,19 +1291,21 @@ function renderWebGL2Frame(st, lt, beat) {
   gl.viewport(0, 0, width, height);
   gl.disable(gl.DEPTH_TEST);
   gl.disable(gl.CULL_FACE);
-  gl.clearColor(0.016, 0.015, 0.039, 1.0); // #04040A obsidian void
+  gl.clearColor(0.016, 0.015, 0.039, 1.0);
   gl.clear(gl.COLOR_BUFFER_BIT);
 
   gl.enable(gl.BLEND);
-  gl.blendFunc(gl.ONE, gl.ONE); // Pure additive optical blending
+  gl.blendFunc(gl.ONE, gl.ONE);
 
-  // 1a. Left & Right 42U Procedural Server Rack Walls
-  if (ch.wallAlpha > 0.005) {
+  // Only draw server corridor geometry while its trailing exit hasn't passed completely behind the lens
+  if (exitZ < NEAR_WRAP_Z) {
+    // 1a. Left & Right 42U Procedural Server Rack Walls
     gl.useProgram(st.wallProg);
     gl.uniformMatrix4fv(gl.getUniformLocation(st.wallProg, 'uView'), false, view);
     gl.uniformMatrix4fv(gl.getUniformLocation(st.wallProg, 'uProj'), false, proj);
     gl.uniform1f(gl.getUniformLocation(st.wallProg, 'uTime'), lt);
     gl.uniform1f(gl.getUniformLocation(st.wallProg, 'uTravel'), travel);
+    gl.uniform1f(gl.getUniformLocation(st.wallProg, 'uExitZ'), exitZ);
     gl.uniform1f(gl.getUniformLocation(st.wallProg, 'uFlickerRate'), ch.flickerRate);
     gl.uniform1f(gl.getUniformLocation(st.wallProg, 'uLoadActivity'), ch.loadActivity);
     gl.uniform1f(gl.getUniformLocation(st.wallProg, 'uSpeedNorm'), ch.speedNorm);
@@ -1300,14 +1315,12 @@ function renderWebGL2Frame(st, lt, beat) {
     gl.uniform1f(gl.getUniformLocation(st.wallProg, 'uNearZ'), NEAR_WRAP_Z);
     gl.uniform1f(gl.getUniformLocation(st.wallProg, 'uWallHalfHeight'), WALL_HALF_HEIGHT);
     gl.uniform1f(gl.getUniformLocation(st.wallProg, 'uCenterZ'), st.centerZ);
-    gl.uniform1f(gl.getUniformLocation(st.wallProg, 'uMasterAlpha'), ch.wallAlpha);
 
     gl.bindVertexArray(st.wallVao);
-    // Left wall
     gl.uniformMatrix4fv(gl.getUniformLocation(st.wallProg, 'uModel'), false, st.leftWallModel);
     gl.uniform1f(gl.getUniformLocation(st.wallProg, 'uWallSide'), -1.0);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
-    // Right wall
+
     gl.uniformMatrix4fv(gl.getUniformLocation(st.wallProg, 'uModel'), false, st.rightWallModel);
     gl.uniform1f(gl.getUniformLocation(st.wallProg, 'uWallSide'), 1.0);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
@@ -1318,8 +1331,8 @@ function renderWebGL2Frame(st, lt, beat) {
     gl.uniformMatrix4fv(gl.getUniformLocation(st.railProg, 'uProj'), false, proj);
     gl.uniform1f(gl.getUniformLocation(st.railProg, 'uFarZ'), VANISHING_Z);
     gl.uniform1f(gl.getUniformLocation(st.railProg, 'uNearZ'), NEAR_WRAP_Z);
+    gl.uniform1f(gl.getUniformLocation(st.railProg, 'uExitZ'), exitZ);
     gl.uniform1f(gl.getUniformLocation(st.railProg, 'uTime'), lt);
-    gl.uniform1f(gl.getUniformLocation(st.railProg, 'uMasterAlpha'), ch.wallAlpha);
 
     gl.uniformMatrix4fv(gl.getUniformLocation(st.railProg, 'uModel'), false, st.leftGroupModel);
     gl.bindVertexArray(st.leftRails.vao);
@@ -1335,10 +1348,10 @@ function renderWebGL2Frame(st, lt, beat) {
     gl.uniformMatrix4fv(gl.getUniformLocation(st.bladeProg, 'uProj'), false, proj);
     gl.uniform1f(gl.getUniformLocation(st.bladeProg, 'uTime'), lt);
     gl.uniform1f(gl.getUniformLocation(st.bladeProg, 'uTravel'), travel);
+    gl.uniform1f(gl.getUniformLocation(st.bladeProg, 'uExitZ'), exitZ);
     gl.uniform1f(gl.getUniformLocation(st.bladeProg, 'uNearWrapZ'), NEAR_WRAP_Z);
     gl.uniform1f(gl.getUniformLocation(st.bladeProg, 'uCorridorDepth'), CORRIDOR_DEPTH);
     gl.uniform1f(gl.getUniformLocation(st.bladeProg, 'uFlickerRate'), ch.flickerRate);
-    gl.uniform1f(gl.getUniformLocation(st.bladeProg, 'uMasterAlpha'), ch.wallAlpha);
 
     gl.uniformMatrix4fv(gl.getUniformLocation(st.bladeProg, 'uModel'), false, st.leftGroupModel);
     gl.bindVertexArray(st.leftBlades.vao);
@@ -1354,12 +1367,12 @@ function renderWebGL2Frame(st, lt, beat) {
     gl.uniformMatrix4fv(gl.getUniformLocation(st.streakProg, 'uProj'), false, proj);
     gl.uniform1f(gl.getUniformLocation(st.streakProg, 'uTime'), lt);
     gl.uniform1f(gl.getUniformLocation(st.streakProg, 'uTravel'), travel);
+    gl.uniform1f(gl.getUniformLocation(st.streakProg, 'uExitZ'), exitZ);
     gl.uniform1f(gl.getUniformLocation(st.streakProg, 'uNearWrapZ'), NEAR_WRAP_Z);
     gl.uniform1f(gl.getUniformLocation(st.streakProg, 'uCorridorDepth'), CORRIDOR_DEPTH);
     gl.uniform1f(gl.getUniformLocation(st.streakProg, 'uLengthScale'), ch.lengthScale);
     gl.uniform1f(gl.getUniformLocation(st.streakProg, 'uFlickerRate'), ch.flickerRate);
     gl.uniform1f(gl.getUniformLocation(st.streakProg, 'uGlowBoost'), ch.streakOpacity);
-    gl.uniform1f(gl.getUniformLocation(st.streakProg, 'uMasterAlpha'), ch.wallAlpha);
 
     gl.uniformMatrix4fv(gl.getUniformLocation(st.streakProg, 'uModel'), false, st.leftGroupModel);
     gl.bindVertexArray(st.leftStreaks.vao);
@@ -1370,7 +1383,7 @@ function renderWebGL2Frame(st, lt, beat) {
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, st.rightStreaks.count);
   }
 
-  // 1e. Central Vanishing-Point Magenta 4-Point Starburst Singularity
+  // 1e. Progressive Center Vanishing-Point Magenta 4-Point Starburst Singularity
   gl.useProgram(st.flareProg);
   gl.uniformMatrix4fv(gl.getUniformLocation(st.flareProg, 'uView'), false, view);
   gl.uniformMatrix4fv(gl.getUniformLocation(st.flareProg, 'uProj'), false, proj);
@@ -1401,17 +1414,14 @@ function renderWebGL2Frame(st, lt, beat) {
 }
 
 /**
- * Main V5.4 Scene 6A renderer (`118.36s – 131.68s`):
- * Renders the deterministic WebGL2 Infinite Server Corridor and composites it seamlessly
- * onto the master 2D canvas, with a pixel-exact Match Cut into `geminiCosmos3D.js` (`131.35s`).
+ * Main V5.5 Scene 6A renderer (`118.36s – 131.68s`).
  */
 export function renderServerCorridorScene(ctx, state) {
   const { w, h, t, beat } = state;
   if (t < CORRIDOR_START_T || t >= CORRIDOR_END_T) return;
 
   const lt = t - CORRIDOR_START_T;
-  const enterFade = smoothstep(CORRIDOR_START_T, CORRIDOR_START_T + 0.32, t);
-  // Exact complementary linear crossfade into `geminiCosmos3D.js` across `131.35–131.65s`
+  const enterFade = smoothstep(CORRIDOR_START_T, CORRIDOR_START_T + 0.35, t);
   const handoffOut = 1 - clamp((t - CORRIDOR_HANDOFF_T) / 0.30, 0, 1);
   const masterAlpha = enterFade * handoffOut;
   if (masterAlpha <= 0.004) return;
@@ -1425,17 +1435,15 @@ export function renderServerCorridorScene(ctx, state) {
     ctx.drawImage(st.canvas, 0, 0, w, h);
     ctx.restore();
   } else {
-    // Graceful ultra-clean darkroom fallback if WebGL2 is unavailable
     ctx.save();
     ctx.fillStyle = '#04040A';
     ctx.fillRect(0, 0, w, h);
     ctx.restore();
   }
 
-  // Pixel-exact optical magenta cross-star anchor during `130.80–131.65s` so the
-  // handoff to `geminiCosmos3D.js` (`μ Tejat` at `(w * 0.5, h * 0.49)`) is 100% seamless
-  if (t >= 130.75) {
-    const matchIn = smoothstep(130.75, 131.30, t);
+  // Pixel-exact optical magenta cross-star anchor once we exit the corridor (`130.91–131.65s`)
+  if (t >= 130.85) {
+    const matchIn = smoothstep(130.85, 131.32, t);
     const matchAlpha = matchIn * handoffOut;
     if (matchAlpha > 0.005) {
       const cx = w * 0.5;

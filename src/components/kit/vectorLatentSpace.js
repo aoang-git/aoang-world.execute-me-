@@ -1,28 +1,26 @@
 /**
- * V5.4 Scene 5C (`01:51.05 – 01:58.36`, Act V: `111.05s – 118.36s`, Real Audio BAR 60–63):
+ * V5.5 Scene 5C (`01:51.05 – 01:58.36`, Act V: `111.05s – 118.36s`, Real Audio BAR 60–63):
  * "Though you have left, you have left... you have left me in ISOLATION"
  *
- * Sparse Multi-Head Self-Attention Matrix × Causal Mask × Residual Stream × Attention Sink Collapse
+ * Close-Up Macro Sparse Multi-Head Attention Matrix
+ *   × Alive Granular Particle Micro-Tremor (restored asymmetric particle bounce + localized purr)
+ *   × Continuous 3D Traveling Attention Focus across `(x, layerY, z)`
+ *   × Lower-Triangular Causal Mask × 6-Stutter Head Dropout -> Restless Attention Sink
  *
- * Theoretical & Aesthetic Architecture:
- * 1. Softmax Sparsity (10–15% active area vs 85–90% ice-cold dark-blue quiet lattice):
- *    - Real attention weights α_ij = softmax(Q·K^T / √d_k) concentrate into razor-sharp,
- *      high-contrast focal peaks + crisp Query-row / Key-column crosshair indexing bands.
- *    - Eliminates the muddy overlapping magenta/gold soup of previous V5.2 7-layer blobs.
- * 2. Lower-Triangular Causal Mask (j <= i live, j > i strictly masked dark slate):
- *    - Subtle architectural diagonal contrast that instantly reads as decoder-only attention.
- * 3. 5 Orthogonal Head Layers (`[-2, -1, 0, +1, +2]`, generous Y spacing `118` units):
- *    - Pop open cleanly on real audio downbeats (`111.05s` -> 1, `112.70s` -> 3, `114.54s` -> 5)
- *      with crisp `easeOutExpo` drawer-snap, completely DECOUPLED from camera motion.
- *    - Each layer hosts orthogonal head peaks connected vertically by razor-thin Residual Stream
- *      skip-connection laser threads.
- * 4. 6-Stutter KV-Cache / Head Masking Collapse (`111.10s + k * 1.08s`, `k = 0..5`):
- *    - Each stutter of "you have left" masks out 2 peripheral heads (`12/12 -> 00/12`), forcing
- *      remaining probability mass to collapse into a single blazing Attention Sink pillar
- *      before snapping cleanly into the `117.92–118.24s` `NO_ACK` impact plate.
- * 5. Silky C² Continuous Cinema Camera (ZERO stop-start "一退一顿"):
- *    - Unbroken slow inertial crane-pullback + horizontal orbit arc across the entire 7.31s.
- *    - Musical beat-locking delivered via micro-FOV optical breathing + internal matrix pulses.
+ * Key V5.5 Upgrades:
+ * 1. Close-Up Macro Framing (`camZ: 545 -> 725`, `focal: 1060`, centered on causal triangle centroid):
+ *    - Triangular causal prism fills ~75–85% of the frame (zero tiny distant island!).
+ *    - Unbroken C² continuous glide & subtle orbit (zero stair-step "一退一顿").
+ * 2. Alive Granular Particle Tremor + Localized Purr Ripple:
+ *    - Restores crisp per-particle asymmetric micro-hops (`sign(sin) * |sin|^1.45`) and localized
+ *      purring ripples around moving attention peaks (zero global ocean waves).
+ * 3. Continuous 3D Trajectory Across Layers (`(x(t), layerFloat(t), z(t))`):
+ *    - Primary & secondary sparse Softmax peaks glide continuously across `(x, z)` AND migrate
+ *      smoothly up/down through layers `[-2..+2]`, with the Residual Stream thread dynamically
+ *      tracking the moving 3D focus rather than freezing at one static pillar.
+ * 4. 6-Stutter Head Dropout (`111.10s + k * 1.08s`):
+ *    - Peripheral heads extinguish 2 by 2 (`12/12 -> 00/12`), collapsing remaining weight into a
+ *      trembling, slowly orbiting Attention Sink focus before `117.92s` `NO_ACK` impact plate.
  *
  * 100% pure deterministic function of `state.t` / `state.beat` (zero `Math.random()`).
  */
@@ -30,10 +28,7 @@
 import { PALETTE, FONTS, rgba } from '../../engine/theme.js';
 import {
   clamp,
-  easeInOutCubic,
-  easeOutCubic,
   easeOutExpo,
-  hash1D,
   hash2D,
   lerp,
   project3D,
@@ -47,54 +42,115 @@ import { drawImuGyroRings } from '../motifs/particleFluid.js';
 const NEON_CYAN = '#4CEEFF';
 const GEMINI_MAGENTA = '#FF3E9D';
 const GEMINI_GOLD = '#FFC94A';
-const MASKED_SLATE = '#223354';
+const MASKED_SLATE = '#2C446E';
 
 export const ATTENTION_START_T = 111.05;
 export const ATTENTION_PLATE_T = 117.92;
 export const ATTENTION_END_T = 118.36;
 
 /**
- * 5 orthogonal Attention Head planes (down from 7 overcrowded layers) with crisp depth hierarchy.
- * Exact real-audio downbeat drawer pops:
+ * 5 orthogonal Attention Head planes with crisp depth hierarchy and downbeat drawer pops:
  *   - Layer 0: immediate (`111.05s`)
- *   - Layers ±1: BAR 61 (`112.70s`, `0.36s` snappy easeOutExpo)
- *   - Layers ±2: BAR 62 (`114.54s`, `0.36s` snappy easeOutExpo)
+ *   - Layers ±1: BAR 61 (`112.70s`, `0.36s` easeOutExpo)
+ *   - Layers ±2: BAR 62 (`114.54s`, `0.36s` easeOutExpo)
  */
 const LAYER_SPECS = Object.freeze([
-  { id: -2, cols: 30, rows: 20, rowStep: 5, popStart: 114.54, popDur: 0.38, spanX: 900, spanZ: 560, baseAlpha: 0.60 },
-  { id: +2, cols: 30, rows: 20, rowStep: 5, popStart: 114.54, popDur: 0.38, spanX: 900, spanZ: 560, baseAlpha: 0.60 },
-  { id: -1, cols: 36, rows: 24, rowStep: 4, popStart: 112.70, popDur: 0.36, spanX: 925, spanZ: 580, baseAlpha: 0.78 },
-  { id: +1, cols: 36, rows: 24, rowStep: 4, popStart: 112.70, popDur: 0.36, spanX: 925, spanZ: 580, baseAlpha: 0.78 },
-  { id: 0,  cols: 48, rows: 32, rowStep: 4, popStart: 111.05, popDur: 0.01, spanX: 950, spanZ: 600, baseAlpha: 1.00 },
+  { id: -2, cols: 30, rows: 20, rowStep: 5, popStart: 114.54, popDur: 0.38, spanX: 920, spanZ: 580, baseAlpha: 0.62 },
+  { id: +2, cols: 30, rows: 20, rowStep: 5, popStart: 114.54, popDur: 0.38, spanX: 920, spanZ: 580, baseAlpha: 0.62 },
+  { id: -1, cols: 36, rows: 24, rowStep: 4, popStart: 112.70, popDur: 0.36, spanX: 945, spanZ: 595, baseAlpha: 0.80 },
+  { id: +1, cols: 36, rows: 24, rowStep: 4, popStart: 112.70, popDur: 0.36, spanX: 945, spanZ: 595, baseAlpha: 0.80 },
+  { id: 0,  cols: 50, rows: 34, rowStep: 4, popStart: 111.05, popDur: 0.01, spanX: 970, spanZ: 615, baseAlpha: 1.00 },
 ]);
 
 /**
- * 10 peripheral orthogonal Attention Heads distributed strictly inside the lower-triangular
- * causal zone (`u <= v`, i.e. `x <= z * aspect`), plus 2 shared Attention Sink anchors.
- * Each head has a distinct `killHit` (1..6) so each stutter of "you have left" cleanly masks
- * out 2 peripheral heads (`12 -> 10 -> 8 -> 6 -> 4 -> 2 -> 0`).
+ * 3D continuous-trajectory Sparse Attention Heads (`x(t), layerFloat(t), z(t)`).
+ * Each head glides smoothly inside the causal lower triangle AND travels vertically across
+ * layers (`layerFloat`), creating unmistakable 3D spatial continuity!
  */
-const HEAD_SPECS = Object.freeze([
-  // Layer 0 (center)
-  { layerId: 0,  u0: -0.26, v0:  0.14, driftX: 46, driftZ: 28, freq: 0.62, phase: 0.2, killHit: 1, col: GEMINI_MAGENTA },
-  { layerId: 0,  u0:  0.04, v0:  0.34, driftX: 42, driftZ: 24, freq: 0.54, phase: 1.8, killHit: 4, col: GEMINI_GOLD },
-  // Layer +1
-  { layerId: +1, u0: -0.32, v0:  0.02, driftX: 38, driftZ: 26, freq: 0.58, phase: 2.5, killHit: 2, col: GEMINI_MAGENTA },
-  { layerId: +1, u0: -0.06, v0:  0.26, driftX: 40, driftZ: 22, freq: 0.48, phase: 4.1, killHit: 5, col: NEON_CYAN },
-  // Layer -1
-  { layerId: -1, u0: -0.18, v0:  0.22, driftX: 44, driftZ: 25, freq: 0.52, phase: 0.9, killHit: 2, col: GEMINI_GOLD },
-  { layerId: -1, u0:  0.12, v0:  0.38, driftX: 36, driftZ: 22, freq: 0.66, phase: 3.4, killHit: 3, col: GEMINI_MAGENTA },
-  // Layer +2
-  { layerId: +2, u0: -0.36, v0: -0.10, driftX: 34, driftZ: 22, freq: 0.56, phase: 5.0, killHit: 3, col: NEON_CYAN },
-  { layerId: +2, u0: -0.10, v0:  0.32, driftX: 38, driftZ: 24, freq: 0.50, phase: 1.3, killHit: 5, col: GEMINI_MAGENTA },
-  // Layer -2
-  { layerId: -2, u0: -0.28, v0:  0.08, driftX: 36, driftZ: 24, freq: 0.60, phase: 2.9, killHit: 1, col: GEMINI_GOLD },
-  { layerId: -2, u0:  0.02, v0:  0.36, driftX: 34, driftZ: 20, freq: 0.46, phase: 4.7, killHit: 4, col: GEMINI_MAGENTA },
+const TRAVELING_HEADS = Object.freeze([
+  // Primary 3D traveling thought focus (survives longest, spirals into restless Attention Sink)
+  {
+    id: 'primary_sink',
+    uBase: -0.22,
+    vBase: 0.14,
+    ampX: 165,
+    ampZ: 115,
+    freqX: 0.92,
+    freqZ: 0.74,
+    layerBase: 0.0,
+    layerAmp: 1.55,
+    layerFreq: 0.85,
+    phase: 0.35,
+    killHit: 99, // survives as Attention Sink
+    isSink: true,
+    col: GEMINI_GOLD,
+  },
+  // Secondary traveling heads (masked out progressively across the 6 stutters of "you have left")
+  {
+    id: 'head_a',
+    uBase: -0.04,
+    vBase: 0.28,
+    ampX: 145,
+    ampZ: 95,
+    freqX: 1.05,
+    freqZ: 0.88,
+    layerBase: 0.4,
+    layerAmp: 1.45,
+    layerFreq: 0.96,
+    phase: 1.75,
+    killHit: 2,
+    isSink: false,
+    col: GEMINI_MAGENTA,
+  },
+  {
+    id: 'head_b',
+    uBase: -0.30,
+    vBase: -0.02,
+    ampX: 125,
+    ampZ: 105,
+    freqX: 0.84,
+    freqZ: 1.12,
+    layerBase: -0.5,
+    layerAmp: 1.50,
+    layerFreq: 0.78,
+    phase: 3.20,
+    killHit: 3,
+    isSink: false,
+    col: NEON_CYAN,
+  },
+  {
+    id: 'head_c',
+    uBase: 0.06,
+    vBase: 0.34,
+    ampX: 130,
+    ampZ: 88,
+    freqX: 1.18,
+    freqZ: 0.82,
+    layerBase: 0.7,
+    layerAmp: 1.35,
+    layerFreq: 1.08,
+    phase: 4.65,
+    killHit: 4,
+    isSink: false,
+    col: GEMINI_MAGENTA,
+  },
+  {
+    id: 'head_d',
+    uBase: -0.16,
+    vBase: 0.24,
+    ampX: 140,
+    ampZ: 96,
+    freqX: 0.96,
+    freqZ: 1.02,
+    layerBase: -0.7,
+    layerAmp: 1.40,
+    layerFreq: 0.92,
+    phase: 5.50,
+    killHit: 5,
+    isSink: false,
+    col: GEMINI_GOLD,
+  },
 ]);
-
-// Attention Sink anchor coordinate (token k=0 column inside causal triangle)
-const SINK_X = -275;
-const SINK_Z = 148;
 
 function easeInOutSine(x) {
   const u = clamp(x, 0, 1);
@@ -102,77 +158,80 @@ function easeInOutSine(x) {
 }
 
 /**
- * Evaluate active sparse Softmax peaks for a given layer at time `t`.
- * Returns:
- *   - `peaks`: array of sharp `{ x, z, sigma2, weight, isSink, col }`
- *   - `sinkStrength`: [0..1] intensity of the collapsed Attention Sink column
+ * Evaluate all 3D traveling attention foci in continuous `(x, layerFloat, z)` space at time `t`.
  */
-function computeLayerAttentionPeaks(layerId, t, localT, leftHits, stutterPulse, shatter) {
-  const peaks = [];
+function computeTravelingFoci3D(t, localT, stutterPulse, shatter, maxLayerExtent) {
+  const foci = [];
 
-  for (let i = 0; i < HEAD_SPECS.length; i++) {
-    const h = HEAD_SPECS[i];
-    if (h.layerId !== layerId) continue;
+  for (let i = 0; i < TRAVELING_HEADS.length; i++) {
+    const h = TRAVELING_HEADS[i];
 
-    // Smoothly mask out head when its `killHit` stutter fires
-    const killTime = 111.10 + (h.killHit - 1) * 1.08;
-    const alive = 1 - smoothstep(killTime, killTime + 0.24, t);
-    // Brief pre-death flare when masked out (`-inf` snap)
-    const deathFlash = Math.exp(-Math.pow((t - killTime) / 0.09, 2)) * 0.65;
-    const weight = clamp(alive + deathFlash, 0, 1.15);
-    if (weight <= 0.02) continue;
+    let weight = 1.0;
+    if (!h.isSink) {
+      const killTime = 111.10 + (h.killHit - 1) * 1.08;
+      const alive = 1 - smoothstep(killTime, killTime + 0.28, t);
+      const deathFlash = Math.exp(-Math.pow((t - killTime) / 0.10, 2)) * 0.65;
+      weight = clamp(alive + deathFlash, 0, 1.15);
+      if (weight <= 0.02) continue;
+    } else {
+      // Primary focus grows hotter as peripheral heads drop out, while continuing to glide smoothly!
+      weight = clamp(0.88 + shatter * 0.38 + stutterPulse * 0.16, 0, 1.35);
+    }
 
-    const rawX = h.u0 * 950 + Math.sin(localT * h.freq + h.phase) * h.driftX;
-    const rawZ = h.v0 * 600 + Math.cos(localT * (h.freq * 0.85) - h.phase) * h.driftZ;
-    // Clamp strictly inside causal lower triangle (`gx / 950 <= gz / 600`)
-    const maxCausalX = (rawZ / 600) * 950 - 38;
-    const x = Math.min(rawX, maxCausalX);
+    // As shatter approaches 1, primary sink's orbit tightens gently (restless, never dead-static!)
+    const orbitTighten = h.isSink ? lerp(1.0, 0.42, shatter) : 1.0;
+    const rawX = h.uBase * 960 + Math.sin(localT * h.freqX + h.phase) * h.ampX * orbitTighten;
+    const rawZ = h.vBase * 610 + Math.cos(localT * h.freqZ - h.phase * 0.8) * h.ampZ * orbitTighten;
 
-    peaks.push({
+    // Keep focus cleanly inside causal lower triangle (`gx / 960 <= gz / 610`)
+    const clampedZ = clamp(rawZ, -225, 255);
+    const maxCausalX = (clampedZ / 610) * 960 - 44;
+    const x = clamp(Math.min(rawX, maxCausalX), -420, 390);
+
+    // Continuous 3D vertical migration across layers (`[-maxLayerExtent .. +maxLayerExtent]`)
+    const rawLayer = h.layerBase + Math.sin(localT * h.layerFreq + h.phase * 1.3) * h.layerAmp;
+    const layerFloat = clamp(rawLayer, -maxLayerExtent, maxLayerExtent);
+
+    foci.push({
+      id: h.id,
       x,
-      z: rawZ,
-      // Razor-tight Softmax sparsity (~55-68px radius, ZERO giant muddy blobs!)
-      sigma2: 2900 + stutterPulse * 480,
+      z: clampedZ,
+      layerFloat,
+      // Tight Softmax sparsity (~60-72px radius) — crisp & luminous, zero muddy blobs!
+      sigma2: h.isSink ? lerp(4200, 2800, shatter) : 3400,
       weight,
-      isSink: false,
-      col: h.col,
+      isSink: h.isSink,
+      col: h.isSink && shatter > 0.72 ? PALETTE.alertRed : h.col,
+      phase: h.phase,
     });
   }
 
-  // Attention Sink column: grows sharper and hotter as peripheral heads drop out (`shatter: 0 -> 1`)
-  const sinkPresence = clamp(0.28 + shatter * 0.88 + stutterPulse * 0.18, 0, 1.25);
-  const sinkDriftX = SINK_X + Math.sin(localT * 0.45) * 14 * (1 - shatter * 0.65);
-  const sinkDriftZ = SINK_Z + Math.cos(localT * 0.38) * 12 * (1 - shatter * 0.65);
-  peaks.push({
-    x: sinkDriftX,
-    z: sinkDriftZ,
-    sigma2: lerp(3800, 2100, shatter),
-    weight: sinkPresence,
-    isSink: true,
-    col: shatter > 0.72 ? PALETTE.alertRed : GEMINI_GOLD,
-  });
-
-  return { peaks, sinkX: sinkDriftX, sinkZ: sinkDriftZ, sinkPresence };
+  return foci;
 }
 
 /**
- * Sample sparse Softmax attention height, crosshair Q/K band energy, and color role for one grid node.
+ * Sample sparse Softmax attention height, restored granular particle micro-tremor, localized purr
+ * ripple, and Q/K crosshair indexing bands for one grid node.
  */
-function sampleAttentionNode(gx, gz, r, c, cols, rows, layerId, peaks, t, bassDrive, shatter, stutterPulse) {
-  // Lower-triangular causal mask: normalized token indices `u_k` (key col) vs `u_q` (query row)
+function sampleAttentionNode(gx, gz, r, c, cols, rows, layerId, foci, t, bassDrive, shatter, stutterPulse) {
   const uK = c / (cols - 1);
   const uQ = r / (rows - 1);
   const isMaskedFuture = uK > uQ + 0.045;
-  const onCausalDiag = Math.abs(uK - uQ) <= 0.032;
+  const onCausalDiag = Math.abs(uK - uQ) <= 0.030;
 
-  // Tiny asynchronous granular micro-hover so the matrix feels alive yet razor-clean
+  // Deterministic per-particle identity for restored crisp granular micro-tremor ("粒子轻颤感")
   const pSeedA = hash2D(c * 13 + layerId * 41, r * 17 - layerId * 29, 619);
   const pSeedB = hash2D(c * 29 - layerId * 19, r * 31 + layerId * 11, 887);
-  const microHover = Math.sin(t * (3.6 + pSeedB * 2.4) + pSeedA * TAU) * (isMaskedFuture ? 0.8 : 2.1);
+
+  const hopFreq = 5.6 + pSeedB * 4.4;
+  const rawSin = Math.sin(t * hopFreq + pSeedA * TAU);
+  // Crisp asymmetric particle pop (restoring the beloved tactile sparkle of the single-layer matrix!)
+  const crispPop = Math.sign(rawSin) * Math.pow(Math.abs(rawSin), 1.45);
+  const quietTremor = crispPop * (isMaskedFuture ? 1.1 : 3.4) * (pSeedA > 0.35 ? 1.0 : 0.4);
 
   if (isMaskedFuture) {
     return {
-      gy: microHover,
+      gy: quietTremor,
       excitation: 0,
       peakCore: 0,
       crossBand: 0,
@@ -185,50 +244,65 @@ function sampleAttentionNode(gx, gz, r, c, cols, rows, layerId, peaks, t, bassDr
   let totalPeak = 0;
   let maxCore = 0;
   let crossBand = 0;
+  let localPurr = 0;
   let isSinkHit = false;
 
-  for (let i = 0; i < peaks.length; i++) {
-    const p = peaks[i];
-    const dx = gx - p.x;
-    const dz = gz - p.z;
+  for (let i = 0; i < foci.length; i++) {
+    const f = foci[i];
+    const dL = Math.abs(layerId - f.layerFloat);
+    // Tight inter-layer Gaussian coupling so the 3D focus glides smoothly from layer to layer
+    // without illuminating all 5 layers equally into a muddy stack!
+    const layerCoupling = Math.exp(-(dL * dL) / (f.isSink ? 1.15 : 0.68)) * f.weight;
+    if (layerCoupling <= 0.03) continue;
+
+    const dx = gx - f.x;
+    const dz = gz - f.z;
     const dist2 = dx * dx + dz * dz;
 
-    // Sharp needle-like Softmax peak
-    const g = Math.exp(-dist2 / p.sigma2) * p.weight;
+    const g = Math.exp(-dist2 / f.sigma2) * layerCoupling;
     if (g > 0.01) {
       totalPeak += g;
-      const core = Math.exp(-dist2 / (p.sigma2 * 0.28)) * p.weight;
+      const core = Math.exp(-dist2 / (f.sigma2 * 0.30)) * layerCoupling;
       if (core > maxCore) {
         maxCore = core;
-        isSinkHit = p.isSink;
+        isSinkHit = f.isSink;
       }
+
+      // Restored localized purring ripple strictly around the active 3D focus (flat outside!)
+      const dist = Math.sqrt(dist2);
+      const purrAmp = (8.0 + bassDrive * 5.0) * layerCoupling;
+      localPurr +=
+        Math.sin(dist * 0.052 - t * 11.8 + f.phase + dL * 0.8) *
+        purrAmp *
+        Math.exp(-dist2 / (f.sigma2 * 3.8));
     }
 
-    // Crisp Q-row / K-column crosshair indexing band (very narrow, stays within causal zone)
-    const rowBand = Math.exp(-(dz * dz) / 210) * Math.exp(-(dx * dx) / 72000);
-    const colBand = Math.exp(-(dx * dx) / 210) * Math.exp(-(dz * dz) / 56000);
-    crossBand = Math.max(crossBand, (rowBand + colBand) * 0.52 * p.weight);
+    // Crisp narrow Q-row / K-col crosshair indexing band
+    const rowBand = Math.exp(-(dz * dz) / 220) * Math.exp(-(dx * dx) / 68000);
+    const colBand = Math.exp(-(dx * dx) / 220) * Math.exp(-(dz * dz) / 52000);
+    crossBand = Math.max(crossBand, (rowBand + colBand) * 0.48 * layerCoupling);
   }
 
-  // Crisp beat-locked Query scanline sweeping down the causal rows
+  // Beat-locked Query scanline sweeping smoothly down the causal rows
   const barDur = (60 / 130) * 4;
   const scanU = ((t - ATTENTION_START_T) % barDur) / barDur;
-  const scanZ = lerp(-300, 300, scanU);
-  const scanBand = Math.exp(-Math.pow(gz - scanZ, 2) / 360) * 0.34 * (1 - shatter * 0.55);
+  const scanZ = lerp(-305, 305, scanU);
+  const scanBand = Math.exp(-Math.pow(gz - scanZ, 2) / 340) * 0.32 * (1 - shatter * 0.45);
 
-  const excitation = clamp(totalPeak + crossBand * 0.42 + scanBand, 0, 1.3);
-  const peakCore = clamp(maxCore, 0, 1.2);
+  const excitation = clamp(totalPeak + crossBand * 0.42 + scanBand, 0, 1.32);
+  const peakCore = clamp(maxCore, 0, 1.22);
 
-  // Clean vertical dome lift strictly confined to sparse focal peaks (zero global waves!)
-  const domeLift = Math.min(1.15, totalPeak) * (66 + bassDrive * 14 + stutterPulse * 10);
-  const ridgeLift = crossBand * 9.5 + scanBand * 6.0;
-  const hop =
-    excitation > 0.25
-      ? Math.sin(t * (7.2 + pSeedA * 4.0) + pSeedB * TAU) * (3.5 + bassDrive * 3.5) * Math.min(1, excitation)
+  // Alive granular vertical bounce on excited particles (capped for zero vertigo!)
+  const excitedBounce =
+    excitation > 0.18
+      ? crispPop * (7.5 + bassDrive * 5.0 + stutterPulse * 4.0) * Math.min(1, excitation)
       : 0;
 
+  const domeLift = Math.min(1.15, totalPeak) * (72 + bassDrive * 12 + stutterPulse * 8);
+  const ridgeLift = crossBand * 9.0 + scanBand * 5.5;
+
   return {
-    gy: domeLift + ridgeLift + microHover + hop,
+    gy: domeLift + ridgeLift + localPurr + quietTremor + excitedBounce,
     excitation,
     peakCore,
     crossBand: clamp(crossBand + scanBand, 0, 1),
@@ -239,14 +313,14 @@ function sampleAttentionNode(gx, gz, r, c, cols, rows, layerId, peaks, t, bassDr
 }
 
 /**
- * Draw razor-thin vertical Residual Stream laser threads piercing across all active layers
- * at the exact Attention Sink column and live head intersections.
+ * Draw dynamic Residual Stream laser threads tracking the 3D-traveling primary focus across
+ * active layers (moves smoothly in 3D space as the focus glides across `(x, layerY, z)`!).
  */
-function drawResidualStreamPillars(ctx, activeLayers, sinkX, sinkZ, sinkPresence, rotArgs, projArgs, t, shatter, stutterPulse, alpha) {
+function drawDynamicResidualThreads(ctx, activeLayers, foci, rotArgs, projArgs, t, shatter, stutterPulse, alpha) {
   if (activeLayers.length < 2 || alpha <= 0.01) return;
 
   const { rx, ry, rz } = rotArgs;
-  const { cx, cy, focal, camZ } = projArgs;
+  const { cx, cy, focal, camZ, camOffX, camOffZ } = projArgs;
 
   const sorted = [...activeLayers].sort((a, b) => a.yOffset - b.yOffset);
   const yMin = sorted[0].yOffset;
@@ -255,72 +329,64 @@ function drawResidualStreamPillars(ctx, activeLayers, sinkX, sinkZ, sinkPresence
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
 
-  // 1. Primary Attention Sink Residual Pillar (pierces all active layers cleanly)
-  const rTop = rotate3D(sinkX, yMax + 72, sinkZ, rx, ry, rz);
-  const rBot = rotate3D(sinkX, yMin - 24, sinkZ, rx, ry, rz);
-  const pTop = project3D(rTop.x, rTop.y, rTop.z, cx, cy, focal, camZ);
-  const pBot = project3D(rBot.x, rBot.y, rBot.z, cx, cy, focal, camZ);
+  for (let fi = 0; fi < foci.length; fi++) {
+    const f = foci[fi];
+    if (f.weight < 0.16) continue;
 
-  const pillarCol = shatter > 0.72 ? PALETTE.alertRed : GEMINI_GOLD;
-  const pillarStrength = clamp(0.32 + sinkPresence * 0.58 + stutterPulse * 0.22, 0, 1.1) * alpha;
+    const spanHalf = f.isSink ? 2.2 : 1.15;
+    const layerSpacing = 112;
+    const threadYMin = Math.max(yMin - 18, (f.layerFloat - spanHalf) * layerSpacing);
+    const threadYMax = Math.min(yMax + 46, (f.layerFloat + spanHalf) * layerSpacing);
+    if (threadYMax <= threadYMin + 10) continue;
 
-  const grad = ctx.createLinearGradient(pBot.x, pBot.y, pTop.x, pTop.y);
-  grad.addColorStop(0.0, rgba(pillarCol, 0.05 * pillarStrength));
-  grad.addColorStop(0.22, rgba(GEMINI_MAGENTA, 0.52 * pillarStrength));
-  grad.addColorStop(0.50, rgba(PALETTE.silverWhite, 0.85 * pillarStrength));
-  grad.addColorStop(0.78, rgba(pillarCol, 0.58 * pillarStrength));
-  grad.addColorStop(1.0, rgba(pillarCol, 0.04 * pillarStrength));
+    const rBot = rotate3D(f.x + camOffX, threadYMin, f.z + camOffZ, rx, ry, rz);
+    const rTop = rotate3D(f.x + camOffX, threadYMax, f.z + camOffZ, rx, ry, rz);
+    const pBot = project3D(rBot.x, rBot.y, rBot.z, cx, cy, focal, camZ);
+    const pTop = project3D(rTop.x, rTop.y, rTop.z, cx, cy, focal, camZ);
 
-  ctx.strokeStyle = grad;
-  ctx.lineWidth = 1.35 + shatter * 0.85;
-  ctx.beginPath();
-  ctx.moveTo(pBot.x, pBot.y);
-  ctx.lineTo(pTop.x, pTop.y);
-  ctx.stroke();
+    const strength = (f.isSink ? 0.85 : 0.42) * Math.min(1.1, f.weight) * alpha;
+    const grad = ctx.createLinearGradient(pBot.x, pBot.y, pTop.x, pTop.y);
+    grad.addColorStop(0.0, rgba(f.col, 0.03 * strength));
+    grad.addColorStop(0.28, rgba(GEMINI_MAGENTA, 0.48 * strength));
+    grad.addColorStop(0.50, rgba(PALETTE.silverWhite, 0.82 * strength));
+    grad.addColorStop(0.72, rgba(f.col, 0.54 * strength));
+    grad.addColorStop(1.0, rgba(f.col, 0.03 * strength));
 
-  // Soft optical bloom nodes where the Residual Stream intersects each layer plane
-  for (let i = 0; i < sorted.length; i++) {
-    const item = sorted[i];
-    const rNode = rotate3D(sinkX, item.yOffset + 54 * sinkPresence, sinkZ, rx, ry, rz);
-    const pNode = project3D(rNode.x, rNode.y, rNode.z, cx, cy, focal, camZ);
-    stampGlow(ctx, pNode.x, pNode.y, (10 + shatter * 10 + stutterPulse * 8) * pNode.scale, pillarCol, 0.42 * item.presence * alpha, true);
-    if (item.spec.id === 0) {
-      drawStarSpark(ctx, pNode.x, pNode.y, (18 + shatter * 26 + stutterPulse * 14) * pNode.scale, pillarCol, 0.65 * alpha, t * 0.6);
-    }
-  }
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = f.isSink ? 1.45 + shatter * 0.75 : 0.90;
+    ctx.beginPath();
+    ctx.moveTo(pBot.x, pBot.y);
+    ctx.lineTo(pTop.x, pTop.y);
+    ctx.stroke();
 
-  // 2. Two delicate secondary residual-skip threads (fade out as heads die)
-  const secondaryFade = (1 - shatter * 0.85) * alpha;
-  if (secondaryFade > 0.04) {
-    const secCoords = [
-      { x: -120, z: 165, col: NEON_CYAN },
-      { x: 25, z: 215, col: GEMINI_MAGENTA },
-    ];
-    for (let s = 0; s < secCoords.length; s++) {
-      const sc = secCoords[s];
-      const a3 = rotate3D(sc.x, yMin, sc.z, rx, ry, rz);
-      const b3 = rotate3D(sc.x, yMax + 24, sc.z, rx, ry, rz);
-      const pa = project3D(a3.x, a3.y, a3.z, cx, cy, focal, camZ);
-      const pb = project3D(b3.x, b3.y, b3.z, cx, cy, focal, camZ);
-
-      const sg = ctx.createLinearGradient(pa.x, pa.y, pb.x, pb.y);
-      sg.addColorStop(0.0, rgba(sc.col, 0.02 * secondaryFade));
-      sg.addColorStop(0.5, rgba(sc.col, 0.28 * secondaryFade));
-      sg.addColorStop(1.0, rgba(sc.col, 0.02 * secondaryFade));
-      ctx.strokeStyle = sg;
-      ctx.lineWidth = 0.85;
-      ctx.beginPath();
-      ctx.moveTo(pa.x, pa.y);
-      ctx.lineTo(pb.x, pb.y);
-      ctx.stroke();
-    }
+    // Moving 3D focal spark right at `(f.x, f.layerFloat * layerSpacing, f.z)`!
+    const rCore = rotate3D(f.x + camOffX, f.layerFloat * layerSpacing + 48, f.z + camOffZ, rx, ry, rz);
+    const pCore = project3D(rCore.x, rCore.y, rCore.z, cx, cy, focal, camZ);
+    stampGlow(
+      ctx,
+      pCore.x,
+      pCore.y,
+      (f.isSink ? 24 + shatter * 14 + stutterPulse * 10 : 16) * pCore.scale,
+      f.col,
+      (f.isSink ? 0.42 : 0.26) * alpha,
+      true
+    );
+    drawStarSpark(
+      ctx,
+      pCore.x,
+      pCore.y,
+      (f.isSink ? 24 + shatter * 22 + stutterPulse * 12 : 14) * pCore.scale,
+      f.col,
+      (f.isSink ? 0.76 : 0.48) * alpha,
+      t * 0.65 + fi
+    );
   }
 
   ctx.restore();
 }
 
 /**
- * Minimalist left-rail KV-cache / Attention Head dropout telemetry (`<= 38%` contrast, `12 -> 00`).
+ * Minimalist left-rail Attention Head dropout telemetry (`<= 38%` contrast, `12 -> 00`).
  */
 function drawAttentionDropoutRail(ctx, h, t, liveHeads, alpha) {
   if (alpha <= 0.01) return;
@@ -357,8 +423,8 @@ function drawAttentionDropoutRail(ctx, h, t, liveHeads, alpha) {
 }
 
 /**
- * Main V5.4 Scene 5C renderer (`111.05s – 118.36s`):
- * Sparse Multi-Head Attention Matrix × Continuous C² Crane Orbit × 6-Stutter Attention Sink Collapse.
+ * Main V5.5 Scene 5C renderer (`111.05s – 118.36s`):
+ * Close-Up Macro Sparse Multi-Head Attention Matrix × Alive Particle Tremor × 3D Traveling Foci.
  */
 export function renderVectorLatentSpaceScene(ctx, state) {
   const { w, h, t, beat } = state;
@@ -368,12 +434,12 @@ export function renderVectorLatentSpaceScene(ctx, state) {
   const cx = w * 0.5;
   const bassDrive = beat.bass ?? beat.pulse ?? 0;
 
-  const enterFade = smoothstep(ATTENTION_START_T, ATTENTION_START_T + 0.48, t);
+  const enterFade = smoothstep(ATTENTION_START_T, ATTENTION_START_T + 0.45, t);
   const prePlateFade = 1 - smoothstep(117.78, ATTENTION_PLATE_T, t);
   const postPlateMask = t > 118.24 ? 0 : 1;
   const masterAlpha = enterFade * prePlateFade * postPlateMask;
 
-  // Pure jet-black obsidian darkroom void (seamless bridge out of Scene 5B)
+  // Pure jet-black obsidian darkroom void
   ctx.save();
   ctx.fillStyle = '#04040A';
   ctx.fillRect(0, 0, w, h);
@@ -389,56 +455,58 @@ export function renderVectorLatentSpaceScene(ctx, state) {
   const stutterFrac = stutterElapsed >= 0 ? (stutterElapsed % 1.08) / 1.08 : 0;
   const stutterPulse = stutterElapsed >= 0 && t < ATTENTION_PLATE_T ? Math.exp(-stutterFrac * 5.2) : 0;
 
-  // === DECOUPLED CONTINUOUS C² CINEMA CAMERA (ZERO stair-step / ZERO "一退一顿"!) ===
+  // === CLOSE-UP MACRO CONTINUOUS C² CAMERA (fills ~75–85% of viewport, ZERO distant pullback!) ===
   const u = clamp(localT / (ATTENTION_PLATE_T - ATTENTION_START_T), 0, 1);
   const uSmooth = easeInOutSine(u);
 
-  const cy = lerp(h * 0.515, h * 0.495, uSmooth);
-  // Subtle optical FOV breathing on real beats & stutters (camera position stays silky smooth!)
-  const focal = 980 + bassDrive * 22 + stutterPulse * 18;
-  // Unbroken continuous inertial pullback + rising crane + constant-momentum horizontal orbit
-  const camZ = lerp(745, 1185, uSmooth);
-  const rx = lerp(0.60, 0.30, uSmooth);
-  const ry = lerp(-0.26, 0.32, u);
-  const rz = Math.sin(u * Math.PI) * 0.042;
-  const layerSpacing = 118;
+  const cy = lerp(h * 0.505, h * 0.485, uSmooth);
+  const focal = 1060 + bassDrive * 20 + stutterPulse * 16;
+  // Close macro distance: stays intimate & commanding across all 5 layers
+  const camZ = lerp(545, 735, uSmooth);
+  // Shift camera look-center toward the live causal lower-triangle centroid so it dominates center frame!
+  const camOffX = lerp(125, 105, uSmooth);
+  const camOffZ = lerp(-55, -40, uSmooth);
+  const rx = lerp(0.58, 0.34, uSmooth);
+  const ry = lerp(-0.22, 0.24, u);
+  const rz = Math.sin(u * Math.PI) * 0.036;
+  const layerSpacing = 112;
 
-  // 1. Subtle architectural gyro rings framing the darkroom space (<= 16% weight)
-  const ringAlpha = lerp(0.10, 0.16, uSmooth) * masterAlpha;
+  // 1. Subtle architectural gyro rings framing the macro prism
+  const ringAlpha = lerp(0.09, 0.14, uSmooth) * masterAlpha;
   if (ringAlpha > 0.005) {
-    drawImuGyroRings(ctx, cx, cy - 12, t, lerp(395, 465, uSmooth), ringAlpha, 0.45 + shatter * 0.35);
+    drawImuGyroRings(ctx, cx, cy - 8, t, lerp(440, 520, uSmooth), ringAlpha, 0.45 + shatter * 0.30);
   }
 
   // 2. Active orthogonal layers (crisp downbeat drawer-pop, decoupled from camera)
   const activeLayers = [];
+  let maxLayerExtent = 0;
   for (let i = 0; i < LAYER_SPECS.length; i++) {
     const spec = LAYER_SPECS[i];
     const rawP = spec.id === 0 ? 1.0 : clamp((t - spec.popStart) / spec.popDur, 0, 1);
     const presence = spec.id === 0 ? 1.0 : easeOutExpo(rawP);
     if (presence <= 0.005) continue;
     const yOffset = spec.id * layerSpacing * presence;
+    maxLayerExtent = Math.max(maxLayerExtent, Math.abs(spec.id) * presence);
     activeLayers.push({ spec, presence, yOffset });
   }
 
-  // 3. Evaluate Attention Sink coordinate once (shared vertically across all layers)
-  const centerEval = computeLayerAttentionPeaks(0, t, localT, leftHits, stutterPulse, shatter);
+  // 3. Continuous 3D Traveling Attention Foci (`(x(t), layerFloat(t), z(t))`)
+  const foci = computeTravelingFoci3D(t, localT, stutterPulse, shatter, maxLayerExtent);
 
-  // 4. Vertical Residual Stream laser threads piercing the Attention Sink & active columns
-  drawResidualStreamPillars(
+  // 4. Dynamic Residual Stream threads tracking the moving 3D foci across layers
+  drawDynamicResidualThreads(
     ctx,
     activeLayers,
-    centerEval.sinkX,
-    centerEval.sinkZ,
-    centerEval.sinkPresence,
+    foci,
     { rx, ry, rz },
-    { cx, cy, focal, camZ },
+    { cx, cy, focal, camZ, camOffX, camOffZ },
     t,
     shatter,
     stutterPulse,
     masterAlpha
   );
 
-  // 5. Render each active Sparse Multi-Head Attention Lattice
+  // 5. Render each active Macro Sparse Attention Lattice
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
 
@@ -450,12 +518,8 @@ export function renderVectorLatentSpaceScene(ctx, state) {
 
     const { cols, rows, rowStep, spanX, spanZ } = spec;
     const birthFlash = layerId !== 0 ? Math.sin(clamp(presence, 0, 1) * Math.PI) * 0.24 : 0;
-    const { peaks } =
-      layerId === 0
-        ? centerEval
-        : computeLayerAttentionPeaks(layerId, t, localT, leftHits, stutterPulse, shatter);
 
-    // 5a. Crisp square matrix perimeter frame (makes the N×N matrix + causal lower-triangle mask instantly legible!)
+    // 5a. Crisp square matrix perimeter frame
     const hx = spanX * 0.5;
     const hz = spanZ * 0.5;
     const corners = [
@@ -464,11 +528,11 @@ export function renderVectorLatentSpaceScene(ctx, state) {
       [hx, hz],
       [-hx, hz],
     ];
-    ctx.strokeStyle = rgba(PALETTE.starBlue, (layerId === 0 ? 0.26 : 0.15) * layerAlpha);
+    ctx.strokeStyle = rgba(PALETTE.starBlue, (layerId === 0 ? 0.24 : 0.14) * layerAlpha);
     ctx.lineWidth = layerId === 0 ? 0.95 : 0.65;
     ctx.beginPath();
     for (let ci = 0; ci < 4; ci++) {
-      const rot = rotate3D(corners[ci][0], yOffset, corners[ci][1], rx, ry, rz);
+      const rot = rotate3D(corners[ci][0] + camOffX, yOffset, corners[ci][1] + camOffZ, rx, ry, rz);
       const p = project3D(rot.x, rot.y, rot.z, cx, cy, focal, camZ);
       if (ci === 0) ctx.moveTo(p.x, p.y);
       else ctx.lineTo(p.x, p.y);
@@ -476,8 +540,8 @@ export function renderVectorLatentSpaceScene(ctx, state) {
     ctx.closePath();
     ctx.stroke();
 
-    // 5b. Crisp sparse horizontal row guides (lower-triangle causal zone only)
-    ctx.lineWidth = layerId === 0 ? 0.78 : 0.60;
+    // 5b. Crisp sparse horizontal row guides (lower-triangle causal zone)
+    ctx.lineWidth = layerId === 0 ? 0.80 : 0.62;
     for (let r = 0; r < rows; r += rowStep) {
       const gz = (r / (rows - 1) - 0.5) * spanZ;
       const uQ = r / (rows - 1);
@@ -488,8 +552,8 @@ export function renderVectorLatentSpaceScene(ctx, state) {
       ctx.beginPath();
       for (let c = 0; c <= maxCausalCol; c += 2) {
         const gx = (c / (cols - 1) - 0.5) * spanX;
-        const { gy } = sampleAttentionNode(gx, gz, r, c, cols, rows, layerId, peaks, t, bassDrive, shatter, stutterPulse);
-        const rot = rotate3D(gx, yOffset + gy, gz, rx, ry, rz);
+        const { gy } = sampleAttentionNode(gx, gz, r, c, cols, rows, layerId, foci, t, bassDrive, shatter, stutterPulse);
+        const rot = rotate3D(gx + camOffX, yOffset + gy, gz + camOffZ, rx, ry, rz);
         const p = project3D(rot.x, rot.y, rot.z, cx, cy, focal, camZ);
         if (c === 0) ctx.moveTo(p.x, p.y);
         else ctx.lineTo(p.x, p.y);
@@ -498,35 +562,33 @@ export function renderVectorLatentSpaceScene(ctx, state) {
     }
 
     // 5c. Crisp Causal Mask Diagonal Boundary Hairline (`uK === uQ`)
-    ctx.strokeStyle = rgba(NEON_CYAN, (layerId === 0 ? 0.42 : 0.24) * layerAlpha);
-    ctx.lineWidth = layerId === 0 ? 1.15 : 0.78;
+    ctx.strokeStyle = rgba(NEON_CYAN, (layerId === 0 ? 0.44 : 0.26) * layerAlpha);
+    ctx.lineWidth = layerId === 0 ? 1.20 : 0.80;
     ctx.beginPath();
     for (let d = 0; d <= 20; d++) {
       const frac = d / 20;
       const gx = (frac - 0.5) * spanX;
       const gz = (frac - 0.5) * spanZ;
-      const rot = rotate3D(gx, yOffset + 2, gz, rx, ry, rz);
+      const rot = rotate3D(gx + camOffX, yOffset + 2, gz + camOffZ, rx, ry, rz);
       const p = project3D(rot.x, rot.y, rot.z, cx, cy, focal, camZ);
       if (d === 0) ctx.moveTo(p.x, p.y);
       else ctx.lineTo(p.x, p.y);
     }
     ctx.stroke();
 
-    // 5d. Tight optical jewel halos strictly on sparse live Softmax peaks (zero muddy overlap!)
-    for (let pi = 0; pi < peaks.length; pi++) {
-      const pk = peaks[pi];
-      if (pk.weight < 0.12) continue;
-      const apexY = yOffset + Math.min(1.15, pk.weight) * (66 + bassDrive * 14);
-      const rApex = rotate3D(pk.x, apexY, pk.z, rx, ry, rz);
+    // 5d. Tight jewel halos where a 3D traveling focus couples strongly onto this layer
+    for (let fi = 0; fi < foci.length; fi++) {
+      const f = foci[fi];
+      const dL = Math.abs(layerId - f.layerFloat);
+      const coupling = Math.exp(-(dL * dL) / (f.isSink ? 1.15 : 0.68)) * f.weight;
+      if (coupling < 0.22) continue;
+      const apexY = yOffset + Math.min(1.15, coupling) * (70 + bassDrive * 12);
+      const rApex = rotate3D(f.x + camOffX, apexY, f.z + camOffZ, rx, ry, rz);
       const pApex = project3D(rApex.x, rApex.y, rApex.z, cx, cy, focal, camZ);
-      const haloR = (pk.isSink ? 38 : 30) * pApex.scale;
-      stampGlow(ctx, pApex.x, pApex.y, haloR, pk.col, (pk.isSink ? 0.34 : 0.26) * Math.min(1, pk.weight) * layerAlpha, true);
-      if (!pk.isSink) {
-        drawStarSpark(ctx, pApex.x, pApex.y, 13 * pApex.scale, pk.col, 0.52 * Math.min(1, pk.weight) * layerAlpha, t * 0.4 + pi);
-      }
+      stampGlow(ctx, pApex.x, pApex.y, 32 * pApex.scale, f.col, 0.26 * Math.min(1, coupling) * layerAlpha, true);
     }
 
-    // 5e. Sparse Matrix Nodes (85% crystalline sapphire-blue, 15% razor-sharp Softmax spikes + Q/K hairlines)
+    // 5e. Sparse Matrix Nodes with alive granular micro-tremor
     for (let r = 0; r < rows; r++) {
       const gz = (r / (rows - 1) - 0.5) * spanZ;
       for (let c = 0; c < cols; c++) {
@@ -539,34 +601,30 @@ export function renderVectorLatentSpaceScene(ctx, state) {
           isMaskedFuture,
           onCausalDiag,
           isSinkHit,
-        } = sampleAttentionNode(gx, gz, r, c, cols, rows, layerId, peaks, t, bassDrive, shatter, stutterPulse);
+        } = sampleAttentionNode(gx, gz, r, c, cols, rows, layerId, foci, t, bassDrive, shatter, stutterPulse);
 
-        const rot = rotate3D(gx, yOffset + gy, gz, rx, ry, rz);
+        const rot = rotate3D(gx + camOffX, yOffset + gy, gz + camOffZ, rx, ry, rz);
         const p = project3D(rot.x, rot.y, rot.z, cx, cy, focal, camZ);
-        if (p.x < -20 || p.x > w + 20 || p.y < -20 || p.y > h + 20) continue;
+        if (p.x < -24 || p.x > w + 24 || p.y < -24 || p.y > h + 24) continue;
 
         let col = PALETTE.starBlue;
         let dotAlpha = 0.58 + birthFlash * 0.24;
         let rad = 2.15 * p.scale;
 
         if (isMaskedFuture) {
-          // Masked future token (j > i): readable quiet dark slate grid
           if ((r + c) % 2 !== 0) continue;
-          col = '#2E4670';
-          dotAlpha = 0.30;
-          rad = 1.45 * p.scale;
-        } else if (peakCore > 0.40) {
-          // Blazing needle-sharp Softmax peak core
+          col = MASKED_SLATE;
+          dotAlpha = 0.28;
+          rad = 1.40 * p.scale;
+        } else if (peakCore > 0.38) {
           col = isSinkHit && shatter > 0.72 ? PALETTE.alertRed : GEMINI_GOLD;
-          dotAlpha = 0.86 + clamp((peakCore - 0.40) / 0.60, 0, 1) * 0.14;
+          dotAlpha = 0.86 + clamp((peakCore - 0.38) / 0.62, 0, 1) * 0.14;
           rad = (2.85 + Math.min(1.0, peakCore) * 1.55) * p.scale;
-        } else if (excitation > 0.24) {
-          // Sparse active attention skirt
+        } else if (excitation > 0.22) {
           col = GEMINI_MAGENTA;
-          dotAlpha = 0.66 + clamp((excitation - 0.24) / 0.52, 0, 1) * 0.32;
+          dotAlpha = 0.66 + clamp((excitation - 0.22) / 0.52, 0, 1) * 0.32;
           rad = (2.40 + Math.min(1.0, excitation) * 1.25) * p.scale;
         } else if (crossBand > 0.18) {
-          // Crisp Q-row / K-col indexing band
           col = NEON_CYAN;
           dotAlpha = 0.56 + crossBand * 0.36;
           rad = 2.25 * p.scale;
@@ -581,15 +639,16 @@ export function renderVectorLatentSpaceScene(ctx, state) {
 
         stampGlow(ctx, p.x, p.y, rad, col, dotAlpha * layerAlpha, false);
 
-        // Upright precision vector needles strictly on top Softmax peaks (zero clutter!)
-        if (!isMaskedFuture && peakCore > 0.32 && (c + r) % 2 === 0) {
+        // Upright electrostatic micro-whiskers on active Softmax peaks
+        if (!isMaskedFuture && peakCore > 0.30 && (c + r) % 2 === 0) {
           const whiskerLen = (Math.min(1.1, peakCore) * 32 + bassDrive * 8) * p.scale;
+          const sway = Math.sin(t * 7.8 + c * 1.3 + r * 0.7 + layerId) * 2.0;
           const wCol = isSinkHit && shatter > 0.72 ? PALETTE.alertRed : PALETTE.warmDawnGold;
           ctx.strokeStyle = rgba(wCol, (0.58 + 0.32 * Math.min(1, peakCore)) * layerAlpha);
           ctx.lineWidth = 0.95;
           ctx.beginPath();
           ctx.moveTo(p.x, p.y);
-          ctx.lineTo(p.x, p.y - whiskerLen);
+          ctx.lineTo(p.x + sway, p.y - whiskerLen);
           ctx.stroke();
         }
       }
