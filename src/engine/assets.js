@@ -29,6 +29,8 @@ const EMPTY_ASSETS = Object.freeze({
   lidar_room_2: null,
   lidar_room_3: null,
   gemini_fisheye_crt_img: null,
+  crt_bezel_closeup_img: null,
+  crt_bezel_nested_img: null,
   neon_female_contour: null,
   neon_male_contour: null,
   neon_cat_lineart: null,
@@ -223,12 +225,26 @@ export async function loadExtractedAssets(manifestUrl = '/src/assets/extracted/m
   }
 
   // V5.0 Scene 2 & Scene 5A：在 window.__MV__.ready 之前完成原画确定性预加载与完全解码
-  const [fisheyeImg, neonFemaleImg, neonMaleImg] = await Promise.all([
+  const preloadFirstAvailable = async (urls) => {
+    for (const url of urls) {
+      const img = await preloadDeterministicImage(url);
+      if (img) return img;
+    }
+    return null;
+  };
+  const [fisheyeImg, crtCloseupBezelImg, neonFemaleImg, neonMaleImg] = await Promise.all([
     preloadDeterministicImage('/assets/concepts/gemini_fisheye_crt.jpg'),
+    preloadFirstAvailable([
+      '/assets/concepts/crt_bezel_closeup.png',
+      '/assets/concepts/Generated%20Image%20December%2020%2C%202026%20-%2012_46AM.png',
+    ]),
     preloadDeterministicImage('/assets/concepts/neon_gemini_female.png'),
     preloadDeterministicImage('/assets/concepts/neon_gemini_male.png'),
   ]);
   loaded.gemini_fisheye_crt_img = fisheyeImg;
+  loaded.crt_bezel_closeup_img = crtCloseupBezelImg;
+  // 方案 1 锁定：近景半框示波器 (12_46AM.png) 同时作为递归退镜底图，100% 统一暗黑梦核质感
+  loaded.crt_bezel_nested_img = crtCloseupBezelImg;
   loaded.neon_gemini_female_img = neonFemaleImg;
   loaded.neon_gemini_male_img = neonMaleImg;
 

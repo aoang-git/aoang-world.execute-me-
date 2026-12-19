@@ -15,9 +15,9 @@ import { drawStarSpark, stampGlow } from '../opticalDarkroom.js';
 import { renderLonelyWorkbench, WORKBENCH_GEOM } from '../kit/lonelyWorkbench.js';
 import {
   drawOscilloscopeScreen,
-  renderFisheyeCrtClimax,
   renderScreenSpaceLineartOverlay,
 } from '../kit/xyOscilloscope.js';
+import { renderChorus1CrtContinuity } from '../kit/crtNestedSnow.js';
 
 const START_CRT_ZOOM = 3.25;
 // 经 3D 倾斜平面 + 正圆各向同性鱼眼光学拟合的终态参数，使 58.65–59.39s 虚拟 CRT 边框与右侧面板
@@ -891,8 +891,8 @@ export function renderAct2CrtMirror(ctx, state) {
     }
   }
 
-  // 59.40s – 66.65s: 01:00 Chorus 1 偏转瞬开炸屏 + 消磁波纹 + RGB 三枪磁吸合拢 -> 全彩示波器鱼眼破壁凝视 + 前景逃逸星尘 + 66.55s 闪断
+  // 59.40s – 66.65s (seamlessly continues through 72.75s in Act III): Broadcast-CRT degradation + recursive monitor pullback
   if (t >= 59.40) {
-    renderFisheyeCrtClimax(ctx, state);
+    renderChorus1CrtContinuity(ctx, state);
   }
 }

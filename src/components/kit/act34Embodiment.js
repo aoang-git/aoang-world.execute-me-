@@ -42,6 +42,7 @@ import {
 } from '../../engine/math.js';
 import { stampGlow } from '../opticalDarkroom.js';
 import { drawCrispCrossFlare } from './stardustMorph.js';
+import { renderChorus1CrtContinuity } from './crtNestedSnow.js';
 
 // ============================================================================
 // 1. Unified Scene 1 Crystal Stardust Bucket Engine (Zero Per-Frame GC)
@@ -2224,38 +2225,25 @@ function renderAct3ToAct4CharacterGather(ctx, state) {
   const cy = h * 0.49;
   const pulse = beat?.pulse || 0;
 
-  const u = clamp((t - 72.45) / 1.80, 0, 1); // 1.80s unhurried Scene 1 flow (`72.45 -> 74.25s`)
-  const lorenz = getLorenzButterflyData();
+  const u = clamp((t - 72.25) / 2.00, 0, 1); // 2.00s Snow-to-Stardust -> Right Character gather (`72.25 -> 74.25s`)
   const offerPose = compilePoseCloud(assets?.act4_offer_cloud);
-  const lAng = getLorenzStudioAngles(t);
-  const dtLorenz = Math.max(0, t - 66.65);
 
-  // 1. Rigid sealed cube expands gracefully & dissolves (`72.45 -> 73.35s`) alongside chaotic rings
-  const cageFade = 1 - smoothstep(72.45, 73.35, t);
-  if (cageFade > 0.008) {
-    const expandScale = lerp(1.00, 1.42, easeOutCubic(clamp((t - 72.45) / 0.90, 0, 1)));
-    drawChaoticSubtleOrbitRings(ctx, cx, cy, t, beat, lerp(1.0, 1.18, 1 - cageFade), cageFade * 0.85);
-    drawRigidSealedNestedCube(ctx, cx, cy, t, beat, expandScale, cageFade, 0);
+  // 1. Carry the full-screen CRT snow breakout underneath across `72.25 – 72.76s` so static grains
+  //    seamlessly detach in place from the full-screen snow burst into weightless 3D stardust!
+  if (t < 72.78) {
+    renderChorus1CrtContinuity(ctx, state);
   }
 
-  // 2. Lorenz silk ribbons & twin astrolabes KEEP ROTATING smoothly while evaporating into stardust (`72.55 -> 73.35s`)!
-  //    Pass `includeSwarm = false` because the 2,600 live advecting swarm particles are carried seamlessly by Pass 3 below!
-  const studioFade = 1 - smoothstep(72.55, 73.35, t);
-  if (studioFade > 0.01) {
-    renderLorenzButterflyStudio(ctx, lorenz, cx, cy, t, beat, lAng.rx, lAng.ry, lAng.rz, lAng.pxPerUnit, studioFade, false);
-  }
-
-  // 3. Scene 1 Exact 3-Stage `relP / freeInRiver / capP` Galaxy River -> Right-Side `act4_offer_cloud`!
-  //    (LEFT side stays 100% dark & empty so Eggplant is conjured SECOND across `74.45–75.45s`!)
+  // 2. Weightless Snow-Grain Liberation -> S-Curve Cosmic Galaxy River -> Right-Side `act4_offer_cloud`!
   const breatheY = Math.sin(t * 2.15) * 3.2 - pulse * 1.8;
   const swayBlend = smoothstep(0.76, 1.0, u);
   const riverStarFlares = [];
 
-  // Continuous 2D Cubic Bézier S-Curve Galaxy River Spine (butterfly center -> upward-right sweep -> silky bank -> torso)
-  const p0x = cx;
-  const p0y = cy;
-  const p1x = cx + 120;
-  const p1y = cy - 175;
+  // Continuous 2D Cubic Bézier S-Curve Galaxy River Spine (full-screen snow center -> silky sweep -> right torso)
+  const p0x = cx - w * 0.08;
+  const p0y = cy + h * 0.03;
+  const p1x = cx + w * 0.09;
+  const p1y = cy - h * 0.16;
   const p2x = OFFER_RIGHT_X - 240;
   const p2y = OFFER_RIGHT_Y - 560;
   const p3x = OFFER_RIGHT_X - 40;
@@ -2270,8 +2258,12 @@ function renderAct3ToAct4CharacterGather(ctx, state) {
     beginStarBatch();
     const N = offerPose.count;
     const grainScale = clamp(OFFER_RIGHT_SCALE / 875, 0.84, 1.32);
-    const lCount = lorenz.count;
     const radScale = 0.65 + 0.55 * Math.sin(u * Math.PI);
+    // Snow-to-stardust liberation ramp (`72.25 -> 72.65s`): 24k white snow particles lock in on top of
+    // full-screen CRT snow BEFORE background snow dissolves (`72.32 -> 72.72s`) — ZERO hard cut!
+    const snowDetuneFade = smoothstep(0.0, 0.08, u);
+    const snowJitterAmp = (1 - smoothstep(0.04, 0.28, u)) * 26 * (w / 1920);
+    const tick = Math.floor(t * 60);
 
     for (let i = 0; i < N; i++) {
       let ax = offerPose.x[i];
@@ -2282,8 +2274,7 @@ function renderAct3ToAct4CharacterGather(ctx, state) {
       const isIris = tg === 1 || tg === 2;
       const isStar = tg === 3;
 
-      // Exact Scene 1 3-Stage Timing: `relP` (wind peel-off) -> `freeInRiver` (S-curve galaxy) -> `capP` (condensation)
-      const relStart = clamp((1 - ef) * 0.14 + SEED_A[i] * 0.20, 0, 0.34);
+      const relStart = clamp((1 - ef) * 0.10 + SEED_A[i] * 0.16, 0, 0.26);
       const relP = smoothstep(relStart, relStart + 0.34, u);
 
       const efCap = isIris ? 0.42 : ef;
@@ -2292,32 +2283,16 @@ function renderAct3ToAct4CharacterGather(ctx, state) {
 
       const freeInRiver = relP * (1 - capP);
 
-      // Core 2,600 Lorenz swarm particles stay 100% continuous from `u = 0` (`t = 72.45s`);
-      // extra particles fade in STRICTLY WHILE peeling into the moving galaxy river (`relP` gated -> ZERO pop on butterfly!)
-      const isCoreSwarm = i < LORENZ_SWARM_COUNT;
-      let fadeScale = isCoreSwarm ? 1.0 : smoothstep(0.05, 0.48, relP);
-      if (fadeScale < 0.05) continue;
+      let fadeScale = snowDetuneFade;
+      if (fadeScale < 0.04) continue;
 
-      // Live rotating Lorenz Butterfly departure position (exact match to swarm advection at `t = 72.45s`!)
-      let lIdx;
-      let lx;
-      let ly;
-      let lz;
-      if (isCoreSwarm) {
-        lIdx = ((Math.floor(SEED_A[i] * lCount + dtLorenz * (110 + SEED_B[i] * 70)) % lCount) + lCount) % lCount;
-        const ang = SEED_C[i] * TAU + dtLorenz * (0.38 + SEED_D[i] * 0.45);
-        const scRad = (0.35 + Math.pow(SEED_B[i], 1.4) * 1.45) * 13.5;
-        lx = lorenz.x[lIdx] * lAng.pxPerUnit + Math.cos(ang) * scRad;
-        ly = lorenz.y[lIdx] * lAng.pxPerUnit + Math.sin(ang) * scRad * 0.85;
-        lz = lorenz.z[lIdx] * lAng.pxPerUnit + Math.sin(ang * 1.3) * scRad * 0.7;
-      } else {
-        lIdx = (PERM_MORPH[i] * 7) % lCount;
-        lx = lorenz.x[lIdx] * lAng.pxPerUnit;
-        ly = lorenz.y[lIdx] * lAng.pxPerUnit;
-        lz = lorenz.z[lIdx] * lAng.pxPerUnit;
-      }
-      const lRot = rotate3D(lx, ly, lz, lAng.rx, lAng.ry, lAng.rz);
-      const lProj = project3D(lRot.x, lRot.y, lRot.z, cx, cy, 1140, 1020);
+      // Departure position: distributed across the FULL 16:9 snow breakout frame (with brief high-freq RF tremor)
+      const snowNx = (SEED_A[i] - 0.5) * 1.02;
+      const snowNy = (SEED_B[i] - 0.5) * 1.02;
+      const rfShakeX = snowJitterAmp > 0.2 ? (hash1D(i * 3 + tick * 17, 5101) - 0.5) * snowJitterAmp : 0;
+      const rfShakeY = snowJitterAmp > 0.2 ? (hash1D(i * 5 + tick * 13, 5113) - 0.5) * snowJitterAmp * 0.45 : 0;
+      const snowStartX = cx + snowNx * w + rfShakeX;
+      const snowStartY = cy + snowNy * h + rfShakeY;
 
       // Blend Scene 1 gentle air-wave sway smoothly into settled particles so `t = 74.25s` has ZERO snap!
       if (swayBlend > 0.005 && tg === 0) {
@@ -2340,12 +2315,12 @@ function renderAct3ToAct4CharacterGather(ctx, state) {
       const tx = OFFER_RIGHT_X + ax * OFFER_RIGHT_SCALE;
       const ty = OFFER_RIGHT_Y + ay * OFFER_RIGHT_SCALE + breatheY;
 
-      // Stage 1: Organic Wind Peel-Off from live rotating Lorenz Butterfly
+      // Stage 1: Weightless peel-off from static snow screen
       const windLift = relP * (1 - relP);
-      const departX = lProj.x + windLift * (32 + SEED_A[i] * 48);
-      const departY = lProj.y - windLift * (22 + (SEED_B[i] - 0.5) * 44);
+      const departX = snowStartX + windLift * (42 + SEED_C[i] * 60);
+      const departY = snowStartY - windLift * (26 + (SEED_D[i] - 0.5) * 52);
 
-      // Stage 2: Continuous Cubic Bézier S-Curve Cosmic Galaxy River with Scene 1 Gaussian core-to-edge feathering!
+      // Stage 2: Continuous Cubic Bézier S-Curve Cosmic Galaxy River
       const spineS = clamp(u * 1.12 + (SEED_C[i] - 0.5) * 0.54 - 0.06, 0, 1);
       const omt = 1 - spineS;
       const b0 = omt * omt * omt;
@@ -2356,50 +2331,49 @@ function renderAct3ToAct4CharacterGather(ctx, state) {
       const spY = b0 * p0y + b1 * p1y + b2 * p2y + b3 * p3y;
 
       const flowAng = spineS * 4.8 + t * 0.85 + SEED_D[i] * TAU;
-      const rxRiv = spX + (GAUSS_X[i] * 105 + Math.cos(flowAng) * 32) * radScale;
-      const ryRiv = spY + (GAUSS_Y[i] * 78 + GAUSS_X[i] * Math.sin(spineS * Math.PI) * 24 + Math.sin(flowAng) * 26) * radScale;
+      const rxRiv = spX + (GAUSS_X[i] * 115 + Math.cos(flowAng) * 34) * radScale;
+      const ryRiv = spY + (GAUSS_Y[i] * 82 + GAUSS_X[i] * Math.sin(spineS * Math.PI) * 26 + Math.sin(flowAng) * 26) * radScale;
 
       // Stage 3: Organic Condensation Swirl onto `act4_offer_cloud`
       const arriveSwirl = capP * (1 - capP);
       const arriveX = tx + arriveSwirl * GAUSS_X[i] * 55;
       const arriveY = ty + arriveSwirl * GAUSS_Y[i] * 55;
 
-      // Smooth 3-stage composition: depart -> galaxy river -> arrive
       const mx1 = lerp(departX, rxRiv, relP);
       const my1 = lerp(departY, ryRiv, relP);
       const sx = lerp(mx1, arriveX, capP);
       const sy = lerp(my1, arriveY, capP);
       if (sx < -28 || sx > w + 28 || sy < -28 || sy > h + 28) continue;
 
-      // Color flows from purple/gold Lorenz -> purple-magenta/gold Galaxy River -> true pose (eyes hidden until `u > 0.78`!)
+      // Color flows from crisp B&W CRT snow grain -> violet/magenta/gold stardust river -> true pose!
       let tr = offerPose.r[i]; let tgCol = offerPose.g[i]; let tb = offerPose.b[i];
       if (tg === 1) { tr = 255; tgCol = 62; tb = 157; }
       else if (tg === 2) { tr = 255; tgCol = 201; tb = 74; }
       else if (isStar) { tr = 255; tgCol = 232; tb = 162; }
 
-      const colorPull = isIris ? smoothstep(0.76, 1.0, u) : capP;
-      let pr = lerp(lorenz.r[lIdx], tr, colorPull);
-      let pg = lerp(lorenz.g[lIdx], tgCol, colorPull);
-      let pb = lerp(lorenz.b[lIdx], tb, colorPull);
+      const snowLum = 188 + Math.floor(SEED_C[i] * 67);
+      const colorPull = isIris ? smoothstep(0.76, 1.0, u) : smoothstep(0.08, 0.85, capP + relP * 0.45);
+      let pr = lerp(snowLum, tr, colorPull);
+      let pg = lerp(snowLum, tgCol, colorPull);
+      let pb = lerp(Math.min(255, snowLum + 10), tb, colorPull);
 
       if (freeInRiver > 0.05) {
-        // Scene 1 jewel galaxy river tint (purple/violet/magenta-pink + champagne-gold sparkles!)
         const isGoldSpark = (i % 5) === 0;
         const isMagentaSpark = (i % 7) === 1;
         const rT = isGoldSpark ? 255 : isMagentaSpark ? 255 : 196;
         const gT = isGoldSpark ? 216 : isMagentaSpark ? 128 : 138;
         const bT = isGoldSpark ? 130 : isMagentaSpark ? 218 : 255;
-        const riverMix = freeInRiver * 0.52;
+        const riverMix = freeInRiver * 0.58;
         pr = lerp(pr, rT, riverMix);
         pg = lerp(pg, gT, riverMix);
         pb = lerp(pb, bT, riverMix);
       }
 
-      const pw = lerp(0.68, offerPose.w[i], capP);
+      const pw = lerp(0.72, offerPose.w[i], capP);
       const tw = 0.80 + 0.20 * Math.sin(t * TWINKLE_FREQ[i] + TWINKLE_PHASE[i]);
       const rimPresence = isIris || isStar ? 1.0 : lerp(1.0, 1.15, smoothstep(0.28, 0.72, pw));
       const riverSzBoost = 1 + freeInRiver * (SIZE_JITTER[i] - 0.82) * 0.45;
-      const szScale = lerp(lProj.scale * 0.90, grainScale, capP) * riverSzBoost;
+      const szScale = lerp(0.88, grainScale, capP) * riverSzBoost;
       pushScene1Star(
         sx,
         sy,
@@ -2416,7 +2390,6 @@ function renderAct3ToAct4CharacterGather(ctx, state) {
         freeInRiver > 0.35 && SEED_C[i] > 0.78
       );
 
-      // ~90 twinkling purple/gold mini `✦` flares flowing inside the S-curve galaxy river!
       if (freeInRiver > 0.18 && (i % 241 === 0) && riverStarFlares.length < 92) {
         const stTw = 0.45 + 0.55 * Math.sin(t * TWINKLE_FREQ[i] * 1.1 + TWINKLE_PHASE[i]);
         if (stTw > 0.48) {
@@ -2432,7 +2405,6 @@ function renderAct3ToAct4CharacterGather(ctx, state) {
     }
     flushStarBuckets(ctx, 1.0, 0.84, 0.94);
 
-    // Scene 1 "画龙点睛": heterochromatic eyes illuminate strictly after silhouette condenses (`u > 0.78`)!
     const eyeGate = smoothstep(0.78, 1.0, u);
     if (eyeGate > 0.02 && offerPose.leftEye && offerPose.rightEye) {
       ctx.save();
@@ -2462,67 +2434,21 @@ function renderAct3ToAct4CharacterGather(ctx, state) {
 }
 
 // ============================================================================
-// 11. Act III (`66.65s – 74.05s`) — Purple/Gold `Lorenz Butterfly Studio` +
-//     High-Speed Chaotic Subtle Rings + Rigid Non-Deforming Sealed Nested Cube!
+// 11. Act III (`66.65s – 74.05s`) — Continuous Recursive CRT Monitor Pullback
+//     -> Progressive Analog Degradation -> Intense Snow Burst -> Stardust Gather!
 // ============================================================================
 export function renderAct3ExecutionSim(ctx, state) {
-  const { w, h, t, beat } = state;
+  const { w, h, t } = state;
 
-  // 1. Pure #04040A darkroom void + unified Scene 1 drifting deep-space micro-stars
-  drawPureVoidBackdrop(ctx, w, h, t, 0.28);
-
-  // 2. Scene 1 3-Stage Organic Wind-Dissolve -> Galaxy River -> Right Character (`72.45–74.25s`, zero stop!)
-  if (t >= 72.45) {
-    renderAct3ToAct4CharacterGather(ctx, state);
+  // 1. `66.65 – 72.25s`: Seamless continuation of 59.40s CRT optical sequence (nested oscilloscope + VHS/snow breakout)
+  if (t < 72.25) {
+    renderChorus1CrtContinuity(ctx, state);
     return;
   }
 
-  const cx = w * 0.5;
-  const cy = h * 0.49;
-  const lorenz = getLorenzButterflyData();
-  const lAng = getLorenzStudioAngles(t);
-
-  // Smooth bloom-in straight out of Scene 2D's floating obsidian stardust (`66.65–67.55s`, ZERO CRT white bar!)
-  const bloomU = easeOutCubic(clamp((t - 66.65) / 0.90, 0, 1));
-  const curPxPerUnit = lAng.pxPerUnit * lerp(0.84, 1.0, bloomU);
-
-  // Subtle carryover floating stardust sparks from Scene 2D's obsidian handoff (`66.65–67.30s`)
-  if (t < 67.35) {
-    const carryA = 1 - smoothstep(66.65, 67.35, t);
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const carryCols = ['#B05CFF', '#D88CFF', '#F5B841', '#FF78C0'];
-    for (let k = 0; k < 48; k++) {
-      const mx = w * (0.12 + hash1D(k, 66101) * 0.76) + Math.sin(t * 1.4 + k) * 18;
-      const my = h * (0.14 + hash1D(k, 66117) * 0.72) - (t - 66.65) * (24 + hash1D(k, 66129) * 32);
-      const rM = 1.4 + hash1D(k, 66143) * 2.2;
-      const aM = (0.45 + 0.55 * Math.sin(t * 4.5 + k)) * carryA;
-      stampGlow(ctx, mx, my, rM * 3.8, carryCols[k % 4], aM * 0.34, true);
-      ctx.fillStyle = rgba('#FFF2DC', aM * 0.65);
-      ctx.fillRect(mx - rM * 0.45, my - rM * 0.45, rM * 0.9, rM * 0.9);
-    }
-    ctx.restore();
-  }
-
-  // 3. High-Speed Chaotic Subtle Circular Gyro Rings (`66.75–72.45s`)
-  const ringVis = smoothstep(66.75, 67.55, t);
-  drawChaoticSubtleOrbitRings(ctx, cx, cy, t, beat, lerp(0.92, 1.0, bloomU), ringVis);
-
-  // 4. Slow-Rotating Purple/Gold `Lorenz Butterfly Studio`
-  renderLorenzButterflyStudio(ctx, lorenz, cx, cy, t, beat, lAng.rx, lAng.ry, lAng.rz, curPxPerUnit, bloomU, true);
-
-  // 5. Rigid Non-Deforming Sealed Nested Cube shrinking IN from outside screen (`68.20–71.40s`, `scale: 2.95 -> 1.00`)!
-  const shrinkP = easeOutCubic(clamp((t - 68.20) / 3.20, 0, 1));
-  const cageScale = lerp(2.95, 1.00, shrinkP);
-  const cageVis = smoothstep(68.20, 68.85, t);
-  const lockPulse = t >= 71.40 ? Math.exp(-(t - 71.40) / 0.24) : 0;
-  if (cageVis > 0.008) {
-    drawRigidSealedNestedCube(ctx, cx, cy, t, beat, cageScale, cageVis, lockPulse);
-  }
-
-  // 6. Ultra-minimal cold telemetry (`<= 22%` lum, fades cleanly out by `72.45s`)
-  const teleVis = smoothstep(67.40, 68.10, t) * (1 - smoothstep(72.10, 72.45, t));
-  drawAct3LorenzTelemetry(ctx, w, h, t, cageScale, teleVis);
+  // 2. `72.25 – 74.05s`: Darkroom void + Full-Screen Snow Breakout liberating in-place into 24k stardust -> Act IV!
+  drawPureVoidBackdrop(ctx, w, h, t, 0.28);
+  renderAct3ToAct4CharacterGather(ctx, state);
 }
 
 // ============================================================================
