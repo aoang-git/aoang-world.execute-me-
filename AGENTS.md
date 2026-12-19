@@ -53,7 +53,7 @@
   1. **Second-by-Second Creative Spec**: Design every second's visual hook, audio lock, motion detail, and metaphor in `docs/STORYBOARD_MASTER.md` and align with the user.
   2. **Asset Extraction & Prototype**: Extract deterministic particle clouds / vector paths / optical layers needed for that segment only.
   3. **Fine-Grained Visual Inspection**: Capture dense stills (`0.5s–1.0s` spacing) of ONLY that segment, inspect every frame, ruthlessly critique and refine every detail.
-  4. **User Review Gate**: Present the audited frames (and short segment preview if requested) to the user before moving to the next segment.
+  4. **Dynamic Motion Preview & User Review Gate (动态预览门禁)**: Present audited static frames first; before marking any segment `LOCKED`, run a short `5s–15s` motion preview (`npm run render:preview -- --start X --duration Y`) to verify real-time motion curves, flicker/noise comfort, and WebGL frame-time stability (stills alone cannot catch temporal jitter or frame-time spikes).
 
 ### 2.3 Mandatory Milestone Git Commit Rule (阶段性成果必提交铁律)
 - **ALWAYS Commit Verified Milestones**: Every time a segment, visual overhaul, or meaningful engineering milestone passes syntax (`node --check`), zero-error Playwright runtime checks, and visual frame audit, record a clean, descriptive `git commit` locally.
@@ -65,13 +65,18 @@
   2. **`docs/KIT.md`**: Update only when adding/retiring a visual register, kit module, extraction script, or asset type.
   3. **`README.md` & `AGENTS.md`**: Update progress percentage, remaining segments, and top-level architecture whenever a major scene or rendering tier changes.
 
+### 2.5 Clean-Up on Replacement Rule (替换即清理铁律)
+- **Prevent Dead-Code Bloat**: Once a newly redesigned segment passes review and is locked, remove the superseded dead functions and unused `import`s from the active scene/motif file in the same milestone rather than letting obsolete versions accumulate indefinitely.
+
 ---
 
 ## 3. Technical Invariants (不可破坏的工程铁律)
 
 - **Pure Determinism**: `renderFrame(frameIndex)` must be a pure function of `frameIndex` (and immutable preloaded audio/math/image assets). No `Math.random()`, no mutable frame-to-frame accumulator drift that breaks seeking or multi-worker parallelism.
-- **Hybrid Canvas 2D + WebGL1/WebGL2 Determinism**:
+- **Hybrid Canvas 2D + WebGL1/WebGL2 & 4K Resolution Independence (4K 超采样无关性)**:
   - Core logical coordinate system is `1920×1080` (with `2×` scaling for 4K).
+  - All geometry, stroke widths, noise grain scales, and offscreen buffers (CRT scanlines/snow, WebGL canvases) must scale proportionally from the logical `1920×1080` space or explicit `dpr`—never hardcode physical pixel sizes that break or blur at 4K.
+  - Avoid large-area Canvas2D `shadowBlur` (which scales quadratically in cost at 4K); use pre-baked additive glow sprites or GPU shaders for dense glows.
   - GPU-accelerated sub-engines (`fourierOscilloscope.js` WebGL1 fisheye shader with CPU fallback; `serverCorridorGL.js` zero-dependency WebGL2 GLSL corridor) must remain 100% deterministic across arbitrary frame seeks and headless Chromium worker processes.
 - **Real Audio Source of Truth**:
   - Track: `assets/audio/world.execute (me) ; - Mili[Miracle Milk].flac`
@@ -82,12 +87,48 @@
 
 ---
 
-## 4. Repository Document Map
+## 4. Cinema Craft, Camera Motion & Post-Lock Polish Standards (电影级运镜与精修铁律)
+
+> **核心原则**：当用户给出高层意图（例如“把镜头/画面从 A 移到 B”、“推近”、“拉远”、“切入下一幕”）而未指定数学曲线或镜头参数时，**AI 必须主动以专业摄影指导（DP）与动态设计师（Motion Designer）的标准补全以下工艺细节**，严禁写出干巴巴的线性平移、匀速环绕或到位死停。
+
+### 4.1 电影级运镜与动态曲线（Camera Craft & Motion Curves）
+1. **默认禁用裸线性 `lerp(a, b, u)` 与“到位死停”**：
+   - **常规 A → B 位移 / 切镜**：默认采用**非对称缓动**（如快起长落 `easeOutExpo` / `easeOutQuint`，或先慢蓄力 → 中段爆发 → 极长柔尾收束的非对称 S 曲线），让运动具备真实的物理重量感与惯性。
+   - **重拍到位 / 仪器切换 / 姿态锁定**：优先使用**微幅阻尼过冲（Underdamped Spring Overshoot）**（如 `1.0 → 1.025 → 1.00`，1–2 次快速衰减回弹），拒绝机械硬刹。
+   - **永不死停（Alive Hold / Living Camera）**：任何镜头或主体到达目标构图后，禁止画面完全静止僵死；必须叠加极低频、100% 确定性的**微幅呼吸漂移**（如 `±2–5px` 位移、`±0.12°` 滚转或 `±0.4%` 焦距微呼吸），让画面始终“活着”。
+2. **多维度耦合运镜（Multi-Axis Coupling）**：避免只动单一维度（只改 `x` 或只改 `zoom`），按情绪自动组合：
+   - **推进 / 拉远 + 同步 FOV 变化（含希区柯克变焦 Dolly Zoom）**：压迫感、空间撕裂感或情绪骤变时，物理距离推进/拉远与 FOV 反向联动；高速冲刺推进时同步拉宽 FOV 增强速度张力。
+   - **变速冲刺（Speed Ramp / Velocity Whip）**：跨段飞行或长镜头推拉采用“蓄力慢行 → 重拍前极速冲刺 → 过门后顺势滑行”，严禁全程匀速巡航。
+   - **复合轴联动（Pan + Banking Roll + Parallax）**：大幅横移或甩镜时，叠加与角速度成正比的 `1°–4°` 侧倾滚转（Banking Roll），配合前/中/后景不同速率视差（Parallax）拉开空间层次。
+
+### 4.2 画面丰富度与光学真实感（Depth, Texture & Anti-Monotony）
+1. **三层景深法则（Foreground / Midground / Background）**：每一幕（包括极简留白幕）都必须具备三层空间关系——**前景层**（极轻的光学遮挡、逸出微尘、玻璃反光弧、镜头暗角）、**中景主视觉**（唯一视觉焦点）、**远景氛围层**（低对比暗场纵深、环境反射、微弱光源溢出），杜绝扁平的 2D 贴图感。
+2. **拒绝“高清直出塑料感”（Optical Imperfection）**：纯矢量图形或高清原画直接贴满画布会瞬间暴露数码廉价感。必须根据所在媒介主动引入克制的物理不完美感——例如 CRT 场景主动下压清晰度并叠加栅条光栅/扫描线/RGB 荧光溢光/模拟噪点，暗室场景叠加微弱色散（Chromatic Aberration）、高光溢光（Halation）与相机暗电流颗粒。
+
+### 4.3 音画节奏精准对齐（Audio-Visual Rhythm & Anticipation）
+1. **三段式卡点法（Anticipation → Impact → Decay）**：真正高级的卡点不是在重拍那一帧硬变一下，而是：
+   - **预备蓄力（重拍前 `0.15–0.35s`）**：微缩、镜头微收紧、亮度或速度微压抑，建立心理预期；
+   - **重拍击发（Exact Beat `±1 frame`）**：位移速度峰值、色散/闪光、材质切换或动作锁定精确咬合重拍；
+   - **余震衰减（重拍后 `0.25–0.60s`）**：指数衰减的余晖、阻尼回弹与粒子惯性滑行，让重拍有余韵。
+2. **分频段音频响应（Frequency-Split Reactivity）**：严禁把全画面绑在同一个总音量上。低频（Kick/Bass）驱动镜头微震、纵深推力与大面积辉光；中频（Vocal/Melody）驱动主体呼吸、色温与情绪起伏；高频（Hi-hat/Transient）驱动微粒闪烁、星芒（`✦`）与边栏遥测刷新。
+
+### 4.4 每幕定稿后的「电影级精修检查清单」（Post-Lock Polish Checklist）
+每一幕主体画面初稿定型后、正式锁定前，必须逐项执行以下 **6 项精修复核**：
+1. **运镜质感复核**：检查是否存在匀速线性平移、干巴巴的机械环绕或到位死停；补齐非对称缓动、阻尼过冲、FOV 联动或微呼吸漂移。
+2. **节奏与预备帧复核**：检查关键重拍前是否有 `0.15–0.35s` 蓄力、击发后是否有衰减余震；排查连续 2 秒以上毫无视觉变化的“发呆帧”。
+3. **光学与媒介清晰度复核**：检查主体是否过于高清/数码感过强；按媒介语域微调降采样、扫描线、色散、噪点与高光溢光，确保“长在物理媒介里”。
+4. **三层景深与焦点层级复核**：检查构图是否单调扁平，补齐克制的前景/远景氛围层，并确认辅助元素严格压在 `≤ 42%` 对比度之下不抢主体。
+5. **跨幕首尾衔接复核**：检查入场前 `1s` 与退场后 `1s` 是否与相邻幕共享视觉锚点（同构几何、光点、色彩、噪点→星尘或运动惯性），消灭硬切感。
+6. **文案与全局 HUD 复核**：核对顶栏状态、幕名、微印文案是否与当前全片语境一致，清除早期废弃设定残留与直白说教。
+
+---
+
+## 5. Repository Document Map
 
 | File | Role | Status |
 | :--- | :--- | :---: |
 | [README.md](README.md) | Project overview, current architecture, asset pipeline & CLI quickstart | **Active** |
-| [AGENTS.md](AGENTS.md) | Engineering & aesthetic constitution, redlines, workflow & doc-sync rules | **Active** |
+| [AGENTS.md](AGENTS.md) | Engineering & aesthetic constitution, camera/polish craft, workflow & doc-sync rules | **Active** |
 | [docs/STORYBOARD_MASTER.md](docs/STORYBOARD_MASTER.md) | Second-by-second master storyboard (`00:00–02:57.50` locked; Scenes 7–8 pending) | **Active** |
 | [docs/KIT.md](docs/KIT.md) | Active Visual Registers (A–G), kit module map, asset spec & deprecated list | **Active** |
 | [docs/archive/DESIGN_V2_V3.md](docs/archive/DESIGN_V2_V3.md) | Historical V2.0–V3.0 design spec archive | **Archived** |
