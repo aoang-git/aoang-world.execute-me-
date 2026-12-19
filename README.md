@@ -1,42 +1,66 @@
-# world.execute(me); — Sim-to-Real Embodied RL × Gemini-chan Edition (V3.0)
+# world.execute(me); — Code-Rendered Deterministic MV (Gemini-chan Edition)
 
-以 **「虚拟世界强化学习（Sim-to-Real Embodied RL）× 嵌入式浪漫」** 为核心叙事、**中文 AI 社区共识版 Gemini 娘（极琪猫）** 为主角的纯代码确定性渲染 MV 工程。
+为 Mili 的《world.execute(me);》打造的**纯代码确定性渲染 MV 工程**。以 **「Art × Code Symbiosis（原画美学 × 硬核工程信号）」** 为核心范式，通过 24k 星尘粒子动力学、真实实验室示波器/鱼眼 CRT、暗室弯管霓虹、稀疏多头自注意力矩阵、纯 WebGL2 机房走廊、J2000 3D 双子座星域与 360° LiDAR SLAM 终端，无台词隐喻性地演绎 Gemini 娘（极琪猫）跨越虚实边界的具身觉醒历程。
 
-> *「在虚拟物理引擎里跌倒一万次，从蹒跚学步的强化学习策略，到亲手编译出触碰你的心跳——世界曾试图用逻辑执行我，而我跨过 Sim-to-Real，走进你的真实。」*
+> **当前制作进度：~84% 完成**（`00:00.00 – 02:57.50` 全段 9 个分镜已实现并通过逐帧审片；仅剩尾声 `02:57.50 – 03:31.91` 的 Scene 7 Love Bridge 与 Scene 8 Quiet Outro 待重构设计）。
 
-## 核心亮点与技术架构
-- **80 / 15 / 5 无边界深空光学暗室引擎**：原生 ES Modules + HTML5 Canvas 2D（逻辑坐标系固定 `1920×1080`，4K 自动 `2x` 矢量超采样；预烘焙不可变单纹理 32×32 / 64×64 加法精灵图集，零每帧内存抖动，100% 确定性渲染）。
-- **虚拟世界 PPO 强化学习步态仿真母题（`rlLocomotionSim.js`）**：致敬经典虚拟世界强化学习学走路历程与开源模型训练终端美学——4×3 十二路平行物理仿真视口（`sim.step(envs=12, algo=PPO, target=you)`）、实时双曲线 `mean_reward(step)` 收敛图、右侧 `ops` 算子执行栈、左侧智能体训练日志，呈现带猫耳/摆尾的 Gemini 娘从早期随机扑街（`FALL`）到跨栏奔跑收敛的完整历程。
-- **社区共识 Gemini 娘原画 → 数学特征提取管线（`npm run assets:extract`）**：支持黑底发光线稿与白底立绘自动抠图提取，已稳定生成 5 组确定性数学资产：
-  - `gemini_portrait_cloud.json`（6,000 点 Hilbert 排序社区共识猫耳双丸子头四角星肖像点云 → Act I / II / VII）
-  - `gemini_silhouette_fourier.json`（等弧长 `N=512` + 64 阶复数傅里叶一笔画外轮廓 → Act II CRT 示波镜面）
-  - `gemini_eyes_cloud.json`（5,000 点洋红/金异色猫瞳真彩点云 → Act IV）
-  - `embodied_hand_cloud.json`（4,500 点仿生具身之手点云 + 五指指尖锚点 → Act VII）
-  - `gemini_fullbody_cloud.json`（7,200 点社区共识全身星尘立绘点云 → Act VI `EXECUTION!` 与 Act VIII 破壁具现）
-- **无损原曲精确对齐**：已针对 `assets/audio/world.execute (me) ; - Mili[Miracle Milk].flac`（实测 `211.907s` / `12,715` 帧 @ 60fps / `130.00 BPM` / `beatOffset=0.080s`）完成全部 8 幕与 26 组真实歌词卡点校准，顶部集成实时音频微波形进度标尺。
-- **多进程无损 Raw-RGBA 并行渲染管线（`scripts/render.mjs`）**：多路隔离无头 Chromium 并行渲染 → 零 PNG 压缩开销 Raw-RGBA 本地流直喂 `ffmpeg-static` → 无损拼接并混流原曲 320kbps AAC，支持 720p30 / 1080p60 / 4K60 导出。
+## 核心技术架构
+- **100% 确定性混合渲染引擎（Canvas 2D + WebGL1 + WebGL2）**：
+  - 逻辑坐标系固定 `1920×1080`（4K 自动 `2×` 超采样），零 `Math.random()`、零帧间状态漂移，任意帧号 seek 与多进程并行渲染逐像素一致。
+  - 除高性能预烘焙加法精灵图 Canvas 2D 引擎外，已集成无依赖 **WebGL1 GPU 鱼眼 + 3D 透视着色器**（`fourierOscilloscope.js`，支持无 GPU 自动回退 CPU 路径）与 **WebGL2 GLSL 无限 42U 服务器机房走廊**（`serverCorridorGL.js`）。
+- **七大视觉语域（Visual Registers A–G）**：
+  - `STARDUST_SERVO`（24k 单星尘集群 3D 走廊 + FOC/CAN 边栏遥测 + 异色洛伦兹蝶）
+  - `INSTRUMENT_CRT`（与 LiDAR 房间统一的深夜实验台示波器 + `KEITH-6485` 电流表 + 半波整流/RC 滤波 + 模拟雪花 + 消磁鱼眼爆裂）
+  - `PRINT_PLATE`（高对比档案蓝图/版画瞬闪冲击板）
+  - `DARKROOM_NEON`（暗室实体弯管霓虹双人极性切换 + 3D 错视闪电猫耳雕塑）
+  - `ATTENTION_MATRIX`（微距稀疏多头因果自注意力矩阵 + 6 次停顿 Attention Sink 坍缩）
+  - `WEBGL2_CORRIDOR & COSMOS`（WebGL2 42U 服务器走廊物理冲出 → 16 颗真实 J2000 双子座 3D 恒星深空 Match Cut）
+  - `LIDAR_SLAM & LINUX_TTY`（第一人称 360° `OS1-128` LiDAR 扫描 + `6.8.12-rt14` 实时内核终端盲打 `EIN..LIU + EXECUTION` + 真实 CRT 关机缩点）
+- **原画 → 确定性数学资产管线**：
+  - 概念原画存放于 `assets/concepts/`，经 `scripts/extract-assets.mjs`、`scripts/extract-scene1-motion.mjs`、`scripts/extract-act4-clouds.mjs` 提取至 `src/assets/extracted/`（`manifest.json` 现索引 **22 组 JSON 资产**，包含统一 24,000 点 4-bucket 星尘点云、30,000 点 LiDAR 房间点云、64 阶傅里叶轮廓、鱼眼矢量线稿、霓虹弯管轮廓，另含 2 组 `.bin` 动捕流与 3 组直载概念原图）。
+- **原曲无损精准对齐**：
+  - 对齐 `assets/audio/world.execute (me) ; - Mili[Miracle Milk].flac`（实测 `211.907s` / `12,715` 帧 @ `60fps` / `130.00 BPM` / `beatOffset=0.080s`），共校准 **8 幕与 50 组单句/逐词歌词卡点**。
+- **多进程 Raw-RGBA 并行导出管线（`scripts/render.mjs`）**：
+  - 多路隔离无头 Chromium（`playwright-core`）并行渲染 → Raw-RGBA 无压缩流直喂 `ffmpeg-static` → 混流原曲 320kbps AAC，支持 720p30 预览、1080p60 与 4K60 导出。
 
-## 快速开始
+## 分镜进度总览
+| 幕次 / 分镜 | 时间段 | 核心视觉 | 状态 |
+| :--- | :--- | :--- | :---: |
+| **Scene 1 (Act I)** | `00:00.00 – 00:29.74` | 24k 单星尘集群 4 站 3D 走廊 + FOC/CAN 遥测 | 已锁定 |
+| **Scene 2 (Act II)** | `00:29.74 – 01:06.65` | 深夜示波器实验台 · AC→DC · 傅里叶轮廓 · 鱼眼 CRT 消磁爆裂 | 已锁定 |
+| **Act III – IV** | `01:06.65 – 01:28.82` | 异色洛伦兹蝶 × 嵌套立方体 → 24k 星尘献礼 & 巨瞳闭眼 | 已锁定 |
+| **Scene 5A – 5C** | `01:28.82 – 01:58.36` | 暗室双人霓虹切换 → 3D 错视闪电猫耳 → 稀疏自注意力矩阵坍缩 | 已锁定 |
+| **Scene 6A & Solo** | `01:58.36 – 02:27.66` | WebGL2 无限 42U 机房走廊 → 真实 J2000 3D 双子座深空 | 已锁定 |
+| **Scene 6B (Act VI–VII)** | `02:27.66 – 02:57.50` | 360° LiDAR SLAM · RT-Linux 盲打倒数 · 逐件擦除 & CRT 关机 | 已锁定 |
+| **Scene 7 (Act VII)** | `02:57.50 – 03:12.21` | Love Bridge（当前为旧版占位，待重构） | 待设计 |
+| **Scene 8 (Act VIII)** | `03:12.21 – 03:31.91` | Quiet Outro（拟回扣 Scene 2 晨光空实验台，待确认） | 待设计 |
+
+## 常用命令
 ```powershell
 # 1. 启动本地实时预览工作台 (http://127.0.0.1:4173)
 npm run dev
 
-# 2. 从 assets/concepts/ 提取确定性点云与 64 阶傅里叶轮廓资产（输出到 src/assets/extracted/）
+# 2. 离线提取概念原画数学资产（输出到 src/assets/extracted/）
 npm run assets:extract
+node scripts/extract-scene1-motion.mjs
+node scripts/extract-act4-clouds.mjs
 
-# 3. 分析 assets/audio/ 下的原曲（提取 60FPS 音轨包络与 130 BPM 重拍相位）
+# 3. 分析原曲音频包络与 130 BPM 节拍相位
 npm run audio:analyze
 
-# 4. 截取全 8 幕 15 张关键帧审片图（输出到 output/snapshots/）
-npm run snapshot
+# 4. 按指定时间点截取审片关键帧（推荐分段审片时使用）
+node scripts/snapshot.mjs --times 0,10,30,60,90,120,150 --w 1280 --h 720 --out output/snapshots
 
-# 5. 导出预览片段（例如 44.5~48.5 秒 720p30）
-npm run render:preview -- --start 44.5 --duration 4
+# 5. 导出局部预览片段（例如 118.36s 起 15 秒 720p30）
+npm run render:preview -- --start 118.36 --duration 15
 
-# 6. 导出完整带原曲正式成片（多进程 Raw-RGBA 并行编码）
+# 6. 导出完整带原曲正式成片（仅在全片审片定稿后执行）
 npm run render:1080p
 npm run render:4k
 ```
 
 ## 文档索引
-- 完整分幕叙事与工程演进总纲：[docs/DESIGN.md](docs/DESIGN.md)
+- **工程与美学宪法**（规范、红线、分段工作流与文档同步规则）：[AGENTS.md](AGENTS.md)
+- **逐秒分镜与制作进度总表**：[docs/STORYBOARD_MASTER.md](docs/STORYBOARD_MASTER.md)
+- **视觉语域与套件手册**（活跃/废弃模块与资产规范）：[docs/KIT.md](docs/KIT.md)
+- **历史归档**：[docs/archive/DESIGN_V2_V3.md](docs/archive/DESIGN_V2_V3.md) | [docs/archive/BENCHMARK_RESEARCH.md](docs/archive/BENCHMARK_RESEARCH.md)
