@@ -221,7 +221,34 @@ export function projectWorldPoint(out3, wx, wy, wz, cam, w, h) {
 }
 
 /**
- * 绘制单根极细倾斜 3D 天体星轨椭圆环（复刻参考视频 f_012–f_015 极简宇宙空间纵深！）
+ * 计算倾斜 3D 天体星轨椭圆环上指定角度的世界坐标 (写入 out3: [wx, wy, wz])
+ */
+export function evalOrbitRingPoint3D(out3, ring, angle) {
+  const {
+    cx = 0,
+    cy = 0.20,
+    cz = 3.0,
+    rx = 1.35,
+    rz = 1.35,
+    tiltX = 0.14,
+    tiltZ = 0.06,
+  } = ring;
+  const cosTX = Math.cos(tiltX);
+  const sinTX = Math.sin(tiltX);
+  const cosTZ = Math.cos(tiltZ);
+  const sinTZ = Math.sin(tiltZ);
+  const lx = Math.cos(angle) * rx;
+  const lz0 = Math.sin(angle) * rz;
+  const ly1 = -lz0 * sinTX;
+  const lz1 = lz0 * cosTX;
+  out3[0] = cx + (lx * cosTZ - ly1 * sinTZ);
+  out3[1] = cy + (lx * sinTZ + ly1 * cosTZ);
+  out3[2] = cz + lz1;
+  return out3;
+}
+
+/**
+ * 绘制单根极细倾斜 3D 天体星轨椭圆环（仅首镜保留，支持关闭内置小星珠改由全局领航 ✦ 接管）
  */
 function drawTiltedOrbitRing3D(ctx, w, h, cam, t, ring) {
   if (!ring || ring.alpha <= 0.01) return;
@@ -238,6 +265,7 @@ function drawTiltedOrbitRing3D(ctx, w, h, cam, t, ring) {
     beadAngle = null,
     beadGlow = '#A88CFF',
     beadCore = '#FFE6A2',
+    showBead = true,
   } = ring;
 
   const segs = 96;
@@ -256,7 +284,6 @@ function drawTiltedOrbitRing3D(ctx, w, h, cam, t, ring) {
     const a = (s / segs) * TAU;
     const lx = Math.cos(a) * rx;
     const lz0 = Math.sin(a) * rz;
-    // 绕 X 轴倾仰 + 绕 Z 轴微斜，构建真实 3D 天体赤道环
     const ly1 = -lz0 * sinTX;
     const lz1 = lz0 * cosTX;
     const lx2 = lx * cosTZ - ly1 * sinTZ;
@@ -274,25 +301,272 @@ function drawTiltedOrbitRing3D(ctx, w, h, cam, t, ring) {
   }
   ctx.stroke();
 
-  // 轨道上一颗极精致游弋星珠 ✦
-  const ba = beadAngle != null ? beadAngle : t * 0.55;
-  const blx = Math.cos(ba) * rx;
-  const blz0 = Math.sin(ba) * rz;
-  const bly1 = -blz0 * sinTX;
-  const blz1 = blz0 * cosTX;
-  const blx2 = blx * cosTZ - bly1 * sinTZ;
-  const bly2 = blx * sinTZ + bly1 * cosTZ;
-  if (projectWorldPoint(PROJ_CUR, cx + blx2, cy + bly2, cz + blz1, cam, w, h)) {
-    const bx = PROJ_CUR[0];
-    const by = PROJ_CUR[1];
-    stampGlow(ctx, bx, by, 14, beadGlow, 0.28 * alpha, true);
-    drawCrispCrossFlare(ctx, bx, by, 8.5, beadCore, 0.85 * alpha);
+  if (showBead) {
+    const ba = beadAngle != null ? beadAngle : t * 0.55;
+    evalOrbitRingPoint3D(W_CUR, ring, ba);
+    if (projectWorldPoint(PROJ_CUR, W_CUR[0], W_CUR[1], W_CUR[2], cam, w, h)) {
+      const bx = PROJ_CUR[0];
+      const by = PROJ_CUR[1];
+      stampGlow(ctx, bx, by, 14, beadGlow, 0.28 * alpha, true);
+      drawCrispCrossFlare(ctx, bx, by, 8.5, beadCore, 0.85 * alpha);
+    }
   }
   ctx.restore();
 }
 
+const RW_P0 = new Float32Array(3);
+const RW_P1 = new Float32Array(3);
+const RW_P2 = new Float32Array(3);
+const RW_P3 = new Float32Array(3);
+
 /**
- * 渲染 3D 深空背景微星、极克制纵深基准与倾斜 3D 天体轨道环（彻底去除毛刺雨丝与生硬地板圆！）
+ * 绘制宽敞暗房走廊两侧双色霓虹虚线跑道灯条 + 近处墙角/地面柔和漫反射 + 尽头端墙终结灯线
+ * （与 3D 走廊相机完全共坐标系，到达站 4 坐姿回眸时清晰抵达走廊尽头！）
+ */
+function drawNeonRunwayStrips3D(ctx, w, h, t, cam, runway) {
+  if (!runway || runway.alpha <= 0.005) return;
+  const {
+    alpha = 0,
+    igniteZ = 20.0,
+    halfW = 3.55,
+    floorY = 1.08,
+    stride = 1.42,
+    dashLen = 0.64,
+    zMin = 1.8,
+    zMax = 17.35,
+    endWall = true,
+    colA = '#E84BFF',       // 洋红霓虹
+    coreA = '#FFD6FF',
+    colB = '#F5C04A',       // 暖金霓虹
+    coreB = '#FFF4D0',
+    pulseBoost = 0,
+    sprintStretch = 0,      // 16s 摇滚冲刺期略微拉长灯段增强速度感
+  } = runway;
+
+  const effDash = dashLen * (1 + sprintStretch * 0.45);
+  const firstIdx = Math.max(0, Math.floor((Math.max(zMin, cam.z + 0.15) - zMin) / stride) - 1);
+  const lastIdx = Math.ceil((Math.min(zMax, cam.z + 20.0) - zMin) / stride) + 1;
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+
+  for (let side = -1; side <= 1; side += 2) {
+    const wx = side * halfW;
+    const inwardX = wx - side * 0.92; // 更宽敞的近处地面泛光
+    const wallTopY = floorY - 0.72;   // 更立体的近处墙角洗墙光
+
+    for (let idx = firstIdx; idx <= lastIdx; idx++) {
+      const z0 = zMin + idx * stride;
+      const z1 = z0 + effDash;
+      if (z1 <= cam.z + 0.28 || z0 >= zMax - 0.12) continue;
+
+      // 跑道灯顺序点亮波：近 -> 远依次亮起
+      const segIgnite = smoothstep(z0 - 1.4, z0 + 0.6, igniteZ);
+      if (segIgnite <= 0.01) continue;
+
+      const zStart = Math.max(z0, cam.z + 0.28);
+      const zEnd = Math.min(z1, zMax - 0.08);
+      if (zEnd <= zStart + 0.04) continue;
+
+      const midZ = (zStart + zEnd) * 0.5 - cam.z;
+      const nearFade = smoothstep(0.28, 1.35, midZ);
+      const farFade = 1 - smoothstep(10.5, 19.5, midZ);
+      const segA = alpha * segIgnite * nearFade * farFade * (1 + pulseBoost * 0.24);
+      if (segA <= 0.01) continue;
+
+      if (!projectWorldPoint(RW_P0, wx, floorY, zStart, cam, w, h)) continue;
+      if (!projectWorldPoint(RW_P1, wx, floorY, zEnd, cam, w, h)) continue;
+
+      if (
+        (RW_P0[0] < -180 && RW_P1[0] < -180) ||
+        (RW_P0[0] > w + 180 && RW_P1[0] > w + 180) ||
+        (RW_P0[1] < -120 && RW_P1[1] < -120) ||
+        (RW_P0[1] > h + 120 && RW_P1[1] > h + 120)
+      ) {
+        continue;
+      }
+
+      const isWarm = (idx & 1) === 1;
+      const neonCol = isWarm ? colB : colA;
+      const coreCol = isWarm ? coreB : coreA;
+      const breathe = 0.88 + 0.12 * Math.sin(t * 2.2 - idx * 0.55);
+      const curA = segA * breathe;
+
+      // 1) 近处地面柔和泛光
+      if (
+        midZ < 15.0 &&
+        projectWorldPoint(RW_P2, inwardX, floorY, zEnd, cam, w, h) &&
+        projectWorldPoint(RW_P3, inwardX, floorY, zStart, cam, w, h)
+      ) {
+        const gFloor = ctx.createLinearGradient(
+          (RW_P0[0] + RW_P1[0]) * 0.5,
+          (RW_P0[1] + RW_P1[1]) * 0.5,
+          (RW_P2[0] + RW_P3[0]) * 0.5,
+          (RW_P2[1] + RW_P3[1]) * 0.5
+        );
+        gFloor.addColorStop(0, rgba(neonCol, curA * 0.15));
+        gFloor.addColorStop(0.45, rgba(neonCol, curA * 0.05));
+        gFloor.addColorStop(1, rgba(neonCol, 0));
+        ctx.fillStyle = gFloor;
+        ctx.beginPath();
+        ctx.moveTo(RW_P0[0], RW_P0[1]);
+        ctx.lineTo(RW_P1[0], RW_P1[1]);
+        ctx.lineTo(RW_P2[0], RW_P2[1]);
+        ctx.lineTo(RW_P3[0], RW_P3[1]);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 2) 近处墙角柔和立面泛光
+      if (
+        midZ < 14.0 &&
+        projectWorldPoint(RW_P2, wx, wallTopY, zEnd, cam, w, h) &&
+        projectWorldPoint(RW_P3, wx, wallTopY, zStart, cam, w, h)
+      ) {
+        const gWall = ctx.createLinearGradient(
+          (RW_P0[0] + RW_P1[0]) * 0.5,
+          (RW_P0[1] + RW_P1[1]) * 0.5,
+          (RW_P2[0] + RW_P3[0]) * 0.5,
+          (RW_P2[1] + RW_P3[1]) * 0.5
+        );
+        gWall.addColorStop(0, rgba(neonCol, curA * 0.13));
+        gWall.addColorStop(0.5, rgba(neonCol, curA * 0.04));
+        gWall.addColorStop(1, rgba(neonCol, 0));
+        ctx.fillStyle = gWall;
+        ctx.beginPath();
+        ctx.moveTo(RW_P0[0], RW_P0[1]);
+        ctx.lineTo(RW_P1[0], RW_P1[1]);
+        ctx.lineTo(RW_P2[0], RW_P2[1]);
+        ctx.lineTo(RW_P3[0], RW_P3[1]);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 3) 霓虹灯管三层光学描边
+      const perspW = clamp(6.6 / Math.max(0.8, midZ), 0.75, 4.2);
+
+      ctx.strokeStyle = rgba(neonCol, curA * 0.24);
+      ctx.lineWidth = perspW * 4.2;
+      ctx.beginPath();
+      ctx.moveTo(RW_P0[0], RW_P0[1]);
+      ctx.lineTo(RW_P1[0], RW_P1[1]);
+      ctx.stroke();
+
+      ctx.strokeStyle = rgba(neonCol, curA * 0.62);
+      ctx.lineWidth = perspW * 1.65;
+      ctx.beginPath();
+      ctx.moveTo(RW_P0[0], RW_P0[1]);
+      ctx.lineTo(RW_P1[0], RW_P1[1]);
+      ctx.stroke();
+
+      ctx.strokeStyle = rgba(coreCol, curA * 0.88);
+      ctx.lineWidth = Math.max(0.8, perspW * 0.55);
+      ctx.beginPath();
+      ctx.moveTo(RW_P0[0], RW_P0[1]);
+      ctx.lineTo(RW_P1[0], RW_P1[1]);
+      ctx.stroke();
+    }
+  }
+
+  // 4. 走廊尽头端墙水平终结灯线 (z = zMax)：到达站 4 坐姿回眸时清晰表达「走到尽头、抵达目标」的终结感！
+  if (endWall && zMax > cam.z + 0.6) {
+    const dzEnd = zMax - cam.z;
+    const endIgnite = smoothstep(zMax - 1.5, zMax + 0.5, igniteZ);
+    const endVis = alpha * endIgnite * (1 - smoothstep(9.5, 17.5, dzEnd)) * (1 + pulseBoost * 0.22);
+    if (endVis > 0.01) {
+      const segs = 6;
+      const segSpan = (halfW * 2) / segs;
+      const wallTopY = floorY - 0.78;
+      const floorInZ = zMax - 0.95;
+      for (let k = 0; k < segs; k++) {
+        const x0 = -halfW + k * segSpan + 0.14;
+        const x1 = -halfW + (k + 1) * segSpan - 0.14;
+        if (!projectWorldPoint(RW_P0, x0, floorY, zMax, cam, w, h)) continue;
+        if (!projectWorldPoint(RW_P1, x1, floorY, zMax, cam, w, h)) continue;
+
+        const isWarm = (k & 1) === 1;
+        const neonCol = isWarm ? colB : colA;
+        const coreCol = isWarm ? coreB : coreA;
+        const curA = endVis * (0.86 + 0.14 * Math.sin(t * 2.0 + k * 0.9));
+
+        // 端墙立面微弱洗墙光
+        if (
+          projectWorldPoint(RW_P2, x1, wallTopY, zMax, cam, w, h) &&
+          projectWorldPoint(RW_P3, x0, wallTopY, zMax, cam, w, h)
+        ) {
+          const gBack = ctx.createLinearGradient(
+            (RW_P0[0] + RW_P1[0]) * 0.5,
+            (RW_P0[1] + RW_P1[1]) * 0.5,
+            (RW_P2[0] + RW_P3[0]) * 0.5,
+            (RW_P2[1] + RW_P3[1]) * 0.5
+          );
+          gBack.addColorStop(0, rgba(neonCol, curA * 0.14));
+          gBack.addColorStop(0.55, rgba(neonCol, curA * 0.04));
+          gBack.addColorStop(1, rgba(neonCol, 0));
+          ctx.fillStyle = gBack;
+          ctx.beginPath();
+          ctx.moveTo(RW_P0[0], RW_P0[1]);
+          ctx.lineTo(RW_P1[0], RW_P1[1]);
+          ctx.lineTo(RW_P2[0], RW_P2[1]);
+          ctx.lineTo(RW_P3[0], RW_P3[1]);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // 端墙前方地面微弱反光
+        if (
+          projectWorldPoint(RW_P2, x1, floorY, floorInZ, cam, w, h) &&
+          projectWorldPoint(RW_P3, x0, floorY, floorInZ, cam, w, h)
+        ) {
+          const gEndFloor = ctx.createLinearGradient(
+            (RW_P0[0] + RW_P1[0]) * 0.5,
+            (RW_P0[1] + RW_P1[1]) * 0.5,
+            (RW_P2[0] + RW_P3[0]) * 0.5,
+            (RW_P2[1] + RW_P3[1]) * 0.5
+          );
+          gEndFloor.addColorStop(0, rgba(neonCol, curA * 0.14));
+          gEndFloor.addColorStop(1, rgba(neonCol, 0));
+          ctx.fillStyle = gEndFloor;
+          ctx.beginPath();
+          ctx.moveTo(RW_P0[0], RW_P0[1]);
+          ctx.lineTo(RW_P1[0], RW_P1[1]);
+          ctx.lineTo(RW_P2[0], RW_P2[1]);
+          ctx.lineTo(RW_P3[0], RW_P3[1]);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        const perspW = clamp(6.6 / Math.max(0.8, dzEnd), 0.75, 4.0);
+        ctx.strokeStyle = rgba(neonCol, curA * 0.22);
+        ctx.lineWidth = perspW * 4.0;
+        ctx.beginPath();
+        ctx.moveTo(RW_P0[0], RW_P0[1]);
+        ctx.lineTo(RW_P1[0], RW_P1[1]);
+        ctx.stroke();
+
+        ctx.strokeStyle = rgba(neonCol, curA * 0.58);
+        ctx.lineWidth = perspW * 1.55;
+        ctx.beginPath();
+        ctx.moveTo(RW_P0[0], RW_P0[1]);
+        ctx.lineTo(RW_P1[0], RW_P1[1]);
+        ctx.stroke();
+
+        ctx.strokeStyle = rgba(coreCol, curA * 0.84);
+        ctx.lineWidth = Math.max(0.8, perspW * 0.5);
+        ctx.beginPath();
+        ctx.moveTo(RW_P0[0], RW_P0[1]);
+        ctx.lineTo(RW_P1[0], RW_P1[1]);
+        ctx.stroke();
+      }
+    }
+  }
+
+  ctx.restore();
+}
+
+/**
+ * 渲染 3D 深空背景微星、极克制纵深基准、双色霓虹跑道虚线与倾斜 3D 天体轨道环
  */
 export function renderCorridorEnvironment(ctx, w, h, t, cam, _prevCam, opts = {}) {
   const {
@@ -300,7 +574,8 @@ export function renderCorridorEnvironment(ctx, w, h, t, cam, _prevCam, opts = {}
     ambientAlpha = 0.82,
     flowBoost = 1.0,
     ambientTravel = null, // 单调递增连续航程积分，彻底消除切换加速时的星场瞬移/倒飞！
-    orbitRings = null, // [{ cx, cy, cz, rx, rz, tiltX, tiltZ, color, alpha }]
+    orbitRings = null, // [{ cx, cy, cz, rx, rz, tiltX, tiltZ, color, alpha, showBead }]
+    neonRunway = null, // { alpha, igniteZ, halfW, floorY, zMax, endWall, colA, colB, pulseBoost, sprintStretch }
   } = opts;
 
   ctx.save();
@@ -340,17 +615,17 @@ export function renderCorridorEnvironment(ctx, w, h, t, cam, _prevCam, opts = {}
   // 2. 极轻纵深地面微星标点（仅 16% 存在感，低调锚定走廊透视而不喧宾夺主）
   if (floorAlpha > 0.01) {
     const startZ = Math.floor(cam.z) + 1;
-    const endZ = startZ + 22;
+    const endZ = Math.min(neonRunway?.zMax ?? 22, startZ + 18);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
     for (let z = startZ; z <= endZ; z += 1.5) {
       const dz = z - cam.z;
       if (dz < 0.6) continue;
-      const depthFade = smoothstep(0.6, 2.2, dz) * (1 - smoothstep(10.0, 22.0, dz));
+      const depthFade = smoothstep(0.6, 2.2, dz) * (1 - smoothstep(10.0, 18.0, dz));
       if (depthFade <= 0.02) continue;
       for (let gx = -3; gx <= 3; gx++) {
-        const wx = gx * 0.72;
-        if (!projectWorldPoint(PROJ_CUR, wx, 1.02, z, cam, w, h)) continue;
+        const wx = gx * 0.85;
+        if (!projectWorldPoint(PROJ_CUR, wx, 1.06, z, cam, w, h)) continue;
         const sx = PROJ_CUR[0];
         const sy = PROJ_CUR[1];
         if (sx < -10 || sx > w + 10 || sy < -10 || sy > h + 10) continue;
@@ -361,11 +636,97 @@ export function renderCorridorEnvironment(ctx, w, h, t, cam, _prevCam, opts = {}
     }
   }
 
-  // 3. 倾斜 3D 天体星轨椭圆环（复刻参考视频 f_012–f_015 高级宇宙纵深！）
+  // 3. 走廊两侧双色霓虹虚线跑道灯条与尽头端墙灯线
+  if (neonRunway && neonRunway.alpha > 0.005) {
+    drawNeonRunwayStrips3D(ctx, w, h, t, cam, neonRunway);
+  }
+
+  // 4. 倾斜 3D 天体星轨椭圆环（仅首镜驻留使用）
   if (orbitRings && orbitRings.length > 0) {
     for (let k = 0; k < orbitRings.length; k++) {
       drawTiltedOrbitRing3D(ctx, w, h, cam, t, orbitRings[k]);
     }
+  }
+
+  ctx.restore();
+}
+
+const GUIDE_PROJ = new Float32Array(3);
+const GUIDE_TAIL_PROJ = new Float32Array(3);
+
+/**
+ * 绘制全程唯一的 3D 领航十字星 ✦（零硬线，飞行时带细碎晶莹星屑自然衔接后方条形粒子彗尾）
+ */
+export function renderGuideStar3D(ctx, w, h, t, cam, guide) {
+  if (!guide || guide.alpha <= 0.01) return;
+  const {
+    wx = 0,
+    wy = 0,
+    wz = 3.0,
+    alpha = 1.0,
+    size = 18,
+    glowHex = '#D89CFF',
+    coreHex = '#FFF4D0',
+    accentHex = '#FFE08A',
+    dashedRingAlpha = 0,
+    dashedRingR = 32,
+    burst = 0,
+    companionSparks = 0,
+    tailPoints = null, // [{ wx, wy, wz, a }]
+  } = guide;
+
+  if (!projectWorldPoint(GUIDE_PROJ, wx, wy, wz, cam, w, h)) return;
+  const sx = GUIDE_PROJ[0];
+  const sy = GUIDE_PROJ[1];
+  const rz = GUIDE_PROJ[2];
+  if (sx < -120 || sx > w + 120 || sy < -120 || sy > h + 120) return;
+
+  const depthScale = clamp(2.85 / Math.max(0.85, rz), 0.58, 1.55);
+  const rMain = (size + burst * 20) * depthScale;
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  // 1. 飞行领航时的柔和晶莹星屑尾迹（自然融入后方彗星粒子流，绝无生硬白线！）
+  if (tailPoints && tailPoints.length > 0) {
+    for (let k = 0; k < tailPoints.length; k++) {
+      const tp = tailPoints[k];
+      if (!projectWorldPoint(GUIDE_TAIL_PROJ, tp.wx, tp.wy, tp.wz, cam, w, h)) continue;
+      const tx = GUIDE_TAIL_PROJ[0];
+      const ty = GUIDE_TAIL_PROJ[1];
+      const ta = tp.a * alpha;
+      if (ta <= 0.01) continue;
+      const spSz = Math.max(1.2, (3.4 - k * 0.22) * depthScale);
+      const col = k % 3 === 0 ? accentHex : k % 3 === 1 ? coreHex : glowHex;
+      if (k < 4) {
+        stampGlow(ctx, tx, ty, spSz * 3.8, col, ta * 0.24, true);
+      }
+      ctx.fillStyle = rgba(col, ta * 0.78);
+      ctx.fillRect(tx - spSz * 0.5, ty - spSz * 0.5, spSz, spSz);
+    }
+  }
+
+  // 2. 十字星主体多层次光学辉光 + 锐利四角十字星芒 ✦
+  stampGlow(ctx, sx, sy, rMain * 2.35, glowHex, (0.28 + burst * 0.28) * alpha, true);
+  stampGlow(ctx, sx, sy, rMain * 0.92, accentHex, (0.42 + burst * 0.30) * alpha, false);
+  drawCrispCrossFlare(ctx, sx, sy, rMain, coreHex, clamp((0.92 + burst * 0.15) * alpha, 0, 1));
+
+  // 3. 站点伴生微星芒（站 2 / 站 3 驻留时轻轻绽放）
+  if (companionSparks > 0.02) {
+    const cs = companionSparks * alpha;
+    drawCrispCrossFlare(ctx, sx + 24 * depthScale, sy - 15 * depthScale, (6.0 + burst * 3) * depthScale, accentHex, 0.54 * cs);
+    drawCrispCrossFlare(ctx, sx - 20 * depthScale, sy + 18 * depthScale, (5.2 + burst * 2.5) * depthScale, glowHex, 0.56 * cs);
+  }
+
+  // 4. 站 2 驻留极淡天球虚线环
+  if (dashedRingAlpha > 0.01) {
+    ctx.strokeStyle = rgba('#B884FF', 0.26 * dashedRingAlpha * alpha);
+    ctx.lineWidth = 0.85;
+    ctx.setLineDash([4, 6]);
+    ctx.beginPath();
+    ctx.arc(sx, sy, (dashedRingR + burst * 14) * depthScale, t * 0.4, t * 0.4 + TAU);
+    ctx.stroke();
+    ctx.setLineDash([]);
   }
 
   ctx.restore();
@@ -539,16 +900,37 @@ function evalCubicBezier3D(out3, s, p0, p1, p2, p3) {
 }
 
 /**
- * tunnel_sprint 专用高动势 3D 斜向银河丝带主轴：
- * 克服三次贝塞尔反向控制点相互抵消的问题，让丝带从站 3 (右侧) 凌厉甩向左上，再斜贯全屏扫向右下、优雅旋入正中站 4！
+ * 统一三段飞行的 3D 条形彗星丝带主轴（同时驱动 24,000 粒子彗尾与领航十字星 ✦，100% 同轨零脱节！）
  */
-function evalSprintRibbon3D(out3, s, p0, p3) {
+export function evalUnifiedRibbonSpine3D(out3, s, p0, p3, flightProfile = 'tunnel_sprint') {
   const env = Math.sin(s * Math.PI);
   const envP = Math.pow(Math.max(0, env), 0.55);
   const s2 = Math.sin(s * TAU);
-  out3[0] = lerp(p0.x, p3.x, s) - s2 * 1.95 * envP - env * 0.25;
-  out3[1] = lerp(p0.y, p3.y, s) - s2 * 0.82 * envP - env * 0.12;
-  out3[2] = lerp(p0.z, p3.z, s + env * 0.09);
+  if (flightProfile === 'overtake_left') {
+    // 站 1 -> 站 2：从右前扬起，优雅斜扫向左前方指星站位
+    out3[0] = lerp(p0.x, p3.x, s) + s2 * 1.35 * envP + env * 0.22;
+    out3[1] = lerp(p0.y, p3.y, s) - env * 0.42 - s2 * 0.26 * envP;
+    out3[2] = lerp(p0.z, p3.z, s + env * 0.08);
+  } else if (flightProfile === 'sweep_right') {
+    // 站 2 -> 站 3：从左上轻盈拉起，斜贯走廊俯冲落入右侧蹲姿站位
+    out3[0] = lerp(p0.x, p3.x, s) - s2 * 1.25 * envP + env * 0.18;
+    out3[1] = lerp(p0.y, p3.y, s) - env * 0.52 + s2 * 0.22 * envP;
+    out3[2] = lerp(p0.z, p3.z, s + env * 0.08);
+  } else {
+    // 'tunnel_sprint' 站 3 -> 站 4：标志性高动势斜向彗星丝带，甩向左上再旋入正中尽头椅子！
+    out3[0] = lerp(p0.x, p3.x, s) - s2 * 1.85 * envP - env * 0.24;
+    out3[1] = lerp(p0.y, p3.y, s) - s2 * 0.78 * envP - env * 0.14;
+    out3[2] = lerp(p0.z, p3.z, s + env * 0.09);
+  }
+  return out3;
+}
+
+/**
+ * 统一彗星头部推进相位（确保粒子彗首与领航 ✦ 严格同步）
+ */
+export function evalCometHeadPhase(u) {
+  const c = clamp(u, 0, 1);
+  return clamp(easeInOutCubic(c) * 0.72 + easeOutCubic(c) * 0.28, 0, 1);
 }
 
 const SPINE_TMP_NEXT = new Float32Array(3);
@@ -621,32 +1003,11 @@ export function renderSwarmCorridor3D(ctx, poseAssetA, poseAssetB, w, h, t, cam,
   const swayWeightA = (1 - smoothstep(0.0, 0.14, uCur)) * (eCur < 0.999 ? smoothstep(0.65, 1.0, eCur) : 1.0);
   const swayWeightB = smoothstep(0.86, 1.0, uCur);
 
-  // 为每条航段构造优美连贯的 3D S 形银河主轴控制点
+  // 统一三段飞行的修长条形彗星丝带主轴端点与紧凑截面半径
   const p0 = { x: stationA.x, y: stationA.y + 0.05, z: stationA.z };
   const p3 = { x: stationB.x, y: stationB.y + 0.05, z: stationB.z };
-  let p1;
-  let p2;
-  let riverRadiusXY = 0.72;
-  let riverRadiusZ = 0.85;
-  if (flightProfile === 'overtake_left') {
-    // 站 1 (0, 3.0) -> 站 2 (-0.82, 8.85)：一条优雅斜向 S 形星河向右上扬起、再向左前方轻柔倾泻！
-    p1 = { x: 0.78, y: -0.35, z: lerp(p0.z, p3.z, 0.34) };
-    p2 = { x: -1.15, y: 0.28, z: lerp(p0.z, p3.z, 0.72) };
-    riverRadiusXY = 0.76;
-    riverRadiusZ = 0.95;
-  } else if (isTunnelSprint) {
-    // 站 3 (+0.76, 13.85) -> 站 4 (0, 21.55)：凌厉修长的 3D 斜向紫蓝银河丝带 (minZ >= 1.32, 0 裁剪!)
-    p1 = { x: -1.35, y: -0.54, z: lerp(p0.z, p3.z, 0.34) };
-    p2 = { x: 1.05, y: 0.32, z: lerp(p0.z, p3.z, 0.78) };
-    riverRadiusXY = 0.62;
-    riverRadiusZ = 0.58;
-  } else {
-    // 'sweep_right' 站 2 (-0.82, 8.85) -> 站 3 (+0.76, 13.85)：从左下斜扫向右上再落入右侧蹲姿的经典银河丝带！
-    p1 = { x: -0.35, y: -0.48, z: lerp(p0.z, p3.z, 0.36) };
-    p2 = { x: 0.95, y: -0.10, z: lerp(p0.z, p3.z, 0.72) };
-    riverRadiusXY = 0.74;
-    riverRadiusZ = 0.90;
-  }
+  const riverRadiusXY = 0.60;
+  const riverRadiusZ = 0.56;
 
   // 眼睛点亮全局门控（铁律：人像主体未成形前绝对不点亮双瞳，且在 u=0 与 u=1 处严格连续！）
   const eyeVisA = smoothstep(0.62, 0.96, eCur) * (1 - smoothstep(0.0, 0.16, uCur));
@@ -812,78 +1173,56 @@ export function renderSwarmCorridor3D(ctx, poseAssetA, poseAssetB, w, h, t, cam,
       wz = wbz;
       colorMix = 1;
     } else {
-      // === V7.2 核心：三段式「风吹消融 -> 独立 3D 紫蓝银河星河 -> 有机凝结紫金星雕」===
-      // 1) 离开站 A 的剥离因子（tunnel_sprint 提前并顺滑起飞，确保 100% 粒子在摄像机追近前稳步前涌！）
-      const relStart = isTunnelSprint
-        ? clamp((1 - efA) * 0.06 + sA * 0.10, 0, 0.16)
-        : clamp((1 - efA) * 0.16 + sA * 0.20, 0, 0.34);
-      const relSpan = isTunnelSprint ? 0.22 : 0.36;
+      // === V10.0 核心：三段飞行统一「收束条形彗星丝带轨迹」，由领航 ✦ 在彗首同轨牵引 ===
+      // 1) 离开站 A 的快速顺滑剥离（全段统一紧凑起飞，拒绝散开成云团）
+      const relStart = clamp((1 - efA) * 0.06 + sA * 0.10, 0, 0.16);
+      const relSpan = 0.22;
       const relP = smoothstep(relStart, relStart + relSpan, uCur);
 
-      // 2) 凝结入站 B 的收拢因子：tunnel_sprint 延长自由飞翔并拉宽收拢窗口 (capSpan=0.32)，让座椅回眸缓和柔美地成形！
+      // 2) 凝结入站 B 的顺滑收拢
       const efBCap = tgB === 1 || tgB === 2 ? 0.42 : efB;
-      const capStart = isTunnelSprint
-        ? clamp(0.52 + efBCap * 0.10 + sB * 0.14, 0.52, 0.72)
-        : clamp(0.44 + efBCap * 0.14 + sB * 0.20, 0.44, 0.72);
-      const capSpan = isTunnelSprint ? 0.32 : 0.30;
+      const capStart = clamp(0.50 + efBCap * 0.10 + sB * 0.14, 0.50, 0.72);
+      const capSpan = 0.30;
       const capP = smoothstep(capStart, Math.min(1.0, capStart + capSpan), uCur);
 
-      // 粒子在自由银河中的权重：0 -> 1 (完全化作自由流动的紫蓝银河!) -> 0 (柔和凝结成紫金站 B!)
       const freeInRiver = relP * (1 - capP);
       riverBlend = freeInRiver;
       colorMix = smoothstep(0.32, 0.74, uCur);
 
-      // 3) 计算该粒子在「连续 3D S 形银河主轴」上的实时流动位置 R_i(t, u)
-      let rX;
-      let rY;
-      let rZ;
-      if (isTunnelSprint) {
-        const spineS = clamp(easeInOutCubic(uCur) * 0.74 + easeOutCubic(uCur) * 0.26 + (sC - 0.34) * 0.52, 0, 1);
-        evalSprintRibbon3D(SPINE_TMP, spineS, p0, p3);
-        evalSprintRibbon3D(SPINE_TMP_NEXT, Math.min(1, spineS + 0.01), p0, p3);
-        const tdx = SPINE_TMP_NEXT[0] - SPINE_TMP[0];
-        const tdy = SPINE_TMP_NEXT[1] - SPINE_TMP[1];
-        const tlen = Math.hypot(tdx, tdy) + 1e-5;
-        const utx = tdx / tlen;
-        const uty = tdy / tlen;
+      // 3) 所有航段统一沿 evalUnifiedRibbonSpine3D + evalCometHeadPhase 形成修长彗星丝带
+      const sHead = evalCometHeadPhase(uCur);
+      const spineS = clamp(sHead - sC * 0.44 + 0.02, 0, 1);
+      evalUnifiedRibbonSpine3D(SPINE_TMP, spineS, p0, p3, flightProfile);
+      evalUnifiedRibbonSpine3D(SPINE_TMP_NEXT, Math.min(1, spineS + 0.01), p0, p3, flightProfile);
+      const tdx = SPINE_TMP_NEXT[0] - SPINE_TMP[0];
+      const tdy = SPINE_TMP_NEXT[1] - SPINE_TMP[1];
+      const tlen = Math.hypot(tdx, tdy) + 1e-5;
+      const utx = tdx / tlen;
+      const uty = tdy / tlen;
 
-        // 沿曲线切向拉伸、法向收束的修长高动势银河丝带截面（告别居中圆球云团！）
-        const flowAng = spineS * 6.5 + t * 1.15 + sD * TAU;
-        const radScale = 0.50 + 0.44 * Math.sin(uCur * Math.PI);
-        const rTang = (gx * 0.36 + Math.cos(flowAng) * 0.12) * riverRadiusXY * radScale;
-        const rNorm = (gy * 0.20 + Math.sin(flowAng) * 0.10) * riverRadiusXY * radScale;
-        rX = utx * rTang - uty * rNorm;
-        rY = uty * rTang + utx * rNorm;
-        rZ = gz * 0.26 * riverRadiusZ * radScale;
-      } else {
-        const spineS = clamp(uCur * 1.12 + (sC - 0.5) * 0.56 - 0.06, 0, 1);
-        evalCubicBezier3D(SPINE_TMP, spineS, p0, p1, p2, p3);
-
-        // 高斯羽化丝带横截面（核密边疏）+ 柔和多频 3D 流体微涡
-        const flowAng = spineS * 4.8 + t * 0.85 + sD * TAU;
-        const ribbonTilt = Math.sin(spineS * Math.PI) * 0.45;
-        const radScale = 0.65 + 0.55 * Math.sin(uCur * Math.PI);
-        rX = (gx * 0.68 + Math.cos(flowAng) * 0.24) * riverRadiusXY * radScale;
-        rY = (gy * 0.46 + gx * ribbonTilt * 0.35 + Math.sin(flowAng) * 0.20) * riverRadiusXY * radScale;
-        rZ = gz * 0.58 * riverRadiusZ * radScale;
-      }
+      const flowAng = spineS * 6.5 + t * 1.15 + sD * TAU;
+      const radScale = 0.48 + 0.42 * Math.sin(uCur * Math.PI);
+      const rTang = (gx * 0.36 + Math.cos(flowAng) * 0.12) * riverRadiusXY * radScale;
+      const rNorm = (gy * 0.18 + Math.sin(flowAng) * 0.09) * riverRadiusXY * radScale;
+      const rX = utx * rTang - uty * rNorm;
+      const rY = uty * rTang + utx * rNorm;
+      const rZ = gz * 0.24 * riverRadiusZ * radScale;
 
       const rx = SPINE_TMP[0] + rX;
       const ry = SPINE_TMP[1] + rY;
       const rzW = SPINE_TMP[2] + rZ;
 
-      // 4) 丝滑混合：站 A (附带微风剥离漂移) -> 自由银河 R_i -> 站 B（零突变、零裁剪、零直线拉扯！）
-      const windLift = relP * (1 - relP) * (isTunnelSprint ? 0.62 : 0.55);
-      const departX = wax - windLift * (isTunnelSprint ? 0.65 + sA * 0.55 : 0.45 + sA * 0.55);
-      const departY = way - windLift * (isTunnelSprint ? 0.32 + (sB - 0.5) * 0.32 : 0.18 + (sB - 0.5) * 0.35);
-      const departZ = waz + windLift * (isTunnelSprint ? 0.85 : 0.35);
+      // 4) 丝滑混合：站 A 剥离 -> 条形彗星丝带 -> 站 B 凝结
+      const windLift = relP * (1 - relP) * 0.56;
+      const departX = wax - windLift * (0.58 + sA * 0.50);
+      const departY = way - windLift * (0.28 + (sB - 0.5) * 0.30);
+      const departZ = waz + windLift * 0.72;
 
-      const arriveSwirl = capP * (1 - capP) * (isTunnelSprint ? 0.40 : 0.42);
-      const arriveX = wbx + arriveSwirl * (gx * (isTunnelSprint ? 0.36 : 0.45));
-      const arriveY = wby + arriveSwirl * (gy * (isTunnelSprint ? 0.30 : 0.35));
-      const arriveZ = wbz + arriveSwirl * (gz * (isTunnelSprint ? 0.28 : 0.40));
+      const arriveSwirl = capP * (1 - capP) * 0.38;
+      const arriveX = wbx + arriveSwirl * (gx * 0.34);
+      const arriveY = wby + arriveSwirl * (gy * 0.28);
+      const arriveZ = wbz + arriveSwirl * (gz * 0.26);
 
-      // 先从 depart 过渡到 river，再从 river 过渡到 arrive
       const mx1 = lerp(departX, rx, relP);
       const my1 = lerp(departY, ry, relP);
       const mz1 = lerp(departZ, rzW, relP);
