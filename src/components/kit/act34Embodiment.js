@@ -1554,10 +1554,10 @@ function renderStardustCharacter(ctx, pose, w, h, t, beat, opts = {}) {
 }
 
 /**
- * Localized Region-Flow Gesture Morph (`81.35–82.75s`, `act4_offer_cloud` -> `act4_clasp_cloud`)
+ * Localized Region-Flow Gesture Morph (`81.20–82.95s`, `act4_offer_cloud` -> `act4_clasp_cloud`)
  *   - Static body (~85% of particles): stays rock-steady with Scene 1 air-wave sway & evaporating wisps!
- *   - Eyes zone (`81.35–82.35s`): open heterochromatic irises gently dim & reveal closed rosy-blush lashes!
- *   - Gesture/Arms zone (`81.35–82.65s`, 1.30s): ONLY extended arm/palm particles glide gracefully along
+ *   - Eyes zone (`81.20–82.30s`): open heterochromatic irises gently dim & reveal closed rosy-blush lashes!
+ *   - Gesture/Arms zone (`81.20–82.85s`, 1.65s): ONLY extended arm/palm particles glide gracefully along
  *     a curved inward arc to clasped hands at chest, leaving subtle trailing stardust wisps!
  */
 function renderLocalizedOfferToClaspMorph(ctx, offerPose, claspPose, w, h, t, beat, anchorX, anchorY, scale, breatheY) {
@@ -1565,12 +1565,12 @@ function renderLocalizedOfferToClaspMorph(ctx, offerPose, claspPose, w, h, t, be
   const pairMap = buildLocalizedOfferToClaspMap(offerPose, claspPose);
   if (!pairMap) return;
 
-  const armU = clamp((t - 81.35) / 1.30, 0, 1);
-  // Exact Measured Pixel-Locked Eyelid Closure (`81.35–82.23s`, 0.88s) with seamless crossfade onto `act4_clasp_cloud`'s real closed-eyelash arcs!
-  const closeP = easeInOutCubic(clamp((t - 81.35) / 0.88, 0, 1));
+  const armU = clamp((t - 81.20) / 1.65, 0, 1);
+  // Exact Measured Pixel-Locked Eyelid Closure (`81.20–82.30s`, 1.10s) with seamless crossfade onto `act4_clasp_cloud`'s real closed-eyelash arcs!
+  const closeP = easeInOutCubic(clamp((t - 81.20) / 1.10, 0, 1));
   const irisFadeOut = 1 - smoothstep(0.82, 1.0, closeP);
   const claspLashIn = smoothstep(0.78, 1.0, closeP);
-  const bodyU = easeInOutCubic(clamp((t - 81.35) / 1.25, 0, 1));
+  const bodyU = easeInOutCubic(clamp((t - 81.20) / 1.55, 0, 1));
   const pulse = beat?.pulse || 0;
   const grainScale = clamp(scale / 875, 0.84, 1.32);
 
@@ -1908,28 +1908,31 @@ function renderFloatingStardustFruit(ctx, cloudA, cloudB, morphU, w, h, t, beat,
 
   for (let i = 0; i < N; i++) {
     const j = PERM_MORPH[i] % N;
+    const efStart = cloudA.edge[i];
 
-    // Scene 1 per-particle staggered silky swirl for Eggplant -> Tomato morph (`0.92s`)
+    // 3-Stage Wind-Peel Nebula Swirl & Asymmetric Damped Condensation for Eggplant -> Tomato morph (`1.85s`)
     let u = uRaw;
+    let rawP = uRaw;
     if (uRaw > 0.001 && uRaw < 0.999) {
-      const delay = SEED_A[i] * 0.24;
-      u = easeInOutCubic(clamp((uRaw - delay) / 0.76, 0, 1));
+      const delay = SEED_A[i] * 0.32 + (1 - efStart) * 0.10;
+      rawP = clamp((uRaw - delay) / Math.max(0.45, 1.0 - delay), 0, 1);
+      u = 1 - Math.pow(1 - rawP, 2.35);
     }
-    const arch = Math.sin(u * Math.PI);
+    const arch = Math.sin(rawP * Math.PI);
 
     let lx = lerp(cloudA.x[i], targetB.x[j], u);
     let ly = lerp(cloudA.y[i], targetB.y[j], u);
     let lz = lerp(cloudA.z[i], targetB.z[j], u);
-    const ef = lerp(cloudA.edge[i], targetB.edge[j], u);
+    const ef = lerp(efStart, targetB.edge[j], u);
     let fadeScale = 1.0;
 
-    // Silky cosmic swirl mid-morph
+    // Expanded 3D nebula swirl mid-morph
     if (arch > 0.004) {
-      const ang = SEED_B[i] * TAU + u * 3.2;
-      const rad = swirl * arch * (0.32 + SEED_C[i] * 0.78);
+      const ang = SEED_B[i] * TAU + rawP * 4.2;
+      const rad = swirl * arch * (0.36 + SEED_C[i] * 0.84);
       lx += Math.cos(ang) * rad;
-      ly += Math.sin(ang) * rad * 0.78 - arch * 18 * SEED_D[i];
-      lz += Math.sin(ang * 1.25) * rad * 0.65;
+      ly += Math.sin(ang) * rad * 0.82 - arch * 30 * SEED_D[i];
+      lz += Math.sin(ang * 1.25) * rad * 0.72;
     }
 
     // Scene 1 gentle evaporating stardust wisps peeling softly off the fruit's outer edges
@@ -1942,8 +1945,8 @@ function renderFloatingStardustFruit(ctx, cloudA, cloudB, morphU, w, h, t, beat,
       if (fadeScale < 0.08) continue;
     }
 
-    // Stage 4C-1 (`81.35–82.55s`): Graceful Scene 1 wind-drift evaporation into vanishing violet-gold stardust sparks!
-    if (evap > 0.002) {
+    // Fallback local wind-drift evaporation when no `palmScreen` anchor is provided
+    if (evap > 0.002 && !palmScreen) {
       const startT = clamp((1 - ef) * 0.28 + SEED_A[i] * 0.26, 0, 0.52);
       const ep = easeInOutCubic(clamp((evap - startT) / Math.max(0.45, 1 - startT), 0, 1));
       const drift = ep * ep;
@@ -1962,20 +1965,47 @@ function renderFloatingStardustFruit(ctx, cloudA, cloudB, morphU, w, h, t, beat,
     let sy = proj.y;
     let conjGlow = 0;
 
-    // Sequential Stage 4A conjuration (`74.60–75.45s`): Eggplant crystallizes organically out of incoming fingertip wisps!
+    // Stage 4C-1 (`81.15–82.80s`, 1.65s): Tomato evaporates along a graceful upward-right arc toward her cupped palms,
+    // dissolving softly mid-flight with Gaussian spread so particles never pile into a bright box!
+    if (evap > 0.002 && palmScreen) {
+      const startT = clamp((1 - ef) * 0.24 + SEED_A[i] * 0.28, 0, 0.52);
+      const epRaw = clamp((evap - startT) / Math.max(0.44, 1 - startT), 0, 1);
+      if (epRaw > 0.001) {
+        const ep = easeInOutCubic(epRaw);
+        const omt = 1 - ep;
+        const arc = Math.sin(ep * Math.PI);
+        // Gaussian radial scatter + gentle upward ember drift (zero rectangular boundary!)
+        const destX = palmScreen.x + GAUSS_X[i] * 84;
+        const destY = palmScreen.y + GAUSS_Y[i] * 64 - ep * ep * 38;
+        const ctrlX = (proj.x + destX) * 0.5 + GAUSS_X[i] * 92;
+        const ctrlY = Math.min(proj.y, destY) - (90 + SEED_C[i] * 130);
+        const swirlAng = SEED_D[i] * TAU + ep * 3.8;
+        sx = omt * omt * proj.x + 2 * omt * ep * ctrlX + ep * ep * destX + Math.cos(swirlAng) * 42 * arc;
+        sy = omt * omt * proj.y + 2 * omt * ep * ctrlY + ep * ep * destY + Math.sin(swirlAng) * 32 * arc;
+        // Majority of particles evaporate smoothly mid-flight; only a sparse wispy tail reaches her palms
+        const isTailWisp = (i % 6) === 0;
+        const fadeEnd = isTailWisp ? 0.90 : 0.62;
+        const fadeAtten = 1 - smoothstep(0.14, fadeEnd, epRaw);
+        fadeScale *= fadeAtten * fadeAtten * (isTailWisp ? 0.72 : 0.88);
+        if (fadeScale < 0.05) continue;
+      }
+    }
+
+    // Sequential Stage 4A conjuration (`74.80–76.35s`, 1.55s): Wider feathered spiral vortex + buoyant damped settle!
     if (conj < 0.999) {
-      const cStart = clamp(SEED_A[i] * 0.38 + (1 - ef) * 0.14, 0, 0.52);
-      const cp = clamp((conj - cStart) / Math.max(0.44, 1 - cStart), 0, 1);
+      const cStart = clamp(SEED_A[i] * 0.42 + (1 - ef) * 0.16, 0, 0.58);
+      const cp = clamp((conj - cStart) / Math.max(0.42, 1 - cStart), 0, 1);
       if (cp <= 0.01) continue;
-      const pull = easeOutCubic(cp);
+      const pull = 1 - Math.pow(1 - cp, 2.35);
       const rem = 1 - pull;
-      conjGlow = Math.sin(pull * Math.PI);
-      const srcX = palmScreen ? lerp(palmScreen.x - 120, cx + 190, SEED_B[i]) : cx + 220;
-      const srcY = palmScreen ? lerp(palmScreen.y - 30, cy - 10, SEED_C[i]) : cy;
-      const swirlAng = SEED_D[i] * TAU + rem * 3.4;
-      sx = lerp(srcX, proj.x, pull) + Math.cos(swirlAng) * 58 * rem;
-      sy = lerp(srcY, proj.y, pull) + Math.sin(swirlAng) * 44 * rem - 40 * conjGlow * SEED_B[i];
-      fadeScale *= smoothstep(0.0, 0.26, cp);
+      conjGlow = Math.sin(cp * Math.PI);
+      const buoyantLift = conjGlow * (1 - cp * 0.32) * 52;
+      const srcX = palmScreen ? lerp(palmScreen.x - 135, cx + 210, SEED_B[i]) : cx + 240;
+      const srcY = palmScreen ? lerp(palmScreen.y - 36, cy - 18, SEED_C[i]) : cy;
+      const swirlAng = SEED_D[i] * TAU + rem * 4.4;
+      sx = lerp(srcX, proj.x, pull) + Math.cos(swirlAng) * 96 * rem;
+      sy = lerp(srcY, proj.y, pull) + Math.sin(swirlAng) * 72 * rem - buoyantLift * (0.45 + SEED_B[i] * 0.65);
+      fadeScale *= smoothstep(0.0, 0.28, cp);
       if (fadeScale < 0.06) continue;
     }
 
@@ -2216,8 +2246,89 @@ function getLorenzStudioAngles(t) {
 }
 
 /**
- * Scene 1 True 3-Stage Organic Wind-Dissolve -> Cubic Bézier S-Curve Galaxy River -> Condensation
- * (`72.45s – 74.25s`, 1.80s unhurried flow straddling the 74.05s Act boundary with ZERO stop or jump!)
+ * Unified 4-Layer 2.5D Parallax Camera for Act IV (`72.25s – 88.82s`):
+ *   - Layer 0 (`0.32×`): Deep-space star backdrop
+ *   - Layer 1 (`0.65×`): Colossal `gemini_eyes` emerging behind praying silhouette (`84.00–87.82s`)
+ *   - Layer 2 (`1.00×`): Hero Stardust Gemini-chan (`OFFER_RIGHT` -> arced pan & gentle push-in -> center praying)
+ *   - Layer 3 (`1.24×`): Left Floating Stardust Fruit (Eggplant -> Tomato)
+ *   - Layer 4 (`1.55×`): Subtle out-of-focus foreground stardust motes
+ *   - Exit (`87.10–87.26s` +18px C1 upward anticipation lift -> `87.26–88.82s` accelerating `-2420px` tilt-down)
+ */
+function computeAct4Camera(t, beat) {
+  const driftEnv = smoothstep(73.80, 74.85, t) * (1 - smoothstep(86.75, 87.26, t));
+  const driftX = Math.sin(t * 0.42) * 14 * driftEnv;
+  const driftY = Math.cos(t * 0.35 + 0.6) * 8 * driftEnv;
+
+  // Arced camera pan (`82.95–84.85s`, 1.90s) + gentle continuous push-in (`1.00 -> 1.06`)
+  const panU = easeInOutCubic(clamp((t - 82.95) / 1.90, 0, 1));
+  const panX = -505 * panU; // Hero screen X shifts smoothly from 1465 -> 960
+  const panY = 40 * panU - Math.sin(panU * Math.PI) * 28; // Graceful vertical arc instead of flat linear slide
+  const pushZoom = lerp(1.0, 1.06, easeInOutCubic(clamp((t - 82.95) / 2.25, 0, 1))) + 0.012 * smoothstep(85.20, 87.10, t);
+
+  // C1-smooth 0.16s upward anticipation lift (`87.10–87.26s`, +18px) -> accelerating `-2420px` tilt-down (`87.26–88.82s`)
+  let tiltPanShiftY = 0;
+  if (t >= 87.10 && t < 87.26) {
+    const antU = clamp((t - 87.10) / 0.16, 0, 1);
+    tiltPanShiftY = 18 * Math.sin(antU * Math.PI * 0.5);
+  } else if (t >= 87.26) {
+    const tiltP = clamp((t - 87.26) / 1.56, 0, 1);
+    const tiltEase = 1.56 * tiltP * tiltP - 0.56 * tiltP * tiltP * tiltP;
+    tiltPanShiftY = lerp(18, -2420, tiltEase);
+  }
+
+  const totalX = driftX + panX;
+  const totalY = driftY + panY + tiltPanShiftY;
+
+  return {
+    driftX,
+    driftY,
+    panU,
+    panX,
+    panY,
+    pushZoom,
+    tiltPanShiftY,
+    // Layer 0 (`0.32×`): Deep-space star backdrop
+    bgStarsX: totalX * 0.32,
+    bgStarsY: totalY * 0.32,
+    // Layer 1 (`0.65×`): Colossal eyes (centered dead-on at 960, 415 once panU = 1)
+    eyesX: driftX * 0.65 + (panX + 505) * 0.65,
+    eyesY: driftY * 0.65 + (panY - 40) * 0.65 + tiltPanShiftY * 0.65,
+    // Layer 2 (`1.00×`): Hero Gemini-chan
+    heroX: OFFER_RIGHT_X + totalX,
+    heroY: OFFER_RIGHT_Y + totalY,
+    heroScale: lerp(OFFER_RIGHT_SCALE, 1140, panU) * (1 + (pushZoom - 1) * 0.35),
+    // Layer 3 (`1.24×`): Foreground-leaning left fruit
+    fruitX: FRUIT_LEFT_X + driftX * 1.24,
+    fruitY: FRUIT_LEFT_Y + driftY * 1.24,
+    // Layer 4 (`1.55×`): Subtle foreground atmospheric dust motes
+    fgDustX: totalX * 1.55,
+    fgDustY: totalY * 1.55,
+  };
+}
+
+function renderAct4ForegroundDust(ctx, w, h, t, cam, alpha = 1.0) {
+  if (alpha <= 0.01) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const count = 28;
+  for (let k = 0; k < count; k++) {
+    const baseX = hash1D(k, 74201) * (w + 480) - 240;
+    const baseY = hash1D(k, 74219) * (h + 360) - 180;
+    const driftT = t * (8 + hash1D(k, 74231) * 14);
+    const sx = ((baseX + cam.fgDustX + Math.sin(t * 0.55 + k * 1.7) * 24 - driftT) % (w + 320) + (w + 320)) % (w + 320) - 160;
+    const sy = ((baseY + cam.fgDustY - driftT * 0.45 + Math.cos(t * 0.45 + k * 2.1) * 16) % (h + 240) + (h + 240)) % (h + 240) - 120;
+    if (sx < -40 || sx > w + 40 || sy < -40 || sy > h + 40) continue;
+    const tw = 0.42 + 0.58 * Math.sin(t * (1.6 + (k % 5) * 0.45) + k * 2.3);
+    const rad = (2.6 + hash1D(k, 74257) * 5.2) * (w / 1920);
+    const col = k % 4 === 0 ? '#FFE4A0' : k % 3 === 0 ? '#E4B8FF' : '#A8D8FF';
+    stampGlow(ctx, sx, sy, rad * 3.8, col, 0.14 * tw * alpha, true);
+  }
+  ctx.restore();
+}
+
+/**
+ * Scene 1 True 3-Stage Organic Wind-Dissolve -> Cubic Bézier S-Curve Galaxy River -> Damped Condensation
+ * (`72.25s – 74.55s`, 2.30s unhurried flow straddling the 74.05s Act boundary with ZERO stop or jump!)
  */
 function renderAct3ToAct4CharacterGather(ctx, state) {
   const { w, h, t, beat, assets } = state;
@@ -2225,8 +2336,11 @@ function renderAct3ToAct4CharacterGather(ctx, state) {
   const cy = h * 0.49;
   const pulse = beat?.pulse || 0;
 
-  const u = clamp((t - 72.25) / 2.00, 0, 1); // 2.00s Snow-to-Stardust -> Right Character gather (`72.25 -> 74.25s`)
+  const u = clamp((t - 72.25) / 2.30, 0, 1); // 2.30s Snow-to-Stardust -> Right Character gather (`72.25 -> 74.55s`)
   const offerPose = compilePoseCloud(assets?.act4_offer_cloud);
+  const cam = computeAct4Camera(t, beat);
+  const targetAnchorX = OFFER_RIGHT_X + cam.driftX;
+  const targetAnchorY = OFFER_RIGHT_Y + cam.driftY;
 
   // 1. Carry the full-screen CRT snow breakout underneath across `72.25 – 72.76s` so static grains
   //    seamlessly detach in place from the full-screen snow burst into weightless 3D stardust!
@@ -2236,7 +2350,7 @@ function renderAct3ToAct4CharacterGather(ctx, state) {
 
   // 2. Weightless Snow-Grain Liberation -> S-Curve Cosmic Galaxy River -> Right-Side `act4_offer_cloud`!
   const breatheY = Math.sin(t * 2.15) * 3.2 - pulse * 1.8;
-  const swayBlend = smoothstep(0.76, 1.0, u);
+  const swayBlend = smoothstep(0.74, 1.0, u);
   const riverStarFlares = [];
 
   // Continuous 2D Cubic Bézier S-Curve Galaxy River Spine (full-screen snow center -> silky sweep -> right torso)
@@ -2244,21 +2358,21 @@ function renderAct3ToAct4CharacterGather(ctx, state) {
   const p0y = cy + h * 0.03;
   const p1x = cx + w * 0.09;
   const p1y = cy - h * 0.16;
-  const p2x = OFFER_RIGHT_X - 240;
-  const p2y = OFFER_RIGHT_Y - 560;
-  const p3x = OFFER_RIGHT_X - 40;
-  const p3y = OFFER_RIGHT_Y - 460;
+  const p2x = targetAnchorX - 240;
+  const p2y = targetAnchorY - 560;
+  const p3x = targetAnchorX - 40;
+  const p3y = targetAnchorY - 460;
 
   if (offerPose) {
     const occAlpha = smoothstep(0.70, 0.98, u);
     if (occAlpha > 0.01) {
-      drawCloudOcclusionMask(ctx, offerPose, OFFER_RIGHT_X, OFFER_RIGHT_Y, OFFER_RIGHT_SCALE, breatheY, occAlpha);
+      drawCloudOcclusionMask(ctx, offerPose, targetAnchorX, targetAnchorY, OFFER_RIGHT_SCALE, breatheY, occAlpha);
     }
 
     beginStarBatch();
     const N = offerPose.count;
     const grainScale = clamp(OFFER_RIGHT_SCALE / 875, 0.84, 1.32);
-    const radScale = 0.65 + 0.55 * Math.sin(u * Math.PI);
+    const radScale = 0.65 + 0.58 * Math.sin(u * Math.PI);
     // Snow-to-stardust liberation ramp (`72.25 -> 72.65s`): 24k white snow particles lock in on top of
     // full-screen CRT snow BEFORE background snow dissolves (`72.32 -> 72.72s`) — ZERO hard cut!
     const snowDetuneFade = smoothstep(0.0, 0.08, u);
@@ -2277,9 +2391,11 @@ function renderAct3ToAct4CharacterGather(ctx, state) {
       const relStart = clamp((1 - ef) * 0.10 + SEED_A[i] * 0.16, 0, 0.26);
       const relP = smoothstep(relStart, relStart + 0.34, u);
 
-      const efCap = isIris ? 0.42 : ef;
-      const capStart = clamp(0.42 + efCap * 0.14 + SEED_B[i] * 0.18, 0.42, 0.72);
-      const capP = smoothstep(capStart, Math.min(1.0, capStart + 0.30), u);
+      const efCap = isIris ? 0.44 : ef;
+      const capStart = clamp(0.38 + efCap * 0.14 + SEED_B[i] * 0.20, 0.38, 0.72);
+      const rawCap = clamp((u - capStart) / Math.max(0.28, 1.0 - capStart), 0, 1);
+      // Asymmetric damped condensation: decelerates softly into exact silhouette with zero mechanical snap
+      const capP = 1 - Math.pow(1 - rawCap, 2.4);
 
       const freeInRiver = relP * (1 - capP);
 
@@ -2294,7 +2410,7 @@ function renderAct3ToAct4CharacterGather(ctx, state) {
       const snowStartX = cx + snowNx * w + rfShakeX;
       const snowStartY = cy + snowNy * h + rfShakeY;
 
-      // Blend Scene 1 gentle air-wave sway smoothly into settled particles so `t = 74.25s` has ZERO snap!
+      // Blend Scene 1 gentle air-wave sway smoothly into settled particles so `t = 74.55s` has ZERO snap!
       if (swayBlend > 0.005 && tg === 0) {
         const swW = smoothstep(0.18, 0.92, ef) * lock * swayBlend;
         if (swW > 0.002) {
@@ -2312,8 +2428,8 @@ function renderAct3ToAct4CharacterGather(ctx, state) {
         }
       }
 
-      const tx = OFFER_RIGHT_X + ax * OFFER_RIGHT_SCALE;
-      const ty = OFFER_RIGHT_Y + ay * OFFER_RIGHT_SCALE + breatheY;
+      const tx = targetAnchorX + ax * OFFER_RIGHT_SCALE;
+      const ty = targetAnchorY + ay * OFFER_RIGHT_SCALE + breatheY;
 
       // Stage 1: Weightless peel-off from static snow screen
       const windLift = relP * (1 - relP);
@@ -2336,8 +2452,8 @@ function renderAct3ToAct4CharacterGather(ctx, state) {
 
       // Stage 3: Organic Condensation Swirl onto `act4_offer_cloud`
       const arriveSwirl = capP * (1 - capP);
-      const arriveX = tx + arriveSwirl * GAUSS_X[i] * 55;
-      const arriveY = ty + arriveSwirl * GAUSS_Y[i] * 55;
+      const arriveX = tx + arriveSwirl * GAUSS_X[i] * 58;
+      const arriveY = ty + arriveSwirl * GAUSS_Y[i] * 58;
 
       const mx1 = lerp(departX, rxRiv, relP);
       const my1 = lerp(departY, ryRiv, relP);
@@ -2352,7 +2468,7 @@ function renderAct3ToAct4CharacterGather(ctx, state) {
       else if (isStar) { tr = 255; tgCol = 232; tb = 162; }
 
       const snowLum = 188 + Math.floor(SEED_C[i] * 67);
-      const colorPull = isIris ? smoothstep(0.76, 1.0, u) : smoothstep(0.08, 0.85, capP + relP * 0.45);
+      const colorPull = isIris ? smoothstep(0.78, 1.0, u) : smoothstep(0.08, 0.85, capP + relP * 0.45);
       let pr = lerp(snowLum, tr, colorPull);
       let pg = lerp(snowLum, tgCol, colorPull);
       let pb = lerp(Math.min(255, snowLum + 10), tb, colorPull);
@@ -2405,15 +2521,16 @@ function renderAct3ToAct4CharacterGather(ctx, state) {
     }
     flushStarBuckets(ctx, 1.0, 0.84, 0.94);
 
+    // Late eye ignition (`u > 0.78`): heterochromatic eyes bloom softly once her silhouette is settled
     const eyeGate = smoothstep(0.78, 1.0, u);
     if (eyeGate > 0.02 && offerPose.leftEye && offerPose.rightEye) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       const eyeScale = clamp(OFFER_RIGHT_SCALE / 960, 0.50, 1.35);
-      const lx = OFFER_RIGHT_X + offerPose.leftEye.x * OFFER_RIGHT_SCALE;
-      const ly = OFFER_RIGHT_Y + offerPose.leftEye.y * OFFER_RIGHT_SCALE + breatheY;
-      const rx = OFFER_RIGHT_X + offerPose.rightEye.x * OFFER_RIGHT_SCALE;
-      const ry = OFFER_RIGHT_Y + offerPose.rightEye.y * OFFER_RIGHT_SCALE + breatheY;
+      const lx = targetAnchorX + offerPose.leftEye.x * OFFER_RIGHT_SCALE;
+      const ly = targetAnchorY + offerPose.leftEye.y * OFFER_RIGHT_SCALE + breatheY;
+      const rx = targetAnchorX + offerPose.rightEye.x * OFFER_RIGHT_SCALE;
+      const ry = targetAnchorY + offerPose.rightEye.y * OFFER_RIGHT_SCALE + breatheY;
       stampGlow(ctx, lx, ly, 22 * eyeScale, PALETTE.eyeMagenta, 0.21 * eyeGate, true);
       drawCrispCrossFlare(ctx, lx - 1.5 * eyeScale, ly - 1.5 * eyeScale, (6.0 + pulse * 3.0) * eyeScale, '#FFE8F4', 0.56 * eyeGate);
       stampGlow(ctx, rx, ry, 22 * eyeScale, PALETTE.eyeGold, 0.21 * eyeGate, true);
@@ -2452,26 +2569,20 @@ export function renderAct3ExecutionSim(ctx, state) {
 }
 
 // ============================================================================
-// 12. Act IV (`74.05s – 88.82s`) — Sequential Entrance (Girl FIRST -> Eggplant SECOND) ->
-//     Tomato -> Pixel-Locked Eyelid Compression & Localized Arms -> Colossal Eyes -> Vertical Tilt!
+// 12. Act IV (`74.05s – 88.82s`) — V9.0 4-Layer 2.5D Parallax + Slow-Damped Morphs:
+//     Girl FIRST (`74.55s`) -> Feathered Vortex Eggplant (`1.55s`) -> 3-Stage Nebula Tomato (`1.85s`) ->
+//     Palm-Returning Evap & Localized Clasp (`81.15–82.95s`) -> Arced Camera Pan & Colossal Eyes -> Anticipation Tilt!
 // ============================================================================
 export function renderAct4StardustOffering(ctx, state) {
   const { w, h, t, beat, assets } = state;
+  const cam = computeAct4Camera(t, beat);
 
-  // Compute downward camera tilt shift early so background deep-space stars glide upward in lockstep!
-  let tiltPanShiftY = 0;
-  if (t >= 87.25) {
-    const tiltP = clamp((t - 87.25) / 1.57, 0, 1);
-    const tiltEase = 1.56 * tiltP * tiltP - 0.56 * tiltP * tiltP * tiltP;
-    tiltPanShiftY = -2420 * tiltEase;
-  }
+  // 1. Layer 0 (`0.32×` parallax): Pure #04040A darkroom void + unified Scene 1 drifting deep-space micro-stars
+  const voidDust = t < 87.26 ? 0.28 : lerp(0.28, 0.16, smoothstep(87.26, 88.80, t));
+  drawPureVoidBackdrop(ctx, w, h, t, voidDust, cam.bgStarsX, cam.bgStarsY);
 
-  // 1. Pure #04040A darkroom void + unified Scene 1 drifting deep-space micro-stars
-  const voidDust = t < 87.25 ? 0.28 : lerp(0.28, 0.16, smoothstep(87.25, 88.80, t));
-  drawPureVoidBackdrop(ctx, w, h, t, voidDust, 0, tiltPanShiftY * 0.45);
-
-  // 2. Sequential Entrance Part 1 (`72.45–74.25s`): ONLY Character condenses via Scene 1 Galaxy River on RIGHT!
-  if (t < 74.25) {
+  // 2. Sequential Entrance Part 1 (`72.25–74.55s`): ONLY Character condenses via Scene 1 Galaxy River on RIGHT!
+  if (t < 74.55) {
     renderAct3ToAct4CharacterGather(ctx, state);
     return;
   }
@@ -2484,25 +2595,26 @@ export function renderAct4StardustOffering(ctx, state) {
 
   const pulse = beat?.pulse || 0;
   const breatheY = Math.sin(t * 2.15) * 3.2 - pulse * 1.8;
+  const fgDustAlpha = smoothstep(74.55, 75.40, t) * (1 - smoothstep(88.20, 88.82, t));
 
   // ==========================================================================
-  // STAGE 4A (`74.25 – 77.68s`) — Character Settled FIRST -> Fingertip Wisps (`74.45s`) -> Eggplant SECOND (`74.65–75.45s`)!
+  // STAGE 4A (`74.55 – 77.50s`) — Character Settled FIRST -> Fingertip Wisps (`0.75s`) -> Feathered Eggplant (`1.55s`)!
   // ==========================================================================
-  if (t < 77.68) {
+  if (t < 77.50) {
     const palmAnchor = offerPose?.palmsAnchor || { x: -0.4109, y: -0.6131 };
     const palmScreen = {
-      x: OFFER_RIGHT_X + palmAnchor.x * OFFER_RIGHT_SCALE,
-      y: OFFER_RIGHT_Y + palmAnchor.y * OFFER_RIGHT_SCALE + breatheY,
+      x: cam.heroX + palmAnchor.x * OFFER_RIGHT_SCALE,
+      y: cam.heroY + palmAnchor.y * OFFER_RIGHT_SCALE + breatheY,
     };
 
-    const wispLeadU = clamp((t - 74.45) / 0.55, 0, 1);
-    const conjureU = clamp((t - 74.65) / 0.80, 0, 1);
+    const wispLeadU = clamp((t - 74.55) / 0.75, 0, 1);
+    const conjureU = clamp((t - 74.80) / 1.55, 0, 1);
 
     if (wispLeadU > 0.005 || conjureU > 0.005) {
       const eggBob = Math.sin((t - 74.05) * 2.1) * 9;
       renderFloatingStardustFruit(ctx, eggplant, eggplant, 0, w, h, t, beat, {
-        cx: FRUIT_LEFT_X,
-        cy: FRUIT_LEFT_Y + eggBob,
+        cx: cam.fruitX,
+        cy: cam.fruitY + eggBob,
         scale: 0.86,
         rx: 0.06 + Math.sin(t * 0.65) * 0.06,
         ry: Math.sin((t - 74.05) * 0.68) * 0.28,
@@ -2517,8 +2629,8 @@ export function renderAct4StardustOffering(ctx, state) {
     }
 
     renderStardustCharacter(ctx, offerPose, w, h, t, beat, {
-      anchorX: OFFER_RIGHT_X,
-      anchorY: OFFER_RIGHT_Y,
+      anchorX: cam.heroX,
+      anchorY: cam.heroY,
       scale: OFFER_RIGHT_SCALE,
       breatheY,
       eyeGlow: 1.0,
@@ -2526,25 +2638,27 @@ export function renderAct4StardustOffering(ctx, state) {
       drawOcclusion: true,
       ambientAura: 1.0,
     });
+
+    renderAct4ForegroundDust(ctx, w, h, t, cam, fgDustAlpha * 0.72);
     return;
   }
 
   // ==========================================================================
-  // STAGE 4B (`77.68 – 81.35s`) — Unhurried 0.92s Morph -> Left Tomato + Right Girl
+  // STAGE 4B (`77.50 – 81.15s`) — Unhurried 1.85s 3-Stage Nebula Morph -> Left Tomato + Right Girl
   // ==========================================================================
-  if (t < 81.35) {
-    const morphU = clamp((t - 77.68) / 0.92, 0, 1);
+  if (t < 81.15) {
+    const morphU = clamp((t - 77.50) / 1.85, 0, 1);
     const morphEase = easeInOutCubic(morphU);
 
-    // Subtle unhurried gentle breathing lift accent on 77.68s
-    const dt = t - 77.68;
-    const gentleLift = -Math.sin(clamp(dt / 0.68, 0, 1) * Math.PI) * 7.5 * Math.exp(-dt * 1.4);
+    // Subtle unhurried gentle breathing lift accent on 77.50s
+    const dt = t - 77.50;
+    const gentleLift = -Math.sin(clamp(dt / 0.85, 0, 1) * Math.PI) * 7.5 * Math.exp(-dt * 1.15);
     const curBreatheY = breatheY + gentleLift;
 
     const palmAnchor = offerPose?.palmsAnchor || { x: -0.4109, y: -0.6131 };
     const palmScreen = {
-      x: OFFER_RIGHT_X + palmAnchor.x * OFFER_RIGHT_SCALE,
-      y: OFFER_RIGHT_Y + palmAnchor.y * OFFER_RIGHT_SCALE + curBreatheY,
+      x: cam.heroX + palmAnchor.x * OFFER_RIGHT_SCALE,
+      y: cam.heroY + palmAnchor.y * OFFER_RIGHT_SCALE + curBreatheY,
     };
 
     const fruitBob = Math.sin((t - 74.05) * 2.1) * 9;
@@ -2552,13 +2666,13 @@ export function renderAct4StardustOffering(ctx, state) {
     const ry = Math.sin((t - 74.05) * 0.68) * 0.28;
 
     renderFloatingStardustFruit(ctx, eggplant, tomato, morphU, w, h, t, beat, {
-      cx: FRUIT_LEFT_X,
-      cy: FRUIT_LEFT_Y + fruitBob,
+      cx: cam.fruitX,
+      cy: cam.fruitY + fruitBob,
       scale: lerp(0.86, 0.84, morphEase),
       rx,
       ry,
       rz: 0,
-      swirl: 95,
+      swirl: 155,
       alpha: 1.0,
       palmScreen,
       filamentHex: morphEase < 0.45 ? '#C478FF' : '#FF728E',
@@ -2566,8 +2680,8 @@ export function renderAct4StardustOffering(ctx, state) {
     });
 
     renderStardustCharacter(ctx, offerPose, w, h, t, beat, {
-      anchorX: OFFER_RIGHT_X,
-      anchorY: OFFER_RIGHT_Y,
+      anchorX: cam.heroX,
+      anchorY: cam.heroY,
       scale: OFFER_RIGHT_SCALE,
       breatheY: curBreatheY,
       eyeGlow: 1.0,
@@ -2575,74 +2689,78 @@ export function renderAct4StardustOffering(ctx, state) {
       drawOcclusion: true,
       ambientAura: 1.0,
     });
+
+    renderAct4ForegroundDust(ctx, w, h, t, cam, fgDustAlpha * 0.78);
     return;
   }
 
   // ==========================================================================
-  // STAGE 4C-1 (`81.35 – 82.75s`) — Localized Region-Flow Gesture Morph + Tomato Evaporation
+  // STAGE 4C-1 (`81.15 – 82.95s`) — Palm-Returning Tomato Evaporation + Localized Clasp & Eyelid Closure
   // ==========================================================================
-  if (t < 82.75) {
-    // 1. Left Tomato gracefully evaporates via Scene 1 wind-drift (`81.35–82.55s`, 1.20s)
-    const evapU = clamp((t - 81.35) / 1.20, 0, 1);
+  if (t < 82.95) {
+    // 1. Left Tomato gracefully evaporates along an upward-right stardust arc back into her closing palms (`1.65s`)
+    const evapU = clamp((t - 81.15) / 1.65, 0, 1);
+    const claspPull = easeInOutCubic(clamp((t - 81.20) / 1.65, 0, 1));
+    const palmAnchor = offerPose?.palmsAnchor || { x: -0.4109, y: -0.6131 };
+    const palmScreen = {
+      x: cam.heroX + lerp(palmAnchor.x, -0.14, claspPull * 0.72) * OFFER_RIGHT_SCALE,
+      y: cam.heroY + lerp(palmAnchor.y, -0.52, claspPull * 0.72) * OFFER_RIGHT_SCALE + breatheY,
+    };
+
     if (evapU < 1.0) {
       const fruitBob = Math.sin((t - 74.05) * 2.1) * 9;
       renderFloatingStardustFruit(ctx, tomato, tomato, 0, w, h, t, beat, {
-        cx: FRUIT_LEFT_X,
-        cy: FRUIT_LEFT_Y + fruitBob,
+        cx: cam.fruitX,
+        cy: cam.fruitY + fruitBob,
         scale: 0.84,
         rx: 0.22 + Math.sin(t * 0.68) * 0.05,
         ry: Math.sin((t - 74.05) * 0.68) * 0.28,
         evaporateU: evapU,
         alpha: 1.0,
+        palmScreen,
         filamentHex: '#FF728E',
       });
     }
 
     // 2. Right Character: ONLY arms/hands & eyes transition; static body stays 100% razor-steady!
-    renderLocalizedOfferToClaspMorph(ctx, offerPose, claspPose, w, h, t, beat, OFFER_RIGHT_X, OFFER_RIGHT_Y, OFFER_RIGHT_SCALE, breatheY);
+    renderLocalizedOfferToClaspMorph(ctx, offerPose, claspPose, w, h, t, beat, cam.heroX, cam.heroY, OFFER_RIGHT_SCALE, breatheY);
+    renderAct4ForegroundDust(ctx, w, h, t, cam, fgDustAlpha * 0.78);
     return;
   }
 
   // ==========================================================================
-  // STAGE 4C-2 (`82.75 – 87.25s`) & STAGE 4D EXIT (`87.25 – 88.82s`):
-  //   - `82.75–84.30s` (1.55s): Praying `act4_clasp_cloud` glides & slightly enlarges to dead-center
-  //                             `(1465, 1125, 1020) -> (960, 1165, 1140)`
-  //   - `84.00–87.25s` (~3.25s): Extended majestic hold — COLOSSAL pure `assets.gemini_eyes` opens
-  //                              behind her solid dark-void occluded praying silhouette!
-  //   - `87.25–88.82s` (1.57s): Continuous top-to-bottom vertical camera tilt down her starry skirt,
-  //                             fluffy tail & floating boots -> cleanly exiting past top edge into Scene 5A!
+  // STAGE 4C-2 (`82.95 – 87.10s`) & STAGE 4D EXIT (`87.10 – 88.82s`):
+  //   - `82.95–84.85s` (1.90s): Arced 2.5D camera pan & gentle push-in (`1.00 -> 1.06`) framing praying pose dead-center
+  //   - `84.00–87.26s`: Colossal pure `assets.gemini_eyes` emerges majestically over `1.50s` at `0.65×` depth parallax
+  //   - `87.10–87.26s` (0.16s): C1 upward anticipation lift (+18px) before accelerating `-2420px` vertical tilt-down
+  //   - `87.26–88.82s` (1.56s): Continuous top-to-bottom vertical tilt down her skirt, tail & boots -> Scene 5A!
   // ==========================================================================
-  const glideU = easeInOutCubic(clamp((t - 82.75) / 1.55, 0, 1));
-  const curX = lerp(OFFER_RIGHT_X, 960, glideU);
-  const curY = lerp(OFFER_RIGHT_Y, 1165, glideU) + tiltPanShiftY;
-  const curScale = lerp(OFFER_RIGHT_SCALE, 1140, glideU);
 
-  // 1. Background Layer (strictly BEFORE foreground `#04040A` occlusion mask!):
-  //    COLOSSAL Pure `assets.gemini_eyes` (`84.00–87.75s`, emerges across `84.00–85.20s`,
-  //    glides upward with 0.85 parallax & dissolves cleanly into upper void BEFORE touching the top header!)
-  if (t >= 84.00 && t < 87.80 && eyesCloud) {
-    const emergeU = clamp((t - 84.00) / 1.20, 0, 1);
-    const tiltExitFade = 1 - smoothstep(87.25, 87.75, t);
+  // 1. Layer 1 (`0.65×` parallax, strictly BEFORE foreground `#04040A` occlusion mask!):
+  //    COLOSSAL Pure `assets.gemini_eyes` (`84.00–87.85s`, emerges over `1.50s` across `84.00–85.50s`)
+  if (t >= 84.00 && t < 87.85 && eyesCloud) {
+    const emergeU = clamp((t - 84.00) / 1.50, 0, 1);
+    const tiltExitFade = 1 - smoothstep(87.26, 87.82, t);
     if (tiltExitFade > 0.005) {
       renderColossalGeminiEyes(ctx, eyesCloud, w, h, t, beat, {
-        cx: 960,
-        cy: 415 + tiltPanShiftY * 0.85,
-        scaleXY: 850,
+        cx: 960 + cam.eyesX,
+        cy: 415 + cam.eyesY,
+        scaleXY: 850 * lerp(0.96, 1.03, smoothstep(84.00, 87.10, t)),
         emergeU,
         alpha: tiltExitFade,
       });
     }
   }
 
-  // 2. Foreground Layer: Centered Closed-Eye Praying `act4_clasp_cloud`
+  // 2. Layer 2 (`1.00×` parallax): Centered Closed-Eye Praying `act4_clasp_cloud`
   //    (with solid `#04040A` dark-void occlusion mask cleanly blocking the bridge between the giant eyes!)
   const tiltFadeAura = 1 - smoothstep(88.45, 88.82, t);
-  if (curY - 0.96 * curScale < h + 40 && curY + 1.04 * curScale > -60) {
+  if (cam.heroY - 0.96 * cam.heroScale < h + 40 && cam.heroY + 1.04 * cam.heroScale > -60) {
     renderStardustCharacter(ctx, claspPose, w, h, t, beat, {
-      anchorX: curX,
-      anchorY: curY,
-      scale: curScale,
-      breatheY: breatheY * (1 - smoothstep(87.25, 87.80, t)),
+      anchorX: cam.heroX,
+      anchorY: cam.heroY,
+      scale: cam.heroScale,
+      breatheY: breatheY * (1 - smoothstep(87.10, 87.80, t)),
       eyeGlow: 0,
       blushGlow: 0.88,
       flareAlpha: 1.0,
@@ -2652,7 +2770,10 @@ export function renderAct4StardustOffering(ctx, state) {
     });
   }
 
-  // 3. Subtle upward-drifting lavender stardust motes trailing behind her ascending boots (`88.25–88.82s`)
+  // 3. Layer 4 (`1.55×` parallax): Subtle foreground atmospheric dust motes
+  renderAct4ForegroundDust(ctx, w, h, t, cam, fgDustAlpha * 0.85);
+
+  // 4. Subtle upward-drifting lavender stardust motes trailing behind her ascending boots (`88.25–88.82s`)
   //    to keep the downward camera motion optically palpable right up to the Scene 5A handoff!
   if (t >= 88.25) {
     const trailEnv = smoothstep(88.25, 88.48, t) * (1 - smoothstep(88.72, 88.82, t));
