@@ -359,20 +359,22 @@ function drawNeonRunwayStrips3D(ctx, w, h, t, cam, runway) {
     for (let idx = firstIdx; idx <= lastIdx; idx++) {
       const z0 = zMin + idx * stride;
       const z1 = z0 + effDash;
-      if (z1 <= cam.z + 0.28 || z0 >= zMax - 0.12) continue;
+      // 尽头只保留完整灯段，绝不截断出半截残段（且用基础 dashLen 判定避免冲刺拉伸时末段闪烁进出）
+      if (z1 <= cam.z + 0.28 || z0 + dashLen > zMax) continue;
 
-      // 跑道灯顺序点亮波：近 -> 远依次亮起
-      const segIgnite = smoothstep(z0 - 1.4, z0 + 0.6, igniteZ);
+      // 跑道灯近 -> 远逐节顺序点亮波（紧凑开启窗 + 点亮瞬间微弱镇流器闪峰）
+      const segIgnite = smoothstep(z0, z0 + 0.42, igniteZ);
       if (segIgnite <= 0.01) continue;
+      const strikeFlash = Math.exp(-Math.pow((igniteZ - (z0 + 0.22)) / 0.48, 2)) * 0.42;
 
       const zStart = Math.max(z0, cam.z + 0.28);
-      const zEnd = Math.min(z1, zMax - 0.08);
+      const zEnd = z1;
       if (zEnd <= zStart + 0.04) continue;
 
       const midZ = (zStart + zEnd) * 0.5 - cam.z;
       const nearFade = smoothstep(0.28, 1.35, midZ);
       const farFade = 1 - smoothstep(10.5, 19.5, midZ);
-      const segA = alpha * segIgnite * nearFade * farFade * (1 + pulseBoost * 0.24);
+      const segA = alpha * segIgnite * nearFade * farFade * (1 + pulseBoost * 0.24 + strikeFlash);
       if (segA <= 0.01) continue;
 
       if (!projectWorldPoint(RW_P0, wx, floorY, zStart, cam, w, h)) continue;
@@ -907,20 +909,20 @@ export function evalUnifiedRibbonSpine3D(out3, s, p0, p3, flightProfile = 'tunne
   const envP = Math.pow(Math.max(0, env), 0.55);
   const s2 = Math.sin(s * TAU);
   if (flightProfile === 'overtake_left') {
-    // 站 1 -> 站 2：从右前扬起，优雅斜扫向左前方指星站位
-    out3[0] = lerp(p0.x, p3.x, s) + s2 * 1.35 * envP + env * 0.22;
-    out3[1] = lerp(p0.y, p3.y, s) - env * 0.42 - s2 * 0.26 * envP;
-    out3[2] = lerp(p0.z, p3.z, s + env * 0.08);
+    // 站 1 -> 站 2：顺滑大弧线从右前扬起，优雅斜扫向左前方指星站位（无生硬折返）
+    out3[0] = lerp(p0.x, p3.x, s) + env * 0.92 * (1 - s * 0.65);
+    out3[1] = lerp(p0.y, p3.y, s) - env * 0.46;
+    out3[2] = lerp(p0.z, p3.z, s + env * 0.06);
   } else if (flightProfile === 'sweep_right') {
-    // 站 2 -> 站 3：从左上轻盈拉起，斜贯走廊俯冲落入右侧蹲姿站位
-    out3[0] = lerp(p0.x, p3.x, s) - s2 * 1.25 * envP + env * 0.18;
-    out3[1] = lerp(p0.y, p3.y, s) - env * 0.52 + s2 * 0.22 * envP;
-    out3[2] = lerp(p0.z, p3.z, s + env * 0.08);
+    // 站 2 -> 站 3：从左上轻盈拉起，舒展斜贯走廊俯冲落入右侧蹲姿站位
+    out3[0] = lerp(p0.x, p3.x, s) - s2 * 0.58 * envP + env * 0.24;
+    out3[1] = lerp(p0.y, p3.y, s) - env * 0.54;
+    out3[2] = lerp(p0.z, p3.z, s + env * 0.06);
   } else {
-    // 'tunnel_sprint' 站 3 -> 站 4：标志性高动势斜向彗星丝带，甩向左上再旋入正中尽头椅子！
-    out3[0] = lerp(p0.x, p3.x, s) - s2 * 1.85 * envP - env * 0.24;
-    out3[1] = lerp(p0.y, p3.y, s) - s2 * 0.78 * envP - env * 0.14;
-    out3[2] = lerp(p0.z, p3.z, s + env * 0.09);
+    // 'tunnel_sprint' 站 3 -> 站 4：舒展的高动势大弧线横扫左上再柔和旋入正中椅子（消除末段急甩折返）
+    out3[0] = lerp(p0.x, p3.x, s) - env * 1.38 * (1 - s * 0.35) + s2 * 0.32 * envP;
+    out3[1] = lerp(p0.y, p3.y, s) - env * 0.66 - s2 * 0.20 * envP;
+    out3[2] = lerp(p0.z, p3.z, s + env * 0.08);
   }
   return out3;
 }

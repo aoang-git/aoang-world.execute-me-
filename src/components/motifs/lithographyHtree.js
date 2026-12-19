@@ -26,42 +26,41 @@ import {
 } from '../kit/stardustCorridor.js';
 import { drawFocCanTelemetry } from '../kit/focTelemetry.js';
 
-// 四大 3D 暗室展厅停驻坐标（控制前进纵深在一个宽敞房间尺度内，站 4 坐姿回眸刚好位于展厅尽头）
+// 四大 3D 暗室展厅停驻坐标（控制前进纵深在宽敞房间尺度内；两侧灯条止于 HALL_END_Z，末镜从底部两侧延伸约 1/3 屏幕后自然收尾）
 const STATION_1 = { x: 0.0, y: 0.0, z: 3.00, scale: 1.00, rotY: 0.0 };
 const STATION_2 = { x: -0.82, y: 0.0, z: 7.40, scale: 1.00, rotY: 0.06 };
 const STATION_3 = { x: 0.76, y: 0.0, z: 11.40, scale: 1.06, rotY: -0.06 };
 const STATION_4 = { x: 0.0, y: 0.06, z: 16.20, scale: 1.04, rotY: 0.0 };
-const HALL_END_Z = 17.35;
+const HALL_END_Z = 20.60;
 
-const GUIDE_TMP_A = new Float32Array(3);
-const GUIDE_TMP_B = new Float32Array(3);
+const GUIDE_TMP_SPINE = new Float32Array(3);
 
 /**
- * 领航 ✦ 与 24,000 粒子彗星主轴严格锁定的混合位置：
- *   - u=0 时精确重合 starStart，u=1 时精确重合 starEnd（边界 0.00px 无瞬移）
- *   - 飞行中段与粒子条形丝带主轴 evalUnifiedRibbonSpine3D 同轨并领跑在彗首最前端！
+ * 领航 ✦ 平滑贴合粒子彗星主轴（零折返、零顿挫）：
+ *   - 起飞前 42% 顺滑消解起跳偏移，中段 100% 锁死在粒子彗星最前端领跑
+ *   - 降落后 42% 以零斜率 smoothstep 柔美脱离彗首、轻盈悬停至目标星位
  */
-function evalLockedGuidePos3D(out3, s, u, starStart, starEnd, stA, stB, flightProfile) {
+function evalSmoothGuidePos3D(out3, s, starStart, starEnd, stA, stB, flightProfile) {
   const pA = { x: stA.x, y: stA.y + 0.05, z: stA.z };
   const pB = { x: stB.x, y: stB.y + 0.05, z: stB.z };
-  evalUnifiedRibbonSpine3D(GUIDE_TMP_A, s, starStart, starEnd, flightProfile);
-  evalUnifiedRibbonSpine3D(GUIDE_TMP_B, s, pA, pB, flightProfile);
-  const lock = Math.sin(clamp(u, 0, 1) * Math.PI) * 0.88;
-  out3[0] = lerp(GUIDE_TMP_A[0], GUIDE_TMP_B[0], lock);
-  out3[1] = lerp(GUIDE_TMP_A[1], GUIDE_TMP_B[1], lock);
-  out3[2] = lerp(GUIDE_TMP_A[2], GUIDE_TMP_B[2], lock);
+  evalUnifiedRibbonSpine3D(GUIDE_TMP_SPINE, s, pA, pB, flightProfile);
+  const wStart = 1 - smoothstep(0.0, 0.42, s);
+  const wEnd = smoothstep(0.58, 1.0, s);
+  out3[0] = GUIDE_TMP_SPINE[0] + (starStart.x - pA.x) * wStart + (starEnd.x - pB.x) * wEnd;
+  out3[1] = GUIDE_TMP_SPINE[1] + (starStart.y - pA.y) * wStart + (starEnd.y - pB.y) * wEnd;
+  out3[2] = GUIDE_TMP_SPINE[2] + (starStart.z - pA.z) * wStart + (starEnd.z - pB.z) * wEnd;
   return out3;
 }
 
 /**
- * 全程唯一的 3D 领航十字星 ✦ 轨迹（0.00s – 29.74s，全程零穿模、零瞬移、严格领跑粒子彗首）：
- *   - 站 1 (`0.00–6.10s`): 从轨道左侧入场，全程严格在人物正前方弧段滑行至右前，彻底杜绝穿模
- *   - 飞行 1→2 (`6.10–8.45s`): 沿统一彗星丝带彗首领航，零跳变入位站 2 指尖星位
- *   - 站 2 (`8.45–10.75s`): 悬停于左上角指尖上方，10.00s 绽放天球虚线环与星芒
- *   - 飞行 2→3 (`10.75–12.85s`): 沿统一彗星丝带彗首领航，平滑落入站 3 蹲姿指尖下方
- *   - 站 3 (`12.85–16.00s`): 落于蹲姿伸手下方，15.10/15.55s 军鼓触发暖金爆闪
- *   - 飞行 3→4 (`16.00–19.70s`): 16s 摇滚起飞，领跑彗星丝带冲向展厅尽头站 4
- *   - 站 4 (`19.70–29.40s`): 轻柔伴飞于尽头坐姿回眸旁，27.07s 起旋入中心融进第二幕翠绿奇点
+ * 全程唯一的 3D 领航十字星 ✦ 轨迹（0.00s – 29.74s，丝滑带惯性、灵动悬停、螺旋收束）：
+ *   - 站 1 (`0.00–6.10s`): 从左侧入场沿正前方弧段巡航蓄势（无末尾刹停顿挫），带着速度顺势飞出轨道
+ *   - 飞行 1→2 (`6.10–8.45s`): 沿大弧线彗星主轴领跑，丝滑落入站 2 指尖上方
+ *   - 站 2 (`8.45–10.75s`): 灵动 3D 8 字微幅悬浮呼应指尖，10.00s 绽放天球虚线环与星芒
+ *   - 飞行 2→3 (`10.75–12.85s`): 沿斜向彗星主轴领跑，平滑坠落站 3 蹲姿指尖下方
+ *   - 站 3 (`12.85–16.00s`): 低空柔波悬停，15.10/15.55s 军鼓触发暖金爆闪
+ *   - 飞行 3→4 (`16.00–19.70s`): 16s 摇滚顺势扬起，舒展大弧领跑至展厅尽头站 4
+ *   - 站 4 (`19.70–29.40s`): 轻柔 3D 轨道伴飞于坐姿回眸旁，27.07s 起优雅螺旋卷入中心翠绿示波奇点
  */
 function buildAct1GuideStar(t, beat, ring1, posePoint, poseSquat) {
   const pulse = beat?.pulse || 0;
@@ -69,9 +68,9 @@ function buildAct1GuideStar(t, beat, ring1, posePoint, poseSquat) {
   const pos3 = new Float32Array(3);
   const tail3 = new Float32Array(3);
 
-  // 站 1 椭圆前弧起止角：从左端 (1.02π) 沿正前方 (sin < 0 => z < STATION_1.z) 滑向右侧前方 (1.86π)，全程不穿过人物背后！
-  const ORBIT_START_ANG = Math.PI * 1.02;
-  const ORBIT_END_ANG = Math.PI * 1.86;
+  // 站 1 椭圆前弧起止角：从左侧 (1.04π) 沿正前方巡航加速至右前 (1.84π)，带着初速度直接起飞
+  const ORBIT_START_ANG = Math.PI * 1.04;
+  const ORBIT_END_ANG = Math.PI * 1.84;
   const ring1Depart = {
     ...ring1,
     tiltX: 0.14 + Math.sin(6.10 * 0.4) * 0.03,
@@ -104,10 +103,12 @@ function buildAct1GuideStar(t, beat, ring1, posePoint, poseSquat) {
     : { x: 0.28, y: 0.90, z: STATION_3.z - 0.05 };
 
   // 站 4 尽头伴飞星位
-  const star4Pos = { x: 0.60, y: -0.54, z: STATION_4.z - 0.36 };
+  const star4Pos = { x: 0.62, y: -0.52, z: STATION_4.z - 0.36 };
 
   if (t < 6.10) {
-    const orbitP = easeInOutCubic(clamp(t / 6.10, 0, 1));
+    // 顺滑巡航微加速曲线：末尾不刹停，带着流动惯性自然飞离轨道
+    const p = clamp(t / 6.10, 0, 1);
+    const orbitP = p * 0.68 + p * p * 0.32;
     const angle = lerp(ORBIT_START_ANG, ORBIT_END_ANG, orbitP);
     evalOrbitRingPoint3D(ringPt, ring1, angle);
     const introA = smoothstep(0.65, 1.95, t);
@@ -130,15 +131,14 @@ function buildAct1GuideStar(t, beat, ring1, posePoint, poseSquat) {
   if (t < 8.45) {
     const u = clamp((t - 6.10) / 2.35, 0, 1);
     const speedEnv = Math.sin(u * Math.PI);
-    const sStar = clamp(evalCometHeadPhase(u) + 0.042 * speedEnv, 0, 1);
-    evalLockedGuidePos3D(pos3, sStar, u, star1Depart, star2Pos, STATION_1, STATION_2, 'overtake_left');
+    const sStar = clamp(evalCometHeadPhase(u) + 0.050 * speedEnv, 0, 1);
+    evalSmoothGuidePos3D(pos3, sStar, star1Depart, star2Pos, STATION_1, STATION_2, 'overtake_left');
     const tailPoints = [];
     if (speedEnv > 0.04) {
       for (let k = 1; k <= 8; k++) {
-        const uk = clamp(u - k * 0.022, 0, 1);
-        const sk = clamp(sStar - k * 0.024, 0, 1);
-        evalLockedGuidePos3D(tail3, sk, uk, star1Depart, star2Pos, STATION_1, STATION_2, 'overtake_left');
-        tailPoints.push({ wx: tail3[0], wy: tail3[1], wz: tail3[2], a: (1 - k / 9) * speedEnv * 0.80 });
+        const sk = clamp(sStar - k * 0.022, 0, 1);
+        evalSmoothGuidePos3D(tail3, sk, star1Depart, star2Pos, STATION_1, STATION_2, 'overtake_left');
+        tailPoints.push({ wx: tail3[0], wy: tail3[1], wz: tail3[2], a: (1 - k / 9) * speedEnv * 0.78 });
       }
     }
     const arriveRing = smoothstep(0.80, 1.0, u);
@@ -161,11 +161,12 @@ function buildAct1GuideStar(t, beat, ring1, posePoint, poseSquat) {
 
   if (t < 10.75) {
     const peak10 = Math.exp(-Math.pow((t - 10.00) / 0.24, 2));
-    const bobEnv2 = Math.sin(clamp((t - 8.45) / 2.30, 0, 1) * Math.PI);
+    const dt2 = t - 8.45;
+    const env2 = Math.sin(clamp(dt2 / 2.30, 0, 1) * Math.PI);
     return {
-      wx: star2Pos.x,
-      wy: star2Pos.y + Math.sin(t * 2.4) * 0.014 * bobEnv2,
-      wz: star2Pos.z,
+      wx: star2Pos.x + Math.sin(dt2 * 2.1) * 0.052 * env2,
+      wy: star2Pos.y + Math.sin(dt2 * 4.2) * 0.026 * env2,
+      wz: star2Pos.z + Math.cos(dt2 * 2.1 - Math.PI * 0.5) * 0.035 * env2,
       alpha: 1.0,
       size: 20.0 + pulse * 8.5,
       glowHex: '#9C6CFF',
@@ -182,15 +183,14 @@ function buildAct1GuideStar(t, beat, ring1, posePoint, poseSquat) {
   if (t < 12.85) {
     const u = clamp((t - 10.75) / 2.10, 0, 1);
     const speedEnv = Math.sin(u * Math.PI);
-    const sStar = clamp(evalCometHeadPhase(u) + 0.042 * speedEnv, 0, 1);
-    evalLockedGuidePos3D(pos3, sStar, u, star2Pos, star3Pos, STATION_2, STATION_3, 'sweep_right');
+    const sStar = clamp(evalCometHeadPhase(u) + 0.050 * speedEnv, 0, 1);
+    evalSmoothGuidePos3D(pos3, sStar, star2Pos, star3Pos, STATION_2, STATION_3, 'sweep_right');
     const tailPoints = [];
     if (speedEnv > 0.04) {
       for (let k = 1; k <= 8; k++) {
-        const uk = clamp(u - k * 0.022, 0, 1);
-        const sk = clamp(sStar - k * 0.024, 0, 1);
-        evalLockedGuidePos3D(tail3, sk, uk, star2Pos, star3Pos, STATION_2, STATION_3, 'sweep_right');
-        tailPoints.push({ wx: tail3[0], wy: tail3[1], wz: tail3[2], a: (1 - k / 9) * speedEnv * 0.80 });
+        const sk = clamp(sStar - k * 0.022, 0, 1);
+        evalSmoothGuidePos3D(tail3, sk, star2Pos, star3Pos, STATION_2, STATION_3, 'sweep_right');
+        tailPoints.push({ wx: tail3[0], wy: tail3[1], wz: tail3[2], a: (1 - k / 9) * speedEnv * 0.78 });
       }
     }
     const arriveFloor = smoothstep(0.78, 1.0, u);
@@ -214,11 +214,12 @@ function buildAct1GuideStar(t, beat, ring1, posePoint, poseSquat) {
     const snare151 = Math.exp(-Math.pow((t - 15.10) / 0.20, 2));
     const snare155 = Math.exp(-Math.pow((t - 15.55) / 0.20, 2));
     const burst = snare151 * 0.85 + snare155 * 1.15;
-    const bobEnv3 = Math.sin(clamp((t - 12.85) / 3.15, 0, 1) * Math.PI);
+    const dt3 = t - 12.85;
+    const env3 = Math.sin(clamp(dt3 / 3.15, 0, 1) * Math.PI);
     return {
-      wx: star3Pos.x,
-      wy: star3Pos.y + Math.sin(t * 2.8) * 0.010 * bobEnv3,
-      wz: star3Pos.z,
+      wx: star3Pos.x + Math.sin(dt3 * 1.7) * 0.044 * env3,
+      wy: star3Pos.y + Math.sin(dt3 * 3.4) * 0.024 * env3,
+      wz: star3Pos.z + Math.sin(dt3 * 1.3) * 0.028 * env3,
       alpha: 1.0,
       size: 15.0 + pulse * 6.0,
       glowHex: PALETTE.eyeGold,
@@ -234,15 +235,14 @@ function buildAct1GuideStar(t, beat, ring1, posePoint, poseSquat) {
   if (t < 19.70) {
     const u = clamp((t - 16.00) / 3.70, 0, 1);
     const speedEnv = Math.sin(u * Math.PI);
-    const sStar = clamp(evalCometHeadPhase(u) + 0.042 * speedEnv, 0, 1);
-    evalLockedGuidePos3D(pos3, sStar, u, star3Pos, star4Pos, STATION_3, STATION_4, 'tunnel_sprint');
+    const sStar = clamp(evalCometHeadPhase(u) + 0.052 * speedEnv, 0, 1);
+    evalSmoothGuidePos3D(pos3, sStar, star3Pos, star4Pos, STATION_3, STATION_4, 'tunnel_sprint');
     const tailPoints = [];
     if (speedEnv > 0.04) {
       for (let k = 1; k <= 10; k++) {
-        const uk = clamp(u - k * 0.018, 0, 1);
-        const sk = clamp(sStar - k * 0.020, 0, 1);
-        evalLockedGuidePos3D(tail3, sk, uk, star3Pos, star4Pos, STATION_3, STATION_4, 'tunnel_sprint');
-        tailPoints.push({ wx: tail3[0], wy: tail3[1], wz: tail3[2], a: (1 - k / 11) * speedEnv * 0.85 });
+        const sk = clamp(sStar - k * 0.018, 0, 1);
+        evalSmoothGuidePos3D(tail3, sk, star3Pos, star4Pos, STATION_3, STATION_4, 'tunnel_sprint');
+        tailPoints.push({ wx: tail3[0], wy: tail3[1], wz: tail3[2], a: (1 - k / 11) * speedEnv * 0.82 });
       }
     }
     return {
@@ -261,12 +261,24 @@ function buildAct1GuideStar(t, beat, ring1, posePoint, poseSquat) {
     };
   }
 
-  // 站 4 (`19.70–29.74s`): 柔和伴飞于尽头回眸旁（入站零漂移无缝衔接）-> 27.07s 旋入中心融入第二幕翠绿示波奇点
+  // 站 4 (`19.70–29.74s`): 柔和 3D 漂浮伴飞 -> 27.07s 起优雅螺旋旋入中心翠绿示波奇点
+  const dt4 = t - 19.70;
   const pinchP = easeInOutCubic(clamp((t - 27.07) / 1.95, 0, 1));
   const driftEnv = smoothstep(19.70, 20.65, t) * (1 - pinchP);
-  const wx = lerp(star4Pos.x + Math.sin((t - 19.70) * 0.95) * 0.12 * driftEnv, 0.0, pinchP);
-  const wy = lerp(star4Pos.y + Math.sin((t - 19.70) * 1.25) * 0.08 * driftEnv, 0.06, pinchP);
-  const wz = lerp(star4Pos.z, STATION_4.z, pinchP);
+  const holdX = star4Pos.x + Math.sin(dt4 * 0.92) * 0.16 * driftEnv;
+  const holdY = star4Pos.y + Math.sin(dt4 * 1.45) * 0.11 * driftEnv;
+  const holdZ = star4Pos.z + Math.sin(dt4 * 0.72) * 0.10 * driftEnv;
+
+  // 27.07s 起沿柔和螺旋线旋入中心奇点 (0, 0.06, STATION_4.z)，告别僵硬直线拉扯
+  const dx0 = holdX;
+  const dy0 = holdY - 0.06;
+  const swirlAng = pinchP * Math.PI * 1.35;
+  const cosSw = Math.cos(swirlAng);
+  const sinSw = Math.sin(swirlAng);
+  const radKeep = 1 - pinchP;
+  const wx = (dx0 * cosSw - dy0 * sinSw) * radKeep;
+  const wy = 0.06 + (dx0 * sinSw + dy0 * cosSw) * radKeep;
+  const wz = lerp(holdZ, STATION_4.z, pinchP);
   const fadeOut = 1 - smoothstep(28.75, 29.35, t);
   const isGreen = pinchP > 0.45;
   return {
@@ -595,19 +607,19 @@ export function renderAct1SiliconGenesis(ctx, state) {
   };
   const orbitRings = ring1.alpha > 0.005 ? [ring1] : null;
 
-  // 宽敞暗室两侧双色霓虹虚线灯条（洋红 #E84BFF + 暖金 #F5C04A）+ 站 4 身后尽头端墙终结线：
-  // 首镜完全关闭保持纯净 -> 5.75s 沿房间纵深顺序点亮至 HALL_END_Z (17.35) 止步 -> 27.25s 磁箍前渐熄
+  // 宽敞暗室两侧双色霓虹虚线灯条（洋红 #E84BFF + 暖金 #F5C04A，无端墙横边）：
+  // 首镜完全关闭 -> 5.75s–8.00s 沿纵深从近到远逐节依次点亮至尽头完整末段 -> 27.25s 渐熄
   const runwayAlpha =
-    smoothstep(5.75, 6.45, t) * (1 - smoothstep(27.25, 28.55, t)) * 0.72;
+    smoothstep(5.72, 5.86, t) * (1 - smoothstep(27.25, 28.55, t)) * 0.72;
   const neonRunway =
     runwayAlpha > 0.005
       ? {
           alpha: runwayAlpha,
-          igniteZ: lerp(2.0, 18.8, easeOutCubic(clamp((t - 5.75) / 1.55, 0, 1))),
-          halfW: 3.55,
+          igniteZ: lerp(2.2, HALL_END_Z + 1.2, clamp((t - 5.75) / 2.25, 0, 1)),
+          halfW: 2.85,
           floorY: 1.08,
           zMax: HALL_END_Z,
-          endWall: true,
+          endWall: false,
           colA: '#E84BFF',
           coreA: '#FFD6FF',
           colB: '#F5C04A',
