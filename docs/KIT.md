@@ -56,7 +56,8 @@ All canonical artwork sources live in `assets/concepts/`; all deterministic extr
 - **Direct-Loaded Raster Artworks** (loaded by `src/engine/assets.js` alongside JSON clouds):
   - `assets/concepts/gemini_fisheye_crt.jpg` → Scene 2D WebGL1 fisheye CRT reveal
   - `assets/concepts/neon_gemini_female.png` & `neon_gemini_male.png` → Scene 5A darkroom neon standees
-  - `assets/concepts/honeycomb_avatar.png` (`honeycomb_avatar`) → Act VII–VIII V9.0 Honeycomb Matrix circular center disc (1024×1024 upright bezel-free crop from 2.8K master artwork)
+  - `assets/concepts/music_image.png` (`music_image`) → Act VII–VIII V9.2 Honeycomb Matrix primary rotating cover artwork (`SPIN_AVATAR_DISC = true`) + deterministic 48×48 hue-bucket palette extraction
+  - `assets/concepts/honeycomb_avatar.png` (`honeycomb_avatar`) → Fallback upright avatar crop
 
 ---
 

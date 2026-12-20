@@ -1,14 +1,15 @@
 /**
- * Act VII–VIII (`177.50s – 211.91s`) 心形蜂窝矩阵与电影落幕式片尾（ED）确定性渲染引擎（V9.1）
+ * Act VII–VIII (`177.50s – 211.91s`) 心形蜂窝矩阵与电影落幕式片尾（ED）确定性渲染引擎（V9.2 — 1:1 Demo 参数对齐版）
  *
- * 核心物理与视觉重构（1:1 对标实录 Demo 质感）：
- *   1. 100% Pure Function f(t, beat, audioFeatures)：零 Math.random()、零跨帧可变状态。
- *   2. 真实延迟径向声波传播（Delayed Radial Wave Propagation）：按六边形距圆盘距离回查真实 FLAC 音频历史帧
- *      + 5 抽头因果包络（快攻 + 丝滑余晖）+ 频谱瞬态通量（Spectral Flux），让鼓点与和弦从中心逐环向外真实荡开。
- *   3. 真实指数径向衰减 + 动态阈值点亮/熄灭门限（Schmitt-Trigger Gate）：
- *      绝不铺死平静态色块！低能量外围格子彻底熄灭归入深邃哑光蜂窝底纹，高能乐句与重拍动态向外绽放有机聚类波簇。
- *   4. 4K 友好加色光学辉光：采用预烘焙径向精灵图集（stampGlow）替代循环 shadowBlur，高能紫/粉/珊瑚色块呈现宝石级霓虹晕染。
- *   5. 精准复刻 Demo「粒子环（particleRing）」中心圆盘皮肤：内层连续平滑音频波纹线 + 108 颗外跃珍珠点阵与 2–6 阶羽化径向尾迹。
+ * 与原版 Demo (`assets/demo/src/types/visualizer.ts` / `presets.ts` / `hexMatrix.ts` / `HoneycombCanvas.tsx`) 100% 参数同构：
+ *   - 直接支持你在 Demo 面板中调好的全套参数，原封不动填入下方 `DEMO_STAGE_PRESETS.stage1` / `stage2` 即可 1:1 复现！
+ *   - 完整支持：
+ *     1. 8 种区域预设 (`full`/`heart`/`star`/`hexagram`/`ring`/`butterfly`/`diamond`/`wave`) + 自定义笔刷键表 (`customMaskKeys`)
+ *     2. 5 种平面动效 (`flat`/`nested`/`trisplit`/`ripple`/`circuit`)
+ *     3. 4 种封面边框皮肤 (`hexagon`/`waterWave`/`particleRing`/`equalizer`)
+ *     4. 6 种静态主题 (`cover`/`cyber`/`solar`/`aurora`/`crimson`/`mono`) + 5 种自动流光 (`off`/`prism`/`twilight`/`ember`/`coverDrift`)
+ *        其中 `cover` / `coverDrift` 采用与 `colorExtract.ts` 完全一致的确定性 48×48 色相分桶算法直接从 `music_image.png` 提取！
+ *     5. 100% Pure Function f(t, beat, audioFeatures)：零 Math.random()、零跨帧可变状态、4K 极速无 shadowBlur。
  */
 
 import { PALETTE, FONTS, rgba } from '../../engine/theme.js';
@@ -24,8 +25,64 @@ import {
 import { drawStarSpark, stampGlow } from '../opticalDarkroom.js';
 import { drawExtractedCloudHologram } from '../motifs/pointCloudRenderer.js';
 
-// === 顶层可一键配置常量 ===
-const SPIN_AVATAR_DISC = false;
+// =================================================================================================
+// 1. 原版 DEMO 1:1 对齐参数预设区（用户可在 Demo 调好后直接按字段替换！）
+// =================================================================================================
+export const SPIN_AVATAR_DISC = true; // 已开启封面旋转模式（转速由 coverSpinSpeed 精确控制，205.40s 随 EXECUTION. 丝滑刹停）
+
+export const DEMO_STAGE_PRESETS = {
+  /** 阶段一：Love Bridge（177.50s – 192.21s） */
+  stage1: {
+    maskPreset: 'heart',           // 'full' | 'heart' | 'star' | 'hexagram' | 'ring' | 'butterfly' | 'diamond' | 'wave' | 'custom'
+    customMaskKeys: null,          // 若 maskPreset === 'custom'，填入 Demo 导出的 ['q,r', ...] 数组
+    effectMode: 'flat',            // 'flat' | 'nested' | 'trisplit' | 'ripple' | 'circuit'
+    coverBorderStyle: 'particleRing', // 'hexagon' | 'waterWave' | 'particleRing' | 'equalizer'
+    themeId: 'cover',              // 'cover' | 'cyber' | 'solar' | 'aurora' | 'crimson' | 'mono'
+    autoColorMode: 'coverDrift',   // 'off' | 'prism' | 'twilight' | 'ember' | 'coverDrift'
+    colorCycleSpeed: 0.8,          // 0.2 - 2.5
+    colorPhaseOffset: 0.0,         // 起始色相偏移（可选）
+    hexScale: 0.96,                // 0.6 - 1.8 底层蜂窝缩放
+    coverScale: 1.05,              // 0.5 - 1.8 顶层封面缩放
+    coverOffsetX: 0.0,             // -0.42 - 0.42（0.0 = 居中 0.50w）
+    coverOffsetY: -0.04,           // -0.38 - 0.38（微抬避让底部双语歌词）
+    radialDecay: 0.58,             // 0.2 - 1.8 径向衰减（越小外圈越饱满）
+    ignitionThreshold: 0.16,       // 0.06 - 0.50 动态点亮/熄灭门限
+    gridGap: 4.8,                  // 2 - 8 蜂窝间隙 px
+    sensitivity: 1.20,             // 0.5 - 2.0 音频灵敏度
+    dynamicContrast: 1.85,         // 1.0 - 3.0 动态对比度/瞬态冲击
+    particleDensity: 0.75,         // 0 - 1.5 几何星尘密度
+    coverSpinSpeed: 1.0,           // 0 - 2.0 封面顺时针转速（0.45 * coverSpinSpeed rad/s）
+    borderOpacity: 0.06,           // 0.02 - 0.24 哑光底纹网格透明度
+    glowIntensity: 0.55,           // 0 - 1.0 环境光晕与亮格辉光强度
+  },
+
+  /** 阶段二：左侧收敛蜂窝 + 右侧电影落幕 ED（192.21s – 211.91s） */
+  stage2: {
+    maskPreset: 'full',            // 默认全矩阵 + 径向衰减自然呼吸（右侧 > 0.495w 自动软隔离防侵占字幕区）
+    customMaskKeys: null,
+    effectMode: 'flat',
+    coverBorderStyle: 'particleRing',
+    themeId: 'cover',
+    autoColorMode: 'coverDrift',
+    colorCycleSpeed: 0.65,
+    colorPhaseOffset: 0.4,
+    hexScale: 1.0,
+    coverScale: 0.96,
+    coverOffsetX: -0.23,           // 0.50 - 0.23 = 0.27w（左侧黄金构图锚点）
+    coverOffsetY: 0.0,             // 0.50h
+    radialDecay: 1.05,             // 阶段二自然收敛在圆盘周围有机呼吸，绝不越过中线
+    ignitionThreshold: 0.20,
+    gridGap: 4.8,
+    sensitivity: 1.25,
+    dynamicContrast: 1.90,
+    particleDensity: 0.65,
+    coverSpinSpeed: 0.85,
+    borderOpacity: 0.055,
+    glowIntensity: 0.48,
+    rightGuardStartFrac: 0.43,     // 阶段二右侧字幕安全隔离起点（0.43w -> 0.495w 柔滑衰减至 0）
+    rightGuardEndFrac: 0.495,
+  },
+};
 
 const CREDITS_BLOCKS = [
   { type: 'title', text: 'world.execute(me);', sub: 'GENERATIVE AUDIO-VISUAL MV' },
@@ -49,32 +106,111 @@ const FINAL_FADE_START_T = 209.20;
 const FINAL_FADE_END_T = 211.35;
 
 const SQRT3 = Math.sqrt(3);
+const HUB_POINTY_APOTHEM_UNITS = 3.5;
 const FLAT_HEX_ANGLES = [0, 1, 2, 3, 4, 5].map((i) => (Math.PI / 3) * i);
 const FLAT_HEX_COS = FLAT_HEX_ANGLES.map((a) => Math.cos(a));
 const FLAT_HEX_SIN = FLAT_HEX_ANGLES.map((a) => Math.sin(a));
+const POINTY_HEX_ANGLES = [0, 1, 2, 3, 4, 5].map((i) => (Math.PI / 3) * i + Math.PI / 6);
+const POINTY_HEX_COS = POINTY_HEX_ANGLES.map((a) => Math.cos(a));
+const POINTY_HEX_SIN = POINTY_HEX_ANGLES.map((a) => Math.sin(a));
+
+// === 1:1 移植自 assets/demo/src/data/presets.ts 的静态主题与流光色板 ===
+const STATIC_NEON_THEMES = {
+  cyber: {
+    glowRgb: [34, 211, 238],
+    secondaryRgb: [129, 140, 248],
+    accentRgb: [244, 114, 182],
+    bgRgb: [7, 10, 18],
+    hubRgb: [13, 18, 32],
+  },
+  solar: {
+    glowRgb: [251, 191, 36],
+    secondaryRgb: [251, 146, 60],
+    accentRgb: [251, 113, 133],
+    bgRgb: [11, 9, 11],
+    hubRgb: [21, 17, 20],
+  },
+  aurora: {
+    glowRgb: [52, 211, 153],
+    secondaryRgb: [56, 189, 248],
+    accentRgb: [96, 165, 250],
+    bgRgb: [6, 11, 15],
+    hubRgb: [12, 21, 29],
+  },
+  crimson: {
+    glowRgb: [251, 113, 133],
+    secondaryRgb: [192, 132, 252],
+    accentRgb: [244, 63, 94],
+    bgRgb: [10, 7, 14],
+    hubRgb: [20, 14, 28],
+  },
+  mono: {
+    glowRgb: [241, 245, 249],
+    secondaryRgb: [148, 163, 184],
+    accentRgb: [56, 189, 248],
+    bgRgb: [9, 11, 16],
+    hubRgb: [17, 21, 31],
+  },
+};
+
+const AUTO_COLOR_STOPS = {
+  prism: [
+    { glowRgb: [34, 211, 238], secondaryRgb: [129, 140, 248], accentRgb: [244, 114, 182], bgRgb: [7, 10, 18], hubRgb: [13, 18, 32] },
+    { glowRgb: [251, 113, 133], secondaryRgb: [192, 132, 252], accentRgb: [244, 63, 94], bgRgb: [11, 7, 14], hubRgb: [20, 14, 28] },
+    { glowRgb: [251, 191, 36], secondaryRgb: [251, 146, 60], accentRgb: [251, 113, 133], bgRgb: [12, 9, 11], hubRgb: [22, 17, 20] },
+    { glowRgb: [52, 211, 153], secondaryRgb: [56, 189, 248], accentRgb: [129, 140, 248], bgRgb: [6, 11, 15], hubRgb: [12, 21, 29] },
+  ],
+  twilight: [
+    { glowRgb: [56, 189, 248], secondaryRgb: [99, 102, 241], accentRgb: [34, 211, 238], bgRgb: [6, 10, 18], hubRgb: [12, 18, 32] },
+    { glowRgb: [45, 212, 191], secondaryRgb: [52, 211, 153], accentRgb: [103, 232, 249], bgRgb: [6, 12, 14], hubRgb: [11, 22, 26] },
+    { glowRgb: [167, 139, 250], secondaryRgb: [129, 140, 248], accentRgb: [232, 121, 249], bgRgb: [10, 8, 18], hubRgb: [18, 15, 32] },
+    { glowRgb: [244, 114, 182], secondaryRgb: [192, 132, 252], accentRgb: [251, 146, 60], bgRgb: [13, 8, 14], hubRgb: [24, 14, 26] },
+  ],
+  ember: [
+    { glowRgb: [251, 191, 36], secondaryRgb: [249, 115, 22], accentRgb: [253, 224, 71], bgRgb: [13, 9, 8], hubRgb: [24, 17, 14] },
+    { glowRgb: [251, 113, 133], secondaryRgb: [244, 63, 94], accentRgb: [251, 146, 60], bgRgb: [13, 8, 10], hubRgb: [24, 14, 18] },
+    { glowRgb: [232, 121, 249], secondaryRgb: [192, 132, 252], accentRgb: [251, 113, 133], bgRgb: [12, 7, 15], hubRgb: [22, 13, 28] },
+    { glowRgb: [253, 186, 116], secondaryRgb: [251, 113, 133], accentRgb: [251, 191, 36], bgRgb: [12, 9, 10], hubRgb: [22, 16, 18] },
+  ],
+};
 
 let HEX_CELLS = null;
 let MOTES_SEEDS = null;
 let CREDITS_OFFSCREEN = null;
+const COVER_THEME_CACHE = new WeakMap();
+const MASK_SET_CACHE = new Map();
 
-// 预分配粒子环平滑缓冲（零每帧 GC）
+// 预分配边框皮肤缓冲（零每帧 GC）
 const RING_DOTS = 108;
+const EQ_BARS = 96;
+const WAVE_PTS = 72;
 const RING_RAW = new Float32Array(RING_DOTS);
 const RING_TMP_A = new Float32Array(RING_DOTS);
 const RING_TMP_B = new Float32Array(RING_DOTS);
 const RING_CURVE_X = new Float32Array(RING_DOTS);
 const RING_CURVE_Y = new Float32Array(RING_DOTS);
+const EQ_RAW = new Float32Array(EQ_BARS);
+const EQ_TMP = new Float32Array(EQ_BARS);
+const WAVE_RAW = new Float32Array(WAVE_PTS);
+const WAVE_TMP_A = new Float32Array(WAVE_PTS);
+const WAVE_TMP_B = new Float32Array(WAVE_PTS);
+const WAVE_XS = new Float32Array(WAVE_PTS);
+const WAVE_YS = new Float32Array(WAVE_PTS);
 
-/** C² 五次平滑阶跃（起止零速度、零加速度） */
+const WATER_BOKEH = Array.from({ length: 9 }, (_, i) => ({
+  baseAngle: (i / 9) * TAU + (i % 2) * 0.38,
+  orbitSpeed: (i % 2 === 0 ? 1 : -1) * (0.06 + (i % 4) * 0.025),
+  distMul: 1.2 + (i % 4) * 0.14,
+  sizeMul: 0.03 + (i % 3) * 0.016,
+  phase: i * 1.61,
+  colorIdx: i % 3,
+}));
+
 function smootherstep(edge0, edge1, x) {
   const u = clamp((x - edge0) / Math.max(1e-6, edge1 - edge0), 0, 1);
   return u * u * u * (u * (u * 6 - 15) + 10);
 }
 
-/**
- * 确定性单调阻尼时间积分器：
- * t <= brakeStart 时速率恒为 1.0；[brakeStart, brakeStart + brakeDur] 内 C¹ 平滑减速至 0 并恒定停驻，绝不倒转！
- */
 function dampedMonotonicTime(t, brakeStart = 205.15, brakeDur = 0.72) {
   if (t <= brakeStart) return t;
   const u = clamp((t - brakeStart) / brakeDur, 0, 1);
@@ -94,13 +230,213 @@ function rgbStr(rgb, a) {
   return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${clamp(a, 0, 1).toFixed(3)})`;
 }
 
-/** 量化至 32 步长十六进制以命中 opticalDarkroom 预烘焙图集槽位（4K 零动态纹理创建！） */
 function quantHexForAtlas(rgb) {
   const q = (v) => {
     const snapped = Math.round(clamp(v, 0, 255) / 32) * 32;
     return clamp(snapped, 0, 255).toString(16).padStart(2, '0');
   };
   return `#${q(rgb[0])}${q(rgb[1])}${q(rgb[2])}`.toUpperCase();
+}
+
+function rotateRgbHue([r, g, b], deg) {
+  const rad = (deg * Math.PI) / 180;
+  const cosA = Math.cos(rad);
+  const sinA = Math.sin(rad);
+  const k = 1 / 3;
+  const sq = Math.sqrt(k);
+  const m00 = cosA + (1 - cosA) * k;
+  const m01 = k * (1 - cosA) - sq * sinA;
+  const m02 = k * (1 - cosA) + sq * sinA;
+  const m10 = k * (1 - cosA) + sq * sinA;
+  const m11 = cosA + k * (1 - cosA);
+  const m12 = k * (1 - cosA) - sq * sinA;
+  const m20 = k * (1 - cosA) - sq * sinA;
+  const m21 = k * (1 - cosA) + sq * sinA;
+  const m22 = cosA + k * (1 - cosA);
+  return [
+    clamp(Math.round(r * m00 + g * m01 + b * m02), 0, 255),
+    clamp(Math.round(r * m10 + g * m11 + b * m12), 0, 255),
+    clamp(Math.round(r * m20 + g * m21 + b * m22), 0, 255),
+  ];
+}
+
+function rgbToHsl(r, g, b) {
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const l = (max + min) / 2;
+  let h = 0;
+  let s = 0;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    if (max === rn) h = (gn - bn) / d + (gn < bn ? 6 : 0);
+    else if (max === gn) h = (bn - rn) / d + 2;
+    else h = (rn - gn) / d + 4;
+    h *= 60;
+  }
+  return [h, s, l];
+}
+
+function hslToRgb(h, s, l) {
+  const hn = ((h % 360) + 360) % 360;
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((hn / 60) % 2) - 1));
+  const m = l - c / 2;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  if (hn < 60) [r, g, b] = [c, x, 0];
+  else if (hn < 120) [r, g, b] = [x, c, 0];
+  else if (hn < 180) [r, g, b] = [0, c, x];
+  else if (hn < 240) [r, g, b] = [0, x, c];
+  else if (hn < 300) [r, g, b] = [x, 0, c];
+  else [r, g, b] = [c, 0, x];
+  return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
+}
+
+function hueDistance(h1, h2) {
+  const d = Math.abs(h1 - h2) % 360;
+  return d > 180 ? 360 - d : d;
+}
+
+/**
+ * 1:1 复刻 assets/demo/src/utils/colorExtract.ts 的同步确定性封面色板提取器（仅对已解码原图执行一次并缓存）
+ */
+function extractCoverThemeSync(img) {
+  if (!img || img.naturalWidth <= 0) return STATIC_NEON_THEMES.crimson;
+  if (COVER_THEME_CACHE.has(img)) return COVER_THEME_CACHE.get(img);
+
+  try {
+    const size = 48;
+    const c =
+      typeof OffscreenCanvas !== 'undefined'
+        ? new OffscreenCanvas(size, size)
+        : document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0, size, size);
+    const { data } = g.getImageData(0, 0, size, size);
+
+    const bucketCount = 18;
+    const buckets = Array.from({ length: bucketCount }, () => ({
+      weight: 0,
+      hSin: 0,
+      hCos: 0,
+      sSum: 0,
+      lSum: 0,
+    }));
+
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 180) continue;
+      const [h, s, l] = rgbToHsl(data[i], data[i + 1], data[i + 2]);
+      if (l < 0.14 || l > 0.9 || s < 0.16) continue;
+      const vibrancy = s * s * (1 - Math.abs(l - 0.56) * 1.4);
+      if (vibrancy <= 0.02) continue;
+      const idx = Math.floor((h / 360) * bucketCount) % bucketCount;
+      const rad = (h * Math.PI) / 180;
+      buckets[idx].weight += vibrancy;
+      buckets[idx].hSin += Math.sin(rad) * vibrancy;
+      buckets[idx].hCos += Math.cos(rad) * vibrancy;
+      buckets[idx].sSum += s * vibrancy;
+      buckets[idx].lSum += l * vibrancy;
+    }
+
+    const ranked = buckets
+      .filter((b) => b.weight > 0.25)
+      .sort((a, b) => b.weight - a.weight)
+      .map((b) => ({
+        h: ((Math.atan2(b.hSin, b.hCos) * 180) / Math.PI + 360) % 360,
+        s: Math.min(0.88, Math.max(0.58, b.sSum / b.weight)),
+        l: Math.min(0.68, Math.max(0.54, b.lSum / b.weight)),
+        weight: b.weight,
+      }));
+
+    if (ranked.length === 0) {
+      COVER_THEME_CACHE.set(img, STATIC_NEON_THEMES.crimson);
+      return STATIC_NEON_THEMES.crimson;
+    }
+
+    const primaryHsl = ranked[0];
+    const distinctSecond = ranked.find((x) => hueDistance(x.h, primaryHsl.h) >= 42);
+    const secondaryHsl = distinctSecond ?? {
+      h: (primaryHsl.h + 52) % 360,
+      s: Math.max(0.55, primaryHsl.s - 0.06),
+      l: Math.min(0.7, primaryHsl.l + 0.04),
+    };
+    const distinctThird = ranked.find(
+      (x) => hueDistance(x.h, primaryHsl.h) >= 75 && hueDistance(x.h, secondaryHsl.h) >= 40
+    );
+    const accentHsl = distinctThird ?? {
+      h: (primaryHsl.h + 150) % 360,
+      s: Math.min(0.92, primaryHsl.s + 0.06),
+      l: 0.7,
+    };
+
+    const extracted = {
+      glowRgb: hslToRgb(primaryHsl.h, primaryHsl.s, primaryHsl.l),
+      secondaryRgb: hslToRgb(secondaryHsl.h, secondaryHsl.s, secondaryHsl.l),
+      accentRgb: hslToRgb(accentHsl.h, accentHsl.s, accentHsl.l),
+      bgRgb: hslToRgb(primaryHsl.h, 0.24, 0.045),
+      hubRgb: hslToRgb(primaryHsl.h, 0.22, 0.085),
+    };
+    COVER_THEME_CACHE.set(img, extracted);
+    return extracted;
+  } catch {
+    return STATIC_NEON_THEMES.crimson;
+  }
+}
+
+/**
+ * 1:1 复刻 assets/demo/src/data/presets.ts -> resolveMorphedTheme
+ */
+function resolveDemoTheme(presetCfg, coverTheme, tActive) {
+  const baseTheme =
+    presetCfg.themeId === 'cover'
+      ? coverTheme
+      : STATIC_NEON_THEMES[presetCfg.themeId] || STATIC_NEON_THEMES.cyber;
+  const mode = presetCfg.autoColorMode || 'off';
+  if (mode === 'off') {
+    return baseTheme;
+  }
+
+  const phase =
+    (tActive - SCENE_START_T) * 0.14 * (presetCfg.colorCycleSpeed ?? 0.8) +
+    (presetCfg.colorPhaseOffset ?? 0);
+
+  if (mode === 'coverDrift') {
+    const shiftDeg = Math.sin(phase * 0.9) * 58 + Math.sin(phase * 0.42) * 24;
+    return {
+      glowRgb: rotateRgbHue(coverTheme.glowRgb, shiftDeg),
+      secondaryRgb: rotateRgbHue(coverTheme.secondaryRgb, shiftDeg * 1.15),
+      accentRgb: rotateRgbHue(coverTheme.accentRgb, shiftDeg * 0.85),
+      bgRgb: rotateRgbHue(coverTheme.bgRgb, shiftDeg),
+      hubRgb: rotateRgbHue(coverTheme.hubRgb, shiftDeg),
+    };
+  }
+
+  const stops = AUTO_COLOR_STOPS[mode];
+  if (!stops || stops.length < 2) return baseTheme;
+
+  const total = stops.length;
+  const wrapped = ((phase % total) + total) % total;
+  const idxA = Math.floor(wrapped) % total;
+  const idxB = (idxA + 1) % total;
+  const rawT = wrapped - Math.floor(wrapped);
+  const st = rawT * rawT * (3 - 2 * rawT);
+  const a = stops[idxA];
+  const b = stops[idxB];
+
+  return {
+    glowRgb: lerpRgb(a.glowRgb, b.glowRgb, st),
+    secondaryRgb: lerpRgb(a.secondaryRgb, b.secondaryRgb, st),
+    accentRgb: lerpRgb(a.accentRgb, b.accentRgb, st),
+    bgRgb: lerpRgb(a.bgRgb, b.bgRgb, st),
+    hubRgb: lerpRgb(a.hubRgb, b.hubRgb, st),
+  };
 }
 
 function hexDistance(q1, r1, q2, r2) {
@@ -115,8 +451,84 @@ function hashGrid(q, r) {
   return n - Math.floor(n);
 }
 
+// === 1:1 复刻 assets/demo/src/utils/hexMatrix.ts 的 8 种区域几何遮罩 ===
+function pointInPolygon(x, y, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    const intersect = yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi + 1e-9) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+function buildStarPolygon(points, outerR, innerR, rotOffset) {
+  const verts = [];
+  for (let i = 0; i < points * 2; i++) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const a = rotOffset + (i * Math.PI) / points;
+    verts.push([Math.cos(a) * r, Math.sin(a) * r]);
+  }
+  return verts;
+}
+
+function buildTrianglePolygon(radius, rotOffset) {
+  const verts = [];
+  for (let i = 0; i < 3; i++) {
+    const a = rotOffset + (i * TAU) / 3;
+    verts.push([Math.cos(a) * radius, Math.sin(a) * radius]);
+  }
+  return verts;
+}
+
+const STAR_5_POLY = buildStarPolygon(5, 16.0, 6.9, -Math.PI / 2);
+const TRI_UP = buildTrianglePolygon(15.4, -Math.PI / 2);
+const TRI_DOWN = buildTrianglePolygon(15.4, Math.PI / 2);
+
+function isCellInMaskPreset(c, presetId, customSet) {
+  const { nx, ny, ring, key } = c;
+  switch (presetId) {
+    case 'custom':
+      return customSet ? customSet.has(key) : true;
+    case 'star':
+      return pointInPolygon(nx, ny + 0.45, STAR_5_POLY);
+    case 'heart': {
+      const x = nx / 12.2;
+      const y = (-ny + 1.2) / 11.2;
+      return Math.pow(x * x + y * y - 1, 3) - x * x * Math.pow(y, 3) <= 0.04;
+    }
+    case 'hexagram':
+      return pointInPolygon(nx, ny, TRI_UP) || pointInPolygon(nx, ny, TRI_DOWN);
+    case 'ring':
+      return ring === 0 || ring === 1 || ring === 3 || ring === 4 || ring === 7 || ring === 8 || ring === 11;
+    case 'butterfly': {
+      const ax = Math.abs(nx);
+      const upper = Math.hypot((ax - 9.8) / 9.2, (ny + 4.4) / 7.6) <= 1.0 && ax >= 2.2;
+      const lower = Math.hypot((ax - 8.0) / 7.2, (ny - 5.6) / 6.0) <= 1.0 && ax >= 1.8;
+      return upper || lower;
+    }
+    case 'diamond':
+      return Math.abs(nx) / 21.0 + Math.abs(ny) / 14.5 <= 1.0;
+    case 'wave':
+      return Math.abs(ny) <= 4.6 + 3.8 * Math.cos(nx * 0.32);
+    case 'full':
+    default:
+      return true;
+  }
+}
+
+function getCustomMaskSet(keys) {
+  if (!Array.isArray(keys) || keys.length === 0) return null;
+  const sig = keys.length + ':' + keys[0] + ':' + keys[keys.length - 1];
+  if (!MASK_SET_CACHE.has(sig)) {
+    MASK_SET_CACHE.set(sig, new Set(keys));
+  }
+  return MASK_SET_CACHE.get(sig);
+}
+
 /**
- * 线性插值采样真实 FLAC 离线音频特征（100% 确定性，支持任意延迟回查与瞬态通量计算）
+ * 线性插值采样真实 FLAC 离线音频特征（100% 确定性）
  */
 function sampleAudioFrame(audioFeatures, tSec, fallbackBeat) {
   const frames = audioFeatures?.frames;
@@ -148,17 +560,21 @@ function sampleAudioFrame(audioFeatures, tSec, fallbackBeat) {
 }
 
 /**
- * 预生成当前帧的径向延迟音频查表（32 个径向槽位，每槽含平滑能量、瞬态通量与衰减余晖，O(1) 极速查表！）
+ * 径向延迟音频查表（直接响应 Demo 参数 sensitivity 与 dynamicContrast）
  */
-function buildRadialWaveTable(audioFeatures, tActive, fallbackBeat, motionGain) {
-  const SLOTS = 36;
+function buildRadialWaveTable(audioFeatures, tActive, fallbackBeat, motionGain, sensitivity, dynamicContrast) {
+  const SLOTS = 42;
   const table = new Array(SLOTS);
   const tapOffsets = [0.0, 0.045, 0.105, 0.19, 0.31];
   const tapDecay = [1.0, 0.84, 0.66, 0.45, 0.25];
   const tapWeight = [0.42, 0.26, 0.17, 0.10, 0.05];
+  const gamma = clamp(dynamicContrast * 0.54, 0.55, 1.85);
+  const gain = clamp(sensitivity, 0.4, 2.4);
+
+  const shape = (v) => clamp(Math.pow(clamp(v * gain, 0, 1.5), gamma), 0, 1.35);
 
   for (let s = 0; s < SLOTS; s++) {
-    const delaySec = s * 0.019; // 每 1 单位蜂窝径向距离约延迟 19ms（与 Demo 1.15 frames @ 60fps 一致！）
+    const delaySec = s * 0.019;
     const tSlot = tActive - delaySec;
 
     let eBass = 0;
@@ -180,64 +596,54 @@ function buildRadialWaveTable(audioFeatures, tActive, fallbackBeat, motionGain) 
       if (g > peakGlow) peakGlow = g;
     }
 
-    // 真实频谱瞬态通量（捕捉每一次鼓点、钢琴和弦与人声起音！）
     const cur = sampleAudioFrame(audioFeatures, tSlot, fallbackBeat);
     const prev = sampleAudioFrame(audioFeatures, tSlot - 0.085, fallbackBeat);
-    const fluxBass = Math.max(0, cur.bass - prev.bass * 0.88);
-    const fluxMid = Math.max(0, cur.mid - prev.mid * 0.88);
-    const fluxHigh = Math.max(0, cur.high - prev.high * 0.88);
+    const fluxBass = Math.max(0, cur.bass - prev.bass * 0.88) * gain;
+    const fluxMid = Math.max(0, cur.mid - prev.mid * 0.88) * gain;
+    const fluxHigh = Math.max(0, cur.high - prev.high * 0.88) * gain;
 
-    // 130 BPM 辅助律动脉冲（在轻柔尾奏段也能保持优雅呼吸感）
     const slotBeat = Math.max(0, tSlot - 0.080) * (130.0 / 60.0);
     const bp = slotBeat - Math.floor(slotBeat);
     const beatPulse = Math.exp(-bp * 5.0);
 
     table[s] = {
-      bass: clamp(eBass * 1.18 + fluxBass * 0.55, 0, 1.2) * motionGain,
-      mid: clamp(eMid * 1.15 + fluxMid * 0.50, 0, 1.2) * motionGain,
-      high: clamp(eHigh * 1.18 + fluxHigh * 0.55, 0, 1.2) * motionGain,
-      rms: clamp(eRms * 1.15, 0, 1.2) * motionGain,
-      flux: clamp(fluxBass * 0.55 + fluxMid * 0.35 + fluxHigh * 0.25, 0, 1.0) * motionGain,
-      afterglow: clamp(peakGlow * 1.22, 0, 1.15) * motionGain,
-      beatPulse: clamp(cur.bass * 0.72 + beatPulse * 0.28, 0, 1.0) * motionGain,
+      bass: clamp(shape(eBass) + fluxBass * 0.45, 0, 1.25) * motionGain,
+      mid: clamp(shape(eMid) + fluxMid * 0.42, 0, 1.25) * motionGain,
+      high: clamp(shape(eHigh) + fluxHigh * 0.45, 0, 1.25) * motionGain,
+      rms: clamp(shape(eRms), 0, 1.2) * motionGain,
+      flux: clamp((fluxBass * 0.55 + fluxMid * 0.35 + fluxHigh * 0.25) * (dynamicContrast / 1.9), 0, 1.0) * motionGain,
+      afterglow: clamp(shape(peakGlow * 1.08), 0, 1.15) * motionGain,
+      beatPulse: clamp(shape(cur.bass) * 0.72 + beatPulse * 0.28, 0, 1.0) * motionGain,
     };
   }
   return table;
 }
 
 /**
- * 预生成不可变 Flat-Top 六边形网格（含空间谐波频段权重与心形遮罩）
+ * 预生成不可变 Flat-Top 六边形网格（完全沿用 hexMatrix.ts 坐标系与 64-bin 空间谐波映射）
  */
 function getHexCells() {
   if (HEX_CELLS) return HEX_CELLS;
   const cells = [];
-  const maxQ = 32;
-  const maxR = 24;
+  const maxQ = 34;
+  const maxR = 26;
 
   for (let q = -maxQ; q <= maxQ; q++) {
     for (let r = -maxR; r <= maxR; r++) {
       const nx = 1.5 * q;
       const ny = SQRT3 * (r + q * 0.5);
-      if (Math.abs(nx) > 46.0 || Math.abs(ny) > 22.0) continue;
+      if (Math.abs(nx) > 46.0 || Math.abs(ny) > 24.0) continue;
 
       const ring = hexDistance(q, r, 0, 0);
       const dist = Math.hypot(nx, ny);
       const angle = Math.atan2(ny, nx);
       const rnd = hashGrid(q, r);
 
-      // 阶段一心形隐式方程（沿用 hexMatrix.ts 经典心形比例）
-      const hx = nx / 11.4;
-      const hy = (-ny + 1.0) / 10.6;
-      const heartEq = Math.pow(hx * hx + hy * hy - 1, 3) - hx * hx * Math.pow(hy, 3);
-      const inHeart = heartEq <= 0.04;
-
-      // 空间谐波频段分配（复刻 hexMatrix.ts lines 85-104：产生真实有机聚类而非死板同心圆！）
-      const normDist = clamp(dist / 22.0, 0, 1);
+      const normDist = clamp(dist / 26.0, 0, 1);
       const sectorNorm =
         Math.abs((((angle + Math.PI) % (Math.PI / 1.5)) / (Math.PI / 1.5)) - 0.5) * 2;
       const freqPos = clamp(normDist * 0.45 + sectorNorm * 0.42 + (rnd - 0.5) * 0.22, 0, 1);
 
-      // 将连续频段位置映射到 [低频, 中频, 高频] 混合权重
       const wBass = clamp(1.0 - freqPos * 1.65, 0.08, 1.0);
       const wHigh = clamp((freqPos - 0.38) * 1.65, 0.08, 1.0);
       const wMid = clamp(1.0 - Math.abs(freqPos - 0.48) * 1.9, 0.15, 1.0);
@@ -249,6 +655,7 @@ function getHexCells() {
         0.25 * Math.cos(nx * 0.26 - ny * 0.48);
 
       cells.push({
+        key: `${q},${r}`,
         q,
         r,
         nx,
@@ -257,14 +664,12 @@ function getHexCells() {
         ring,
         angle,
         rnd,
-        inHeart,
-        heartWeight: inHeart ? 1.0 : 0.0,
-        heartEdgeBoost: inHeart ? clamp(1 - Math.abs(heartEq - 0.04) * 3.4, 0, 1) : 0,
         wBass: wBass / wSum,
         wMid: wMid / wSum,
         wHigh: wHigh / wSum,
-        clusterWeight: 0.74 + clusterWave * 0.44,
+        clusterWeight: 0.76 + clusterWave * 0.40,
         phaseOffset: rnd * TAU,
+        triSeed: Math.floor(rnd * 6),
       });
     }
   }
@@ -274,13 +679,10 @@ function getHexCells() {
   return HEX_CELLS;
 }
 
-/**
- * 预生成 56 颗确定性平面几何微粒种子（点 / 细小空心六边形 / 60° 短线，对标 Demo FlatParticle）
- */
 function getMoteSeeds() {
   if (MOTES_SEEDS) return MOTES_SEEDS;
-  const list = new Array(56);
-  for (let i = 0; i < 56; i++) {
+  const list = new Array(96); // 支持 particleDensity 最高 1.5 -> 96 颗
+  for (let i = 0; i < 96; i++) {
     const k = hash1D(i, 9103);
     const hexDir = Math.floor(hash1D(i, 9115) * 6) * (Math.PI / 3);
     list[i] = {
@@ -288,11 +690,11 @@ function getMoteSeeds() {
       moveAngle: hexDir,
       speed: 0.055 + hash1D(i, 9133) * 0.085,
       seedPhase: hash1D(i, 9137),
-      maxTravel: 210 + hash1D(i, 9151) * 300,
-      size: k < 0.45 ? 1.4 + hash1D(i, 9157) * 1.4 : 2.2 + hash1D(i, 9157) * 2.0,
+      maxTravel: 210 + hash1D(i, 9151) * 320,
+      size: k < 0.45 ? 1.3 + hash1D(i, 9157) * 1.4 : 2.2 + hash1D(i, 9157) * 2.0,
       kind: k < 0.45 ? 'dot' : k < 0.78 ? 'hex' : 'dash',
       colorSlot: i % 3,
-      baseAlpha: 0.16 + hash1D(i, 9161) * 0.24,
+      baseAlpha: 0.14 + hash1D(i, 9161) * 0.22,
     };
   }
   MOTES_SEEDS = list;
@@ -310,6 +712,17 @@ function traceFlatHex(ctx, cx, cy, r) {
   ctx.closePath();
 }
 
+function tracePointyHex(ctx, cx, cy, r) {
+  ctx.beginPath();
+  ctx.moveTo(cx + POINTY_HEX_COS[0] * r, cy + POINTY_HEX_SIN[0] * r);
+  ctx.lineTo(cx + POINTY_HEX_COS[1] * r, cy + POINTY_HEX_SIN[1] * r);
+  ctx.lineTo(cx + POINTY_HEX_COS[2] * r, cy + POINTY_HEX_SIN[2] * r);
+  ctx.lineTo(cx + POINTY_HEX_COS[3] * r, cy + POINTY_HEX_SIN[3] * r);
+  ctx.lineTo(cx + POINTY_HEX_COS[4] * r, cy + POINTY_HEX_SIN[4] * r);
+  ctx.lineTo(cx + POINTY_HEX_COS[5] * r, cy + POINTY_HEX_SIN[5] * r);
+  ctx.closePath();
+}
+
 function traceSmoothClosedCurve(ctx, xs, ys, count) {
   if (count < 3) return;
   const startMx = (xs[count - 1] + xs[0]) * 0.5;
@@ -323,50 +736,6 @@ function traceSmoothClosedCurve(ctx, xs, ys, count) {
     ctx.quadraticCurveTo(xs[i], ys[i], mx, my);
   }
   ctx.closePath();
-}
-
-/**
- * 宝石霓虹配色脚本（彻底杜绝暗褐泥黄，高度贴合 Demo 紫粉/珊瑚晚霞/星海极光美学）：
- *   - 177.50–185.00s：炽珊瑚玫红 (#FB7185) + 暖霞粉橙 (#F990B6 / #FDA47E) + 珍珠暖粉白高光
- *   - 185.00–192.21s：薰衣草紫罗兰 (#A78BFA) + 樱花洋红粉 (#F472B6) + 浅丁香白高光（对标实录 Demo！）
- *   - 192.21–205.40s：晚霞暖金玫 (#F59E72 / #E879A9) -> 薰衣草紫粉 (#A78BFA / #F472B6) -> 暮色靛青 (#818CF8 / #38BDF8)
- */
-function resolvePaletteAt(t, edShift) {
-  // Phase 1A: Warm Coral Rose + Luminous Sunset Peach-Pink
-  const p1aPrimary = [251, 113, 148];   // #FB7194 luminous coral rose
-  const p1aSecondary = [253, 154, 114]; // #FD9A72 radiant sunset peach-gold (zero muddy olive!)
-  const p1aAccent = [255, 224, 232];    // #FFE0E8 pearl rose highlight
-
-  // Phase 1B: Luminous Amethyst Violet + Sakura Pink (matches live Demo recording!)
-  const p1bPrimary = [174, 134, 252];   // #AE86FC amethyst violet
-  const p1bSecondary = [244, 114, 182]; // #F472B6 sakura pink
-  const p1bAccent = [252, 212, 248];    // #FCD4F8 soft orchid pearl
-
-  const p1Mix = smootherstep(184.8, 190.6, t);
-  const p1Primary = lerpRgb(p1aPrimary, p1bPrimary, p1Mix);
-  const p1Secondary = lerpRgb(p1aSecondary, p1bSecondary, p1Mix);
-  const p1Accent = lerpRgb(p1aAccent, p1bAccent, p1Mix);
-
-  // Phase 2: Warm Sunset Rose-Amber -> Amethyst Lavender -> Twilight Indigo-Cyan
-  const p2Stops = [
-    { primary: [246, 146, 112], secondary: [236, 118, 174], accent: [255, 228, 206] }, // Warm sunset amber-rose
-    { primary: [167, 139, 250], secondary: [240, 122, 192], accent: [246, 218, 255] }, // Amethyst + Sakura (Demo look!)
-    { primary: [96, 165, 250], secondary: [167, 139, 250], accent: [216, 244, 255] },  // Twilight indigo-cyan
-  ];
-  const p2Progress = clamp((t - 193.0) / (205.4 - 193.0), 0, 1) * 2.0;
-  const segIdx = Math.min(1, Math.floor(p2Progress));
-  const segFrac = smootherstep(0, 1, p2Progress - segIdx);
-  const sA = p2Stops[segIdx];
-  const sB = p2Stops[segIdx + 1];
-  const p2Primary = lerpRgb(sA.primary, sB.primary, segFrac);
-  const p2Secondary = lerpRgb(sA.secondary, sB.secondary, segFrac);
-  const p2Accent = lerpRgb(sA.accent, sB.accent, segFrac);
-
-  return {
-    primary: lerpRgb(p1Primary, p2Primary, edShift),
-    secondary: lerpRgb(p1Secondary, p2Secondary, edShift),
-    accent: lerpRgb(p1Accent, p2Accent, edShift),
-  };
 }
 
 function ensureCreditsOffscreen(physW, physH) {
@@ -407,19 +776,21 @@ function drawTrackedText(ctx, text, cx, y, trackingPx = 0) {
 }
 
 /**
- * 中心圆盘与 1:1 复刻 Demo「粒子环（particleRing）」皮肤：
- *   - 彻底移除笨重刻度盘，仅保留极轻柔的悬浮阴影、内层连续圆润音频波纹丝、
- *     108 颗随真实音频跃起并拖出 2–6 阶羽化径向尾迹的珍珠光点环、及正向呼吸人物圆盘！
+ * 中心封面圆盘 + 4 种 Demo 原版边框皮肤（hexagon / waterWave / particleRing / equalizer）+ 封面旋转模式
  */
 function drawCenterAvatarHub(ctx, opts) {
   const {
     hubX,
     hubY,
+    hubApothem,
     discR,
+    borderStyle,
+    coverSpinSpeed,
+    glowIntensity,
     tActive,
     audioFeatures,
     beat,
-    palette,
+    theme,
     discAlpha,
     motionGain,
     edShift,
@@ -428,19 +799,25 @@ function drawCenterAvatarHub(ctx, opts) {
 
   if (discAlpha <= 0.005 || discR <= 2) return;
 
-  const { primary, secondary, accent } = palette;
-  const energyGain = lerp(1.0, 0.86, edShift);
+  const { glowRgb, secondaryRgb, accentRgb, hubRgb } = theme;
+  const afNow = sampleAudioFrame(audioFeatures, tActive, beat);
+  const afLag1 = sampleAudioFrame(audioFeatures, tActive - 0.06, beat);
+  const afLag2 = sampleAudioFrame(audioFeatures, tActive - 0.13, beat);
   const pulse = beat.pulse * motionGain;
+  const bass = afNow.bass * motionGain;
+  const mid = afNow.mid * motionGain;
+  const overall = afNow.rms * motionGain;
+  const hubHexR = (hubApothem * 2) / SQRT3;
 
   ctx.save();
 
-  // 1. 柔和哑光悬浮分离暗晕 + 提前就位的中心遮挡底圆（绝不让底层蜂窝穿透淡入/淡出中的头像）
+  // 1. 柔和哑光分离阴影 + 提前就位暗底（绝不让底层蜂窝透出淡入/淡出中的封面）
   const backingAlpha = smoothstep(0.0, 0.18, discAlpha);
   ctx.globalAlpha = backingAlpha;
-  const haloOuterR = discR * 1.62;
+  const haloOuterR = borderStyle === 'hexagon' ? hubHexR * 1.48 : discR * 1.62;
   const dropHalo = ctx.createRadialGradient(hubX, hubY, discR * 0.72, hubX, hubY, haloOuterR);
-  dropHalo.addColorStop(0.0, 'rgba(4, 6, 12, 0.92)');
-  dropHalo.addColorStop(0.58, 'rgba(4, 6, 12, 0.42)');
+  dropHalo.addColorStop(0.0, 'rgba(4, 6, 12, 0.88)');
+  dropHalo.addColorStop(0.62, 'rgba(4, 6, 12, 0.36)');
   dropHalo.addColorStop(1.0, 'rgba(4, 6, 12, 0)');
   ctx.fillStyle = dropHalo;
   ctx.beginPath();
@@ -449,121 +826,234 @@ function drawCenterAvatarHub(ctx, opts) {
 
   ctx.fillStyle = '#05060C';
   ctx.beginPath();
-  ctx.arc(hubX, hubY, discR * 1.02, 0, TAU);
+  ctx.arc(hubX, hubY, discR * 1.01, 0, TAU);
   ctx.fill();
 
   ctx.globalAlpha = discAlpha;
 
-  // 2. 精确复刻 Demo「particleRing」：利用真实音频多时延频段合成 108 点圆周频谱 + 2 遍环形高斯平滑
-  const ringRot = (tActive - SCENE_START_T) * 0.18;
-  const afNow = sampleAudioFrame(audioFeatures, tActive, beat);
-  const afLag1 = sampleAudioFrame(audioFeatures, tActive - 0.06, beat);
-  const afLag2 = sampleAudioFrame(audioFeatures, tActive - 0.13, beat);
+  // 2. 分发 4 种原版 Demo 边框皮肤
+  if (borderStyle === 'hexagon') {
+    ctx.save();
+    tracePointyHex(ctx, hubX, hubY, hubHexR);
+    ctx.fillStyle = `rgb(${hubRgb[0]}, ${hubRgb[1]}, ${hubRgb[2]})`;
+    ctx.fill();
+    const innerTint = ctx.createRadialGradient(hubX, hubY, hubApothem * 0.55, hubX, hubY, hubHexR);
+    innerTint.addColorStop(0, rgbStr(glowRgb, 0.14 + bass * 0.16));
+    innerTint.addColorStop(0.75, rgbStr(secondaryRgb, 0.07 + mid * 0.08));
+    innerTint.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = innerTint;
+    ctx.fill();
+    ctx.strokeStyle = rgbStr(glowRgb, 0.28 + bass * 0.42 + pulse * 0.28);
+    ctx.lineWidth = 1.35 + pulse * 0.55;
+    ctx.stroke();
 
-  for (let i = 0; i < RING_DOTS; i++) {
-    const u = i / RING_DOTS;
-    const theta = u * TAU;
-    // 在圆周上分布 3~4 组有机频段主波瓣，结合真实低/中/高频与延迟差异形成逼真 FFT 起伏！
-    const bLobe = Math.pow(0.5 + 0.5 * Math.cos(theta * 2 - tActive * 1.15), 2.2);
-    const mLobe = Math.pow(0.5 + 0.5 * Math.sin(theta * 3 + tActive * 1.65 + 0.8), 2.0);
-    const hLobe = Math.pow(0.5 + 0.5 * Math.cos(theta * 6 - tActive * 2.55), 1.8);
-    const fineRipple = 0.5 + 0.5 * Math.sin(theta * 11 + tActive * 3.4);
-
-    const val =
-      (afNow.bass * 0.58 * bLobe +
-        afLag1.mid * 0.48 * mLobe +
-        afLag2.high * 0.42 * hLobe +
-        pulse * 0.34 * (bLobe * 0.6 + mLobe * 0.4) * fineRipple) *
-      motionGain *
-      energyGain;
-
-    RING_RAW[i] = clamp(Math.pow(Math.max(0, val - 0.05), 1.12) * 1.25, 0, 1);
-  }
-
-  // 2-pass circular Gaussian smoothing（零锯齿，丝滑圆润有机波峰）
-  for (let i = 0; i < RING_DOTS; i++) {
-    RING_TMP_A[i] =
-      RING_RAW[(i - 1 + RING_DOTS) % RING_DOTS] * 0.24 +
-      RING_RAW[i] * 0.52 +
-      RING_RAW[(i + 1) % RING_DOTS] * 0.24;
-  }
-  for (let i = 0; i < RING_DOTS; i++) {
-    RING_TMP_B[i] =
-      RING_TMP_A[(i - 1 + RING_DOTS) % RING_DOTS] * 0.24 +
-      RING_TMP_A[i] * 0.52 +
-      RING_TMP_A[(i + 1) % RING_DOTS] * 0.24;
-  }
-
-  const innerLineBaseR = discR * 1.092;
-  const dotBaseR = discR * 1.152;
-  const baseDotR = Math.max(1.45, discR * 0.0175);
-
-  // 2a. 内层纤细连续音浪轮廓线
-  for (let i = 0; i < RING_DOTS; i++) {
-    const ang = ringRot + (i / RING_DOTS) * TAU;
-    const v = RING_TMP_B[i];
-    const rLine = innerLineBaseR + v * discR * 0.125;
-    RING_CURVE_X[i] = hubX + Math.cos(ang) * rLine;
-    RING_CURVE_Y[i] = hubY + Math.sin(ang) * rLine;
-  }
-  ctx.save();
-  traceSmoothClosedCurve(ctx, RING_CURVE_X, RING_CURVE_Y, RING_DOTS);
-  ctx.strokeStyle = rgbStr(primary, (0.48 + afNow.rms * 0.28 * motionGain) * energyGain);
-  ctx.lineWidth = 1.25;
-  ctx.stroke();
-
-  // 2b. 108 颗珍珠光点 + 外跃时的 2–6 阶羽化径向渐变尾迹（1:1 复刻 Demo！）
-  for (let i = 0; i < RING_DOTS; i++) {
-    const ang = ringRot + (i / RING_DOTS) * TAU;
-    const cosA = Math.cos(ang);
-    const sinA = Math.sin(ang);
-    const v = RING_TMP_B[i];
-    const lift = v * discR * 0.39;
-    const dotRgb =
-      v > 0.42
-        ? lerpRgb(primary, accent, clamp((v - 0.42) / 0.58, 0, 1))
-        : lerpRgb(primary, secondary, (Math.sin(ang) + 1) * 0.35);
-
-    if (lift > 3.2) {
-      const trailSteps = Math.min(6, Math.max(2, Math.floor(lift / 5.5)));
-      for (let s = 1; s <= trailSteps; s++) {
-        const frac = s / (trailSteps + 1);
-        const tr = dotBaseR + lift * frac;
-        const tAlpha = (0.08 + frac * frac * 0.38) * clamp(v * 1.85, 0, 1) * energyGain;
-        const tRadius = baseDotR * (0.62 + frac * 0.38);
-        ctx.fillStyle = rgbStr(dotRgb, tAlpha);
+    // 6 个顶点节拍折角徽标
+    if (pulse > 0.08 || bass > 0.12) {
+      const aAlpha = Math.min(0.88, 0.16 + pulse * 0.65);
+      ctx.strokeStyle = rgbStr(accentRgb, aAlpha);
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
+      for (let k = 0; k < 6; k++) {
+        const vx = hubX + POINTY_HEX_COS[k] * hubHexR;
+        const vy = hubY + POINTY_HEX_SIN[k] * hubHexR;
+        const prevX = hubX + POINTY_HEX_COS[(k + 5) % 6] * hubHexR;
+        const prevY = hubY + POINTY_HEX_SIN[(k + 5) % 6] * hubHexR;
+        const nextX = hubX + POINTY_HEX_COS[(k + 1) % 6] * hubHexR;
+        const nextY = hubY + POINTY_HEX_SIN[(k + 1) % 6] * hubHexR;
+        const kx = hubX + (vx - hubX) * 0.89;
+        const ky = hubY + (vy - hubY) * 0.89;
+        const seg = 0.14 + pulse * 0.06;
         ctx.beginPath();
-        ctx.arc(hubX + cosA * tr, hubY + sinA * tr, tRadius, 0, TAU);
-        ctx.fill();
+        ctx.moveTo(kx + (prevX - vx) * seg, ky + (prevY - vy) * seg);
+        ctx.lineTo(kx, ky);
+        ctx.lineTo(kx + (nextX - vx) * seg, ky + (nextY - vy) * seg);
+        ctx.stroke();
       }
     }
+    ctx.restore();
+  } else if (borderStyle === 'waterWave') {
+    for (let i = 0; i < WAVE_PTS; i++) {
+      const th = (i / WAVE_PTS) * TAU;
+      const bL = Math.pow(0.5 + 0.5 * Math.cos(th * 2 - tActive * 1.1), 1.8);
+      const mL = Math.pow(0.5 + 0.5 * Math.sin(th * 3 + tActive * 1.5), 1.6);
+      WAVE_RAW[i] = clamp((afNow.bass * 0.55 * bL + afLag1.mid * 0.45 * mL) * motionGain, 0, 1);
+    }
+    for (let pass = 0; pass < 3; pass++) {
+      const src = pass === 0 ? WAVE_RAW : pass === 1 ? WAVE_TMP_A : WAVE_TMP_B;
+      const dst = pass === 0 ? WAVE_TMP_A : pass === 1 ? WAVE_TMP_B : WAVE_TMP_A;
+      for (let i = 0; i < WAVE_PTS; i++) {
+        dst[i] = src[(i - 1 + WAVE_PTS) % WAVE_PTS] * 0.25 + src[i] * 0.5 + src[(i + 1) % WAVE_PTS] * 0.25;
+      }
+    }
+    const layers = [
+      { rgb: secondaryRgb, baseMul: 1.03, ampMul: 0.44, fillA: 0.26, strokeA: 0.34, ph: 0, drift: 0.14, harm: 0.055 },
+      { rgb: glowRgb, baseMul: 1.022, ampMul: 0.30, fillA: 0.30, strokeA: 0.44, ph: 1.85, drift: -0.19, harm: 0.045 },
+      { rgb: accentRgb, baseMul: 1.016, ampMul: 0.21, fillA: 0.20, strokeA: 0.38, ph: 3.7, drift: 0.24, harm: 0.038 },
+    ];
+    for (let l = 0; l < layers.length; l++) {
+      const lay = layers[l];
+      const ph = tActive * (1.25 + overall * 0.8) * (l % 2 === 0 ? 1 : -1) + lay.ph;
+      const shift = Math.floor(((l * 7 + tActive * lay.drift * 10) % WAVE_PTS + WAVE_PTS) % WAVE_PTS);
+      for (let i = 0; i < WAVE_PTS; i++) {
+        const a = Math.PI * 0.94 + (i / WAVE_PTS) * TAU;
+        const s = WAVE_TMP_A[(i + shift) % WAVE_PTS];
+        const harm = (Math.sin(a * 2 + ph) * 0.6 + Math.cos(a * 3 - ph * 0.7) * 0.4) * lay.harm * (0.55 + overall * 0.95);
+        const lobe = Math.pow(s, 1.15) * lay.ampMul * (0.85 + pulse * 0.45);
+        const r = discR * (lay.baseMul + Math.max(-0.01, harm + lobe));
+        WAVE_XS[i] = hubX + Math.cos(a) * r;
+        WAVE_YS[i] = hubY + Math.sin(a) * r;
+      }
+      traceSmoothClosedCurve(ctx, WAVE_XS, WAVE_YS, WAVE_PTS);
+      ctx.fillStyle = rgbStr(lay.rgb, lay.fillA + bass * 0.08);
+      ctx.fill();
+      ctx.strokeStyle = rgbStr(lay.rgb, lay.strokeA + pulse * 0.2);
+      ctx.lineWidth = 1.15;
+      ctx.stroke();
+    }
+    for (let d = 0; d < WATER_BOKEH.length; d++) {
+      const b = WATER_BOKEH[d];
+      const ang = b.baseAngle + tActive * b.orbitSpeed;
+      const dist = discR * (b.distMul + Math.sin(tActive * 0.9 + b.phase) * 0.08 + pulse * 0.07);
+      const bx = hubX + Math.cos(ang) * dist;
+      const by = hubY + Math.sin(ang) * dist;
+      const br = Math.max(3.5, discR * b.sizeMul * (0.9 + bass * 0.35));
+      const bRgb = b.colorIdx === 0 ? glowRgb : b.colorIdx === 1 ? secondaryRgb : accentRgb;
+      const bA = clamp(0.38 + 0.28 * Math.sin(tActive * 1.4 + b.phase) + pulse * 0.25, 0, 0.85);
+      const grad = ctx.createRadialGradient(bx, by, 0, bx, by, br * 2.2);
+      grad.addColorStop(0, rgbStr(bRgb, bA));
+      grad.addColorStop(0.45, rgbStr(bRgb, bA * 0.48));
+      grad.addColorStop(1, rgbStr(bRgb, 0));
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(bx, by, br * 2.2, 0, TAU);
+      ctx.fill();
+    }
+  } else if (borderStyle === 'equalizer') {
+    for (let i = 0; i < EQ_BARS; i++) {
+      const th = (i / EQ_BARS) * TAU;
+      const bL = Math.pow(0.5 + 0.5 * Math.cos(th * 2 - tActive * 1.2), 2.0);
+      const mL = Math.pow(0.5 + 0.5 * Math.sin(th * 4 + tActive * 1.9), 1.9);
+      const hL = Math.pow(0.5 + 0.5 * Math.cos(th * 7 - tActive * 2.8), 1.8);
+      const raw = (afNow.bass * 0.54 * bL + afLag1.mid * 0.46 * mL + afLag2.high * 0.40 * hL) * motionGain;
+      const gated = Math.max(0, raw - 0.14) / 0.86;
+      EQ_RAW[i] = clamp(Math.pow(gated, 1.25), 0, 1);
+    }
+    for (let i = 0; i < EQ_BARS; i++) {
+      EQ_TMP[i] = EQ_RAW[(i - 1 + EQ_BARS) % EQ_BARS] * 0.15 + EQ_RAW[i] * 0.7 + EQ_RAW[(i + 1) % EQ_BARS] * 0.15;
+    }
+    const barBaseR = discR * 1.1;
+    const barWidth = Math.max(2.0, discR * 0.031);
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineWidth = barWidth;
+    for (let i = 0; i < EQ_BARS; i++) {
+      const ang = Math.PI * 0.96 + (i / EQ_BARS) * TAU;
+      const cosA = Math.cos(ang);
+      const sinA = Math.sin(ang);
+      const v = EQ_TMP[i];
+      const barLen = v * discR * 0.48;
+      const barRgb =
+        v > 0.55
+          ? lerpRgb(secondaryRgb, accentRgb, clamp((v - 0.55) / 0.45, 0, 1))
+          : lerpRgb(glowRgb, secondaryRgb, clamp(0.35 + v * 0.65, 0, 1));
+      const x1 = hubX + cosA * barBaseR;
+      const y1 = hubY + sinA * barBaseR;
+      if (barLen < 1.3) {
+        ctx.fillStyle = rgbStr(barRgb, 0.56);
+        ctx.beginPath();
+        ctx.arc(x1, y1, barWidth * 0.52, 0, TAU);
+        ctx.fill();
+      } else {
+        ctx.strokeStyle = rgbStr(barRgb, 0.7 + v * 0.3);
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(hubX + cosA * (barBaseR + barLen), hubY + sinA * (barBaseR + barLen));
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  } else {
+    // 默认：原版 Demo「particleRing（粒子）」皮肤
+    const ringRot = (tActive - SCENE_START_T) * 0.18;
+    for (let i = 0; i < RING_DOTS; i++) {
+      const theta = (i / RING_DOTS) * TAU;
+      const bLobe = Math.pow(0.5 + 0.5 * Math.cos(theta * 2 - tActive * 1.15), 2.2);
+      const mLobe = Math.pow(0.5 + 0.5 * Math.sin(theta * 3 + tActive * 1.65 + 0.8), 2.0);
+      const hLobe = Math.pow(0.5 + 0.5 * Math.cos(theta * 6 - tActive * 2.55), 1.8);
+      const fineRipple = 0.5 + 0.5 * Math.sin(theta * 11 + tActive * 3.4);
+      const val =
+        (afNow.bass * 0.58 * bLobe +
+          afLag1.mid * 0.48 * mLobe +
+          afLag2.high * 0.42 * hLobe +
+          pulse * 0.34 * (bLobe * 0.6 + mLobe * 0.4) * fineRipple) *
+        motionGain;
+      RING_RAW[i] = clamp(Math.pow(Math.max(0, val - 0.05), 1.12) * 1.25, 0, 1);
+    }
+    for (let i = 0; i < RING_DOTS; i++) {
+      RING_TMP_A[i] =
+        RING_RAW[(i - 1 + RING_DOTS) % RING_DOTS] * 0.24 +
+        RING_RAW[i] * 0.52 +
+        RING_RAW[(i + 1) % RING_DOTS] * 0.24;
+    }
+    for (let i = 0; i < RING_DOTS; i++) {
+      RING_TMP_B[i] =
+        RING_TMP_A[(i - 1 + RING_DOTS) % RING_DOTS] * 0.24 +
+        RING_TMP_A[i] * 0.52 +
+        RING_TMP_A[(i + 1) % RING_DOTS] * 0.24;
+    }
 
-    const peakR = dotBaseR + lift;
-    const pr = baseDotR * (0.95 + v * 0.48);
-    ctx.fillStyle = rgbStr(dotRgb, (0.70 + v * 0.30) * energyGain);
-    ctx.beginPath();
-    ctx.arc(hubX + cosA * peakR, hubY + sinA * peakR, pr, 0, TAU);
-    ctx.fill();
+    const innerLineBaseR = discR * 1.095;
+    const dotBaseR = discR * 1.155;
+    const baseDotR = Math.max(1.4, discR * 0.0175);
+
+    for (let i = 0; i < RING_DOTS; i++) {
+      const ang = ringRot + (i / RING_DOTS) * TAU;
+      const v = RING_TMP_B[i];
+      const rLine = innerLineBaseR + v * discR * 0.115;
+      RING_CURVE_X[i] = hubX + Math.cos(ang) * rLine;
+      RING_CURVE_Y[i] = hubY + Math.sin(ang) * rLine;
+    }
+    ctx.save();
+    traceSmoothClosedCurve(ctx, RING_CURVE_X, RING_CURVE_Y, RING_DOTS);
+    ctx.strokeStyle = rgbStr(glowRgb, 0.44 + overall * 0.26);
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    for (let i = 0; i < RING_DOTS; i++) {
+      const ang = ringRot + (i / RING_DOTS) * TAU;
+      const cosA = Math.cos(ang);
+      const sinA = Math.sin(ang);
+      const v = RING_TMP_B[i];
+      const lift = v * discR * 0.40;
+      const dotRgb =
+        v > 0.45
+          ? lerpRgb(glowRgb, accentRgb, clamp((v - 0.45) / 0.55, 0, 1))
+          : lerpRgb(glowRgb, secondaryRgb, (Math.sin(ang) + 1) * 0.35);
+
+      if (lift > 3.2) {
+        const trailSteps = Math.min(6, Math.max(2, Math.floor(lift / 5.5)));
+        for (let s = 1; s <= trailSteps; s++) {
+          const frac = s / (trailSteps + 1);
+          const tr = dotBaseR + lift * frac;
+          const tAlpha = (0.07 + frac * frac * 0.36) * clamp(v * 1.8, 0, 1);
+          const tRadius = baseDotR * (0.62 + frac * 0.38);
+          ctx.fillStyle = rgbStr(dotRgb, tAlpha);
+          ctx.beginPath();
+          ctx.arc(hubX + cosA * tr, hubY + sinA * tr, tRadius, 0, TAU);
+          ctx.fill();
+        }
+      }
+
+      const peakR = dotBaseR + lift;
+      ctx.fillStyle = rgbStr(dotRgb, 0.72 + v * 0.28);
+      ctx.beginPath();
+      ctx.arc(hubX + cosA * peakR, hubY + sinA * peakR, baseDotR * (0.95 + v * 0.45), 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
   }
-  ctx.restore();
 
-  // 3. 旋转极细黑胶光学反光弧（轻盈点缀，不抢珍珠环风头）
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const grooveRot = (tActive - SCENE_START_T) * 0.46;
-  ctx.lineCap = 'round';
-  ctx.lineWidth = 1.4;
-  ctx.strokeStyle = rgbStr(accent, (0.28 + pulse * 0.24) * energyGain);
-  ctx.beginPath();
-  ctx.arc(hubX, hubY, discR * 1.035, grooveRot, grooveRot + 0.65);
-  ctx.stroke();
-  ctx.strokeStyle = rgbStr(secondary, (0.22 + pulse * 0.20) * energyGain);
-  ctx.beginPath();
-  ctx.arc(hubX, hubY, discR * 1.035, grooveRot + Math.PI, grooveRot + Math.PI + 0.58);
-  ctx.stroke();
-  ctx.restore();
-
-  // 4. 中心圆形裁切人物头像（默认正向 + 极轻呼吸微缩 + ±2.4° 克制摇摆）
+  // 3. 圆形封面旋转渲染（已接入 music_image.png 并开启旋转模式，精确同步 Demo 0.45 * coverSpinSpeed rad/s！）
   ctx.save();
   ctx.beginPath();
   ctx.arc(hubX, hubY, discR, 0, TAU);
@@ -571,12 +1061,10 @@ function drawCenterAvatarHub(ctx, opts) {
   ctx.clip();
 
   ctx.translate(hubX, hubY);
-  const avatarAngle = SPIN_AVATAR_DISC
-    ? (tActive - SCENE_START_T) * 0.40
+  const coverAngle = SPIN_AVATAR_DISC
+    ? ((tActive - SCENE_START_T) * 0.45 * coverSpinSpeed) % TAU
     : Math.sin((tActive - SCENE_START_T) * 0.82) * 0.042 * motionGain;
-  const avatarScale = 1.0 + pulse * 0.022;
-  ctx.rotate(avatarAngle);
-  ctx.scale(avatarScale, avatarScale);
+  ctx.rotate(coverAngle);
 
   if (avatarImg && avatarImg.naturalWidth > 0) {
     const imgAspect = avatarImg.naturalWidth / Math.max(1, avatarImg.naturalHeight);
@@ -587,38 +1075,41 @@ function drawCenterAvatarHub(ctx, opts) {
     else drawH = diam / imgAspect;
     ctx.drawImage(avatarImg, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
   } else {
-    ctx.fillStyle = '#181226';
+    ctx.fillStyle = `rgb(${hubRgb[0]}, ${hubRgb[1]}, ${hubRgb[2]})`;
     ctx.fillRect(-discR, -discR, discR * 2, discR * 2);
   }
 
-  // 柔和边缘融色羽化（外 16% 融入当前主题光色）
-  ctx.rotate(-avatarAngle);
-  ctx.scale(1 / avatarScale, 1 / avatarScale);
-  const rimFeather = ctx.createRadialGradient(0, 0, discR * 0.80, 0, 0, discR);
-  rimFeather.addColorStop(0.0, 'rgba(0, 0, 0, 0)');
-  rimFeather.addColorStop(1.0, rgbStr(primary, 0.24 * energyGain));
-  ctx.fillStyle = rimFeather;
+  // 外 16% 柔和边沿羽化融入当前皮肤主题色（对标 HoneycombCanvas.tsx line 1394）
+  ctx.rotate(-coverAngle);
+  const feather = ctx.createRadialGradient(0, 0, discR * 0.84, 0, 0, discR);
+  feather.addColorStop(0.0, 'rgba(0, 0, 0, 0)');
+  feather.addColorStop(1.0, rgbStr(glowRgb, borderStyle === 'waterWave' ? 0.28 : 0.18));
+  ctx.fillStyle = feather;
   ctx.fillRect(-discR, -discR, discR * 2, discR * 2);
 
   if (edShift > 0.01) {
-    ctx.fillStyle = `rgba(6, 7, 14, ${(0.14 * edShift).toFixed(3)})`;
+    ctx.fillStyle = `rgba(6, 7, 14, ${(0.10 * edShift).toFixed(3)})`;
     ctx.fillRect(-discR, -discR, discR * 2, discR * 2);
   }
   ctx.restore();
 
-  // 5. 圆盘外缘柔和霓虹光环（双层叠加，4K 零 shadowBlur）
+  // 4. 圆盘外缘柔和霓虹光环（双层叠加，4K 零 shadowBlur）
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  ctx.beginPath();
-  ctx.arc(hubX, hubY, discR + 1.2, 0, TAU);
-  ctx.strokeStyle = rgbStr(primary, (0.24 + pulse * 0.24) * energyGain);
-  ctx.lineWidth = 4.5;
-  ctx.stroke();
-
+  if (glowIntensity > 0.05) {
+    ctx.beginPath();
+    ctx.arc(hubX, hubY, discR + 1.2, 0, TAU);
+    ctx.strokeStyle = rgbStr(glowRgb, (0.26 + pulse * 0.28) * glowIntensity);
+    ctx.lineWidth = 4.5;
+    ctx.stroke();
+  }
   ctx.beginPath();
   ctx.arc(hubX, hubY, discR, 0, TAU);
-  ctx.strokeStyle = rgbStr(accent, (0.50 + pulse * 0.36) * energyGain);
-  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = rgbStr(
+    glowRgb,
+    borderStyle === 'hexagon' ? 0.45 + pulse * 0.45 : 0.30 + pulse * 0.36
+  );
+  ctx.lineWidth = borderStyle === 'hexagon' ? 1.6 : 1.25;
   ctx.stroke();
   ctx.restore();
 
@@ -666,7 +1157,7 @@ function drawRightCreditsRoll(ctx, w, h, t, beat, assets) {
   const off = ensureCreditsOffscreen(panelW * sx, h * sy);
   const octx = off.getContext('2d');
 
-  // --- Pass A: 排版名单块（source-over 羽化合成） ---
+  // --- Pass A: 排版名单块 ---
   octx.save();
   octx.setTransform(sx, 0, 0, sy, 0, 0);
   octx.clearRect(0, 0, panelW, h);
@@ -735,7 +1226,7 @@ function drawRightCreditsRoll(ctx, w, h, t, beat, assets) {
   ctx.drawImage(off, 0, 0, off.width, off.height, panelX, 0, panelW, h);
   ctx.restore();
 
-  // --- Pass B: 星尘粒子主角立绘独立加色羽化合成（lighter 完整保留蓝紫星尘与异色双瞳星芒） ---
+  // --- Pass B: 星尘粒子主角立绘独立加色羽化合成 ---
   if (hologramItem && assets?.gemini_fullbody) {
     const syPos = hologramItem.syPos;
     if (syPos >= -520 && syPos <= h + 520) {
@@ -841,7 +1332,6 @@ function drawExecutionFinale(ctx, w, h, t, masterFade) {
     const ecgW = 248;
     const ecgX0 = cx - ecgW * 0.5;
     const ecgY = cy + 78;
-
     const beat1Age = t - 205.50;
     const beat2Age = t - 206.40;
 
@@ -919,86 +1409,120 @@ function drawExecutionFinale(ctx, w, h, t, masterFade) {
 export function renderHoneycombOutroScene(ctx, state) {
   const { w, h, t, beat, assets, audioFeatures } = state;
 
-  // 1. 纯净深邃哑光底色：177.50s 接力纯黑 #020308 -> 丝滑过渡至深邃暗夜蓝紫 #070810 -> 209.2–211.35s 归回纯黑 #020308
+  const s1 = DEMO_STAGE_PRESETS.stage1;
+  const s2 = DEMO_STAGE_PRESETS.stage2;
+  const edShift = smootherstep(SHIFT_START_T, SHIFT_END_T, t);
+  const tSinceStart = Math.max(0, t - SCENE_START_T);
+  const tActive = dampedMonotonicTime(t, 205.15, 0.72);
+  const motionGain = 1 - smootherstep(205.15, 205.82, t);
   const masterFade = 1 - smootherstep(FINAL_FADE_START_T, FINAL_FADE_END_T, t);
+
+  // 优先加载 music_image.png 作为封面图
+  const avatarImg = assets?.music_image || assets?.honeycomb_avatar || assets?.gemini_fisheye_crt_img || null;
+  const coverTheme = extractCoverThemeSync(avatarImg);
+
+  // 解析并平滑融合两阶段的 Demo 主题色板
+  const theme1 = resolveDemoTheme(s1, coverTheme, tActive);
+  const theme2 = resolveDemoTheme(s2, coverTheme, tActive);
+  const theme = {
+    glowRgb: lerpRgb(theme1.glowRgb, theme2.glowRgb, edShift),
+    secondaryRgb: lerpRgb(theme1.secondaryRgb, theme2.secondaryRgb, edShift),
+    accentRgb: lerpRgb(theme1.accentRgb, theme2.accentRgb, edShift),
+    bgRgb: lerpRgb(theme1.bgRgb, theme2.bgRgb, edShift),
+    hubRgb: lerpRgb(theme1.hubRgb, theme2.hubRgb, edShift),
+  };
+
+  // 1. 纯净深邃哑光底色（177.50s 接力纯黑 #020308 -> Demo 封面协调深色底 -> 209.2–211.35s 归回纯黑 #020308）
   const bgLift = smoothstep(177.55, 179.20, t) * (1 - smootherstep(207.20, 209.80, t));
-  const bgRgb = lerpRgb([2, 3, 8], [8, 8, 15], bgLift);
+  const bgRgb = lerpRgb([2, 3, 8], theme.bgRgb, bgLift);
   ctx.fillStyle = `rgb(${bgRgb[0]}, ${bgRgb[1]}, ${bgRgb[2]})`;
   ctx.fillRect(0, 0, w, h);
 
   if (masterFade <= 0.002) return;
 
-  // 2. 时间阶段与电影运镜参数
-  const tSinceStart = Math.max(0, t - SCENE_START_T);
-  const edShift = smootherstep(SHIFT_START_T, SHIFT_END_T, t);
-  const tActive = dampedMonotonicTime(t, 205.15, 0.72);
-  const motionGain = 1 - smootherstep(205.15, 205.82, t);
-  const stageLuminance = lerp(1.0, 0.90, edShift);
+  // 2. 两阶段数值滑块平滑插值（100% 对齐 Demo VisualizerSettings 字段）
+  const hexScale = lerp(s1.hexScale, s2.hexScale, edShift);
+  const coverScale = lerp(s1.coverScale, s2.coverScale, edShift);
+  const gridGap = lerp(s1.gridGap, s2.gridGap, edShift);
+  const radialDecay = lerp(s1.radialDecay, s2.radialDecay, edShift);
+  const ignitionThreshold = lerp(s1.ignitionThreshold, s2.ignitionThreshold, edShift);
+  const sensitivity = lerp(s1.sensitivity, s2.sensitivity, edShift);
+  const dynamicContrast = lerp(s1.dynamicContrast, s2.dynamicContrast, edShift);
+  const particleDensity = lerp(s1.particleDensity, s2.particleDensity, edShift);
+  const coverSpinSpeed = lerp(s1.coverSpinSpeed, s2.coverSpinSpeed, edShift);
+  const borderOpacity = lerp(s1.borderOpacity, s2.borderOpacity, edShift);
+  const glowIntensity = lerp(s1.glowIntensity, s2.glowIntensity, edShift);
+  const effectMode = edShift < 0.5 ? s1.effectMode : s2.effectMode;
+  const coverBorderStyle = edShift < 0.5 ? s1.coverBorderStyle : s2.coverBorderStyle;
 
-  // 开场波前唤醒与镜头拉远（177.50–181.50s: 1.15x -> 1.00x）
+  // 开场波前与拉远（177.50–181.50s: 1.15x -> 1.00x）
   const revealFrac = clamp(tSinceStart / 1.65, 0, 1);
   const revealRadius = easeOutCubic(revealFrac) * 20.5;
   const openZoom = lerp(1.15, 1.0, easeOutExpo(clamp(tSinceStart / 4.0, 0, 1)));
 
-  // 终局逐圈熄灭（205.40–208.35s 由外向内收束至 -2.5，确保圆盘淡出背后零残格）
+  // 终局逐圈熄灭（205.40–208.35s）
   const isExtinguishing = t >= EXEC_HIT_T;
   const extProgress = isExtinguishing ? smootherstep(EXEC_HIT_T, 208.35, t) : 0;
-  const extRadius = lerp(15.5, -2.5, extProgress);
+  const extRadius = lerp(16.0, -2.5, extProgress);
 
-  // 蜂窝与圆盘原点：177.50s 精准重合 CRT 中心点 (0.50w, 0.50h) -> 轻抬避让底栏字幕 -> 192.21–193.90s C² 丝滑左移至 0.27w
+  // 封面与蜂窝原点（177.50s 精确重合 0.50w/0.50h 承接 CRT 白点 -> 缓移至 s1.coverOffset -> C² 移至 s2.coverOffset）
   const aliveDriftGain = (1 - smootherstep(205.10, 206.00, t)) * smoothstep(177.70, 179.50, t);
-  const driftX = Math.sin(t * 0.37) * 3.0 * aliveDriftGain;
-  const driftY = Math.cos(t * 0.29) * 2.0 * aliveDriftGain;
-  const settleY = lerp(0.50, 0.454, smoothstep(177.60, 179.80, t));
-  const hubX = lerp(w * 0.50, w * 0.27, edShift) + driftX;
-  const hubY = lerp(h * settleY, h * 0.50, edShift) + driftY;
+  const driftX = Math.sin(t * 0.37) * 2.8 * aliveDriftGain;
+  const driftY = Math.cos(t * 0.29) * 1.8 * aliveDriftGain;
+  const startSettle = smoothstep(177.60, 179.60, t);
+  const curOffsetX = lerp(s1.coverOffsetX * startSettle, s2.coverOffsetX, edShift);
+  const curOffsetY = lerp(s1.coverOffsetY * startSettle, s2.coverOffsetY, edShift);
+  const hubX = w * (0.50 + curOffsetX) + driftX;
+  const hubY = h * (0.50 + curOffsetY) + driftY;
 
-  const palette = resolvePaletteAt(t, edShift);
-  const { primary, secondary, accent } = palette;
+  // 1:1 Demo 独立双层几何比例（HoneycombCanvas.tsx lines 327-409）
+  const baseUnitSize = Math.max(15, Math.min(35, Math.min(w / 51.0, h / 30.5)));
+  const hexUnitSize = baseUnitSize * hexScale * openZoom;
+  const gapPx = Math.min(gridGap * clamp(hexScale, 0.72, 1.35) * openZoom, hexUnitSize * 0.45);
+  const rCell = Math.max(3.5, hexUnitSize - gapPx / SQRT3);
+  const cullMargin = rCell * 2.2;
 
-  // 预构建当前帧的径向延迟音频查表（真实 FLAC 音频逐环外扩传播！）
-  const waveTable = buildRadialWaveTable(audioFeatures, tActive, beat, motionGain);
+  const waveTable = buildRadialWaveTable(audioFeatures, tActive, beat, motionGain, sensitivity, dynamicContrast);
   const centerWave = waveTable[0];
 
-  // 3. 柔和封面协调环境光晕（锚定在中心圆盘后方，对标 Demo HoneycombCanvas.tsx lines 418-433）
+  const beatCoverScale = 1 + centerWave.beatPulse * 0.022;
+  const uDisc = clamp((t - 177.58) / 1.15, 0, 1);
+  const discSpring =
+    uDisc >= 1 ? 1.0 : 1.0 - Math.exp(-uDisc * 5.2) * Math.cos(uDisc * Math.PI * 1.65) * 0.30;
+  const hubApothem = HUB_POINTY_APOTHEM_UNITS * baseUnitSize * coverScale * discSpring * openZoom;
+  const hubHexR = (hubApothem * 2) / SQRT3;
+  const discR = hubApothem * 0.85 * beatCoverScale;
+  const discUnits = discR / Math.max(1, hexUnitSize);
+  const maxReachPx = baseUnitSize * 18.0;
+
+  // 3. 柔和封面协调环境光晕（直接受 glowIntensity 控制）
   const auraReveal = smoothstep(177.52, 178.75, t) * (1 - smootherstep(205.60, 208.40, t));
-  if (auraReveal > 0.005) {
-    const auraR = lerp(680, 490, edShift) * (1 + centerWave.bass * 0.22);
-    const aura = ctx.createRadialGradient(hubX, hubY, 48, hubX, hubY, auraR);
-    aura.addColorStop(
-      0.0,
-      rgbStr(primary, (0.16 + centerWave.bass * 0.11) * auraReveal * stageLuminance * masterFade)
-    );
-    aura.addColorStop(
-      0.46,
-      rgbStr(secondary, (0.068 + centerWave.mid * 0.055) * auraReveal * stageLuminance * masterFade)
-    );
+  if (glowIntensity > 0.02 && auraReveal > 0.005) {
+    const auraR = hubHexR * (2.8 + centerWave.bass * 0.85);
+    const aura = ctx.createRadialGradient(hubX, hubY, hubHexR * 0.4, hubX, hubY, auraR);
+    aura.addColorStop(0.0, rgbStr(theme.glowRgb, (0.13 + centerWave.bass * 0.11) * glowIntensity * auraReveal * masterFade));
+    aura.addColorStop(0.48, rgbStr(theme.secondaryRgb, (0.055 + centerWave.mid * 0.06) * glowIntensity * auraReveal * masterFade));
     aura.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = aura;
     ctx.fillRect(0, 0, w, h);
   }
 
-  // 4. 中景主视觉层：Flat-Top 六边形蜂窝矩阵（更大更干净的 Demo 建筑比例）
+  // 4. 底层连续 Flat-Top 蜂窝矩阵（1:1 Demo 物理与 5 种动效模式）
   const cells = getHexCells();
-  const baseUnitSize = lerp(33.2, 34.4, edShift);
-  const hexUnitSize = baseUnitSize * openZoom;
-  const gapPx = 5.2 * openZoom;
-  const rCell = Math.max(4.5, hexUnitSize - gapPx / SQRT3);
-  const cullMargin = rCell * 2.2;
-  const discBaseR = lerp(Math.min(w, h) * 0.132, Math.min(w, h) * 0.118, edShift);
-  const discUnits = (discBaseR * openZoom) / Math.max(1, hexUnitSize);
+  const customSet1 = s1.maskPreset === 'custom' ? getCustomMaskSet(s1.customMaskKeys) : null;
+  const customSet2 = s2.maskPreset === 'custom' ? getCustomMaskSet(s2.customMaskKeys) : null;
 
-  // 确定性每 2 拍（130 BPM）外扩离散波纹（对标 Demo RippleWave）
   const exactBeatActive = Math.max(0, tActive - 0.080) * (130.0 / 60.0);
   const p0 = ((exactBeatActive * 0.5) % 1 + 1) % 1;
   const p1 = ((exactBeatActive * 0.5 + 0.5) % 1 + 1) % 1;
-  const waveR0 = 1.6 + easeOutCubic(p0) * 16.0;
-  const waveR1 = 1.6 + easeOutCubic(p1) * 14.0;
+  const waveR0 = 1.6 + easeOutCubic(p0) * 16.5;
+  const waveR1 = 1.6 + easeOutCubic(p1) * 14.5;
 
   const gridOverallReveal = smoothstep(177.52, 178.60, t) * masterFade;
   const gridExtinguishFade = 1 - smootherstep(207.80, 209.80, t);
+  const guardStartPx = w * (s2.rightGuardStartFrac ?? 0.43);
+  const guardEndPx = w * (s2.rightGuardEndFrac ?? 0.495);
 
-  // 收集本帧需要绘制的高亮格与外发光格（先绘哑光底纹网格 -> 再批处理加色辉光 -> 再绘饱满呼吸色块，层次通透！）
   const activeTiles = [];
 
   ctx.save();
@@ -1011,20 +1535,27 @@ export function renderHoneycombOutroScene(ctx, state) {
       continue;
     }
 
-    // 右侧落幕文字区（x > 0.48w）暗纹渐弱保护排版高对比度
+    // 右侧落幕文字区哑光底纹渐弱保护排版对比度
     const rightDamp = smoothstep(w * 0.45, w * 0.53, x) * edShift;
     const bgLineAlpha =
-      lerp(0.058, 0.022, rightDamp) *
+      lerp(borderOpacity, Math.min(0.022, borderOpacity * 0.4), rightDamp) *
       gridOverallReveal *
       gridExtinguishFade;
 
-    // 阶段二不使用死板圆形外框，改用全矩阵真实指数衰减 + 右侧软保护墙（绝不越过屏幕中线！）
-    const rightGuard = 1 - smoothstep(w * 0.425, w * 0.495, x) * edShift;
-    // 避免被中心圆盘边缘半切露出的碎角六边形，为粒子环留出丝滑暗绒跑道
-    const hubClearance = smoothstep(discUnits * 0.96, discUnits * 1.24, c.dist);
-    const regionAllowance = lerp(c.heartWeight, rightGuard, edShift) * hubClearance;
+    if (bgLineAlpha > 0.004) {
+      traceFlatHex(ctx, x, y, rCell);
+      ctx.strokeStyle = `rgba(255, 255, 255, ${bgLineAlpha.toFixed(3)})`;
+      ctx.lineWidth = 0.75;
+      ctx.stroke();
+    }
 
-    // 开场波前点亮 & 终局由外向内熄灭
+    // 动态区域遮罩（在 stage1.maskPreset 与 stage2.maskPreset 之间丝滑过渡，阶段二叠加右侧字幕安全隔离墙）
+    const m1 = isCellInMaskPreset(c, s1.maskPreset, customSet1) ? 1.0 : 0.0;
+    const m2 = isCellInMaskPreset(c, s2.maskPreset, customSet2) ? 1.0 : 0.0;
+    const rightGuard = 1 - smoothstep(guardStartPx, guardEndPx, x) * edShift;
+    const hubClearance = smoothstep(discUnits * 0.96, discUnits * 1.24, c.dist);
+    const regionAllowance = lerp(m1, m2 * rightGuard, edShift) * hubClearance;
+
     const wakeMask =
       tSinceStart < 1.85 ? smoothstep(c.dist - 2.1, c.dist + 0.55, revealRadius) : 1.0;
     const wakeWaveFlare =
@@ -1035,130 +1566,82 @@ export function renderHoneycombOutroScene(ctx, state) {
       ? smoothstep(c.dist - 1.5, c.dist + 1.35, extRadius)
       : 1.0;
     const extEmber = isExtinguishing
-      ? Math.exp(-Math.pow((c.dist - extRadius) / 1.25, 2)) * (1 - extProgress * 0.5) * 0.38
+      ? Math.exp(-Math.pow((c.dist - extRadius) / 1.25, 2)) * (1 - extProgress * 0.5) * 0.36
       : 0;
-
-    // 1. 始终保持干净哑光建筑六边形底纹（未点亮格子只留极细白框，零灰脏色污！）
-    if (bgLineAlpha > 0.004) {
-      traceFlatHex(ctx, x, y, rCell);
-      ctx.strokeStyle = `rgba(255, 255, 255, ${bgLineAlpha.toFixed(3)})`;
-      ctx.lineWidth = 0.78;
-      ctx.stroke();
-    }
 
     if (regionAllowance * wakeMask * extMask * masterFade <= 0.008) {
       continue;
     }
 
-    // 2. 查表获取当前格子对应径向延迟时刻的真实音频能量（内圈先动、外圈顺次荡开！）
-    const effDist = Math.max(0, c.dist - 3.4);
-    const slotIdx = Math.min(waveTable.length - 1, Math.round(effDist * 1.2));
+    // 1:1 Demo 真实径向距离衰减与延迟音频采样
+    const distPx = Math.hypot(x - hubX, y - hubY);
+    const effectiveEdgePx = Math.max(0, distPx - hubApothem * 0.65);
+    const rawNormDist = effectiveEdgePx / maxReachPx;
+    const waveDistUnits = distPx / Math.max(12, baseUnitSize);
+
+    const slotIdx = Math.min(waveTable.length - 1, Math.round(effectiveEdgePx / Math.max(12, baseUnitSize) * 1.15));
     const sw = waveTable[slotIdx];
 
-    // 有机空间方向波瓣（复刻 Demo 实录中局部紫粉簇轮流燃亮、邻近外圈自然暗下的灵动生态！）
-    const dirLobeA =
-      0.5 +
-      0.5 *
-        Math.sin(
-          c.angle * 2.0 - tActive * 0.72 + c.nx * 0.14 - c.ny * 0.12
-        );
-    const dirLobeB =
-      0.5 +
-      0.5 *
-        Math.cos(
-          c.angle * 3.0 + tActive * 1.05 - effDist * 0.36 + c.phaseOffset * 0.25
-        );
-    const breathWave =
-      0.72 + 0.28 * Math.sin(tActive * 2.3 - effDist * 0.44 + c.phaseOffset);
+    const dirLobeA = 0.5 + 0.5 * Math.sin(c.angle * 2.0 - tActive * 0.72 + c.nx * 0.14 - c.ny * 0.12);
+    const dirLobeB = 0.5 + 0.5 * Math.cos(c.angle * 3.0 + tActive * 1.05 - waveDistUnits * 0.36 + c.phaseOffset * 0.25);
+    const breathWave = 0.78 + 0.22 * Math.sin(tActive * 2.4 - waveDistUnits * 0.42 + c.phaseOffset);
 
-    // 真实三频段混合 + 空间聚类 + 更鲜明的不对称方向性波簇调制（复刻 Demo 有机呼吸外廓！）
-    const asymBoost = lerp(0.50, 0.82, edShift);
+    const asymBoost = lerp(0.55, 0.80, edShift);
     const bandEnergy =
       sw.bass * c.wBass * (0.68 + dirLobeA * asymBoost) +
-      sw.mid * c.wMid * (0.62 + dirLobeB * (asymBoost + 0.12)) +
-      sw.high * c.wHigh * (0.58 + (1 - dirLobeA) * (asymBoost + 0.16));
+      sw.mid * c.wMid * (0.64 + dirLobeB * (asymBoost + 0.12)) +
+      sw.high * c.wHigh * (0.60 + (1 - dirLobeA) * (asymBoost + 0.14));
 
-    const rawSignal = (bandEnergy * 0.92 + sw.flux * 0.46) * c.clusterWeight * breathWave;
+    const rawSignal = (bandEnergy * 0.88 + sw.flux * 0.44) * c.clusterWeight * breathWave;
 
-    // 真实指数向外径向衰减（零人工平地板！阶段二自然呼吸起伏，形成有机波簇而非圆环！）
-    const rawNormDist = effDist / 13.8;
-    const radialDecay = lerp(1.00, 1.82, edShift);
-    const baseAttenuation = Math.exp(-rawNormDist * radialDecay);
+    // 严格沿用 Demo 指数向外径向衰减公式：exp(-rawNormDist * radialDecay * 2.15)
+    const baseAttenuation = Math.exp(-rawNormDist * radialDecay * 2.15);
+    const beatReachBoost = 1.0 + sw.beatPulse * 0.78 + sw.rms * 0.36;
+    const innerBeatRadiusPx = hubHexR * 1.55;
+    const innerBeat =
+      distPx < innerBeatRadiusPx
+        ? (0.16 + centerWave.beatPulse * 0.32) * (1 - distPx / innerBeatRadiusPx) * (0.75 + dirLobeB * 0.38)
+        : 0;
 
-    // 强重拍动态扩大外圈点亮半径
-    const beatReachBoost = 1.0 + sw.beatPulse * lerp(0.72, 1.02, edShift) + sw.rms * 0.42;
-    // 紧贴圆盘外缘保持温润有机光晕
-    const innerGlow =
-      c.dist < 6.8 ? (0.22 + centerWave.beatPulse * 0.34) * (1 - Math.max(0, c.dist - 3.6) / 3.4) * (0.72 + dirLobeB * 0.42) : 0;
+    // 有机调制 2 拍波纹冲击
+    const ripMod = c.clusterWeight * (0.50 + dirLobeA * 0.65);
+    const rip0 = Math.exp(-Math.pow((waveDistUnits - waveR0) / 1.85, 2)) * (1 - p0 * 0.58) * (0.34 + centerWave.bass * 0.58) * ripMod * motionGain;
+    const rip1 = Math.exp(-Math.pow((waveDistUnits - waveR1) / 2.05, 2)) * (1 - p1 * 0.70) * (0.16 + centerWave.mid * 0.34) * ripMod * motionGain;
+    const waveSurge = clamp((rip0 + rip1) * Math.min(1, baseAttenuation * 1.55), 0, 1);
 
-    // 确定性每 2 拍外扩波纹（按有机空间波簇调制，绝不出现生硬机械圆圈！）
-    const ripMod = c.clusterWeight * (0.48 + dirLobeA * 0.68);
-    const rip0 =
-      Math.exp(-Math.pow((c.dist - waveR0) / 1.8, 2)) *
-      (1 - p0 * 0.58) *
-      (0.32 + centerWave.bass * 0.58) *
-      ripMod *
-      motionGain;
-    const rip1 =
-      Math.exp(-Math.pow((c.dist - waveR1) / 2.0, 2)) *
-      (1 - p1 * 0.70) *
-      (0.16 + centerWave.mid * 0.34) *
-      ripMod *
-      motionGain;
-    const waveSurge = clamp((rip0 + rip1) * Math.min(1, baseAttenuation * 1.45), 0, 1);
+    const energy = clamp(rawSignal * baseAttenuation * beatReachBoost + innerBeat + wakeWaveFlare * 0.82, 0, 1.15);
+    const baseAfterglow = clamp(Math.max(energy, sw.afterglow * c.clusterWeight * baseAttenuation * 1.18, waveSurge * 0.90), 0, 1.15);
 
-    // 阶段一适度强化心形轮廓边缘识别，同时保留内部与外缘的真实有机起伏
-    const heartContourLift = (1 - edShift) * c.heartEdgeBoost * (0.14 + sw.beatPulse * 0.24);
-
-    const energy = clamp(
-      rawSignal * baseAttenuation * beatReachBoost + innerGlow + heartContourLift + wakeWaveFlare * 0.80,
-      0,
-      1.15
-    );
-    const baseAfterglow = clamp(
-      Math.max(energy, sw.afterglow * c.clusterWeight * baseAttenuation * 1.20, waveSurge * 0.90),
-      0,
-      1.15
-    );
-
-    // 动态双阈值点亮/熄灭门限（复刻 HoneycombCanvas.tsx lines 628-654！）
-    const onThreshold =
-      lerp(0.16, 0.195, edShift) + Math.min(1.4, rawNormDist) * lerp(0.09, 0.145, edShift);
+    // 严格沿用 Demo 双阈值 Schmitt-Trigger 点亮/熄灭门限
+    const onThreshold = ignitionThreshold + Math.min(1.4, rawNormDist) * 0.16;
     const offThreshold = onThreshold * 0.42;
     const triggerLevel = Math.max(energy, baseAfterglow * 0.94, waveSurge);
 
     let litFade = smoothstep(offThreshold, onThreshold * 1.08, triggerLevel);
-    // 终局余烬仅轻染本来点亮的格子，绝不在外围空场亮起孤立空心圆环！
-    const afterglow = clamp(baseAfterglow + extEmber * litFade, 0, 1.15);
-    // 阶段一开场波前扫过时强制短暂点亮心形全貌，随后交由真实声场有机呼吸
     if (wakeWaveFlare > 0.12) {
       litFade = Math.max(litFade, clamp(wakeWaveFlare * 1.25, 0, 1));
     }
+    const afterglow = clamp(baseAfterglow + extEmber * litFade, 0, 1.15);
     litFade *= regionAllowance * wakeMask * extMask * masterFade;
 
-    if (litFade <= 0.012) continue;
+    if (litFade <= 0.01) continue;
 
-    // 径向 + 角度色彩映射（局部有机高能波簇向樱粉/暖珍珠色跃迁，复刻实录 Demo v1_07 的梦幻色彩层次！）
-    const normGrad = clamp((c.dist - 3.6) / 10.5, 0, 1);
-    const colorGradPos = clamp(
-      normGrad * 0.65 + dirLobeA * 0.35 + Math.sin(c.angle * 2.0) * 0.10,
-      0,
-      1
-    );
-    let baseRgb = lerpRgb(primary, secondary, colorGradPos);
-    const activeLevel = clamp(
-      (Math.max(energy * 0.94, afterglow * 0.72) + waveSurge * 0.22) * stageLuminance,
-      0,
-      1
-    );
-    if (activeLevel > 0.50) {
-      baseRgb = lerpRgb(baseRgb, accent, clamp((activeLevel - 0.50) / 0.50, 0, 1) * 0.72);
+    // 1:1 Demo 径向与角度色彩映射
+    const normGrad = clamp((distPx - hubApothem * 0.45) / (maxReachPx * 0.88), 0, 1);
+    const colorGradPos = clamp(normGrad * 0.72 + dirLobeA * 0.28 + Math.sin(c.angle * 2) * 0.12, 0, 1);
+    let baseRgb = lerpRgb(theme.glowRgb, theme.secondaryRgb, colorGradPos);
+    const highlightDrive = Math.max(energy, afterglow * 0.85);
+    if (highlightDrive > 0.52) {
+      baseRgb = lerpRgb(baseRgb, theme.accentRgb, clamp((highlightDrive - 0.52) / 0.48, 0, 1));
     }
     if (wakeWaveFlare > 0.28) {
-      baseRgb = lerpRgb(baseRgb, [255, 240, 246], clamp(wakeWaveFlare * 0.75, 0, 0.75));
+      baseRgb = lerpRgb(baseRgb, [255, 242, 248], clamp(wakeWaveFlare * 0.72, 0, 0.72));
     }
 
+    const activeLevel = clamp(Math.max(energy * 0.94, afterglow * 0.68) + waveSurge * 0.20, 0, 1);
+
     activeTiles.push({
+      c,
       x,
       y,
       baseRgb,
@@ -1172,86 +1655,150 @@ export function renderHoneycombOutroScene(ctx, state) {
   }
   ctx.restore();
 
-  // 4b. Pass 1: 预烘焙加色霓虹辉光层（4K 极速零 shadowBlur，赋予活跃波簇真实宝石透光晕染！）
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < activeTiles.length; i++) {
-    const tItem = activeTiles[i];
-    const glowDrive = tItem.activeLevel * tItem.litFade;
-    if (glowDrive < 0.26) continue;
-    const glowHex = quantHexForAtlas(tItem.baseRgb);
-    const glowAlpha = clamp((glowDrive - 0.22) * 0.34 * stageLuminance, 0, 0.28);
-    stampGlow(ctx, tItem.x, tItem.y, rCell * (1.75 + glowDrive * 0.65), glowHex, glowAlpha, true);
+  // 4b. Pass 1: 4K 极速预烘焙加色霓虹辉光层（受 glowIntensity 直接控制）
+  if (glowIntensity > 0.04) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < activeTiles.length; i++) {
+      const it = activeTiles[i];
+      const gd = it.activeLevel * it.litFade;
+      if (gd < 0.26) continue;
+      const glowHex = quantHexForAtlas(it.baseRgb);
+      const glowAlpha = clamp((gd - 0.22) * 0.44 * glowIntensity, 0, 0.30);
+      // 使用 soft=false 命中 729 色不可变单纹理 SHARP_ATLAS（杜绝 Skia 动态图集重排导致的跨帧 1-LSB 差异；核心被上层六边形覆盖，外缘呈现丝滑辉光）
+      stampGlow(ctx, it.x, it.y, rCell * (1.85 + gd * 0.75), glowHex, glowAlpha, false);
+    }
+    ctx.restore();
   }
-  ctx.restore();
 
-  // 4c. Pass 2: 极简高对比呼吸六边形色块 + 内斜角高光微丝 + 衰减余晖外框（1:1 复刻 Demo 'flat' 质感！）
+  // 4c. Pass 2: 分发 5 种原版 Demo 平面动效模式（flat / nested / trisplit / ripple / circuit）
   ctx.save();
   for (let i = 0; i < activeTiles.length; i++) {
-    const item = activeTiles[i];
-    const { x, y, baseRgb, activeLevel, energy, afterglow, litFade, waveSurge, wakeWaveFlare } = item;
+    const it = activeTiles[i];
+    const { c, x, y, baseRgb, activeLevel, energy, afterglow, litFade, waveSurge, wakeWaveFlare } = it;
 
-    // 活跃格暗底外边框染色
     traceFlatHex(ctx, x, y, rCell);
-    ctx.strokeStyle = rgbStr(baseRgb, Math.max(0.08, (0.14 + afterglow * 0.36) * litFade));
-    ctx.lineWidth = 0.88;
+    ctx.strokeStyle = rgbStr(baseRgb, Math.max(borderOpacity, (0.12 + afterglow * 0.34) * litFade));
+    ctx.lineWidth = 0.85;
     ctx.stroke();
 
-    // 弹性呼吸缩放（始终 <= rCell，熄灭时优雅收缩淡出）
-    const breathScale = (0.58 + Math.pow(activeLevel, 0.78) * 0.42) * (0.82 + 0.18 * litFade);
-    const tileR = rCell * breathScale;
+    if (effectMode === 'nested') {
+      const innerR = rCell * (0.16 + energy * 0.82);
+      const stepRgb = energy > 0.72 ? theme.accentRgb : energy > 0.36 ? theme.secondaryRgb : theme.glowRgb;
+      const fillRgb = lerpRgb(baseRgb, stepRgb, 0.5);
+      traceFlatHex(ctx, x, y, innerR);
+      ctx.fillStyle = rgbStr(fillRgb, (0.08 + energy * 0.84) * litFade);
+      ctx.fill();
+      if (afterglow > 0.26) {
+        traceFlatHex(ctx, x, y, rCell * Math.min(0.98, 0.2 + afterglow * 0.78));
+        ctx.strokeStyle = rgbStr(fillRgb, (0.22 + afterglow * 0.58) * litFade);
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+      }
+    } else if (effectMode === 'trisplit') {
+      const activeFacets = energy * 6.3;
+      const spinStep = Math.floor(tActive * (1.8 + centerWave.mid * 3.2) + c.triSeed) % 6;
+      const rr = rCell * 0.95;
+      for (let f = 0; f < 6; f++) {
+        const idx = (f + spinStep) % 6;
+        const fs = clamp(activeFacets - f, 0, 1);
+        if (fs <= 0.05) continue;
+        const fRgb = f % 3 === 0 ? theme.glowRgb : f % 3 === 1 ? theme.secondaryRgb : theme.accentRgb;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + FLAT_HEX_COS[idx] * rr, y + FLAT_HEX_SIN[idx] * rr);
+        ctx.lineTo(x + FLAT_HEX_COS[(idx + 1) % 6] * rr, y + FLAT_HEX_SIN[(idx + 1) % 6] * rr);
+        ctx.closePath();
+        ctx.fillStyle = rgbStr(fRgb, (0.10 + fs * 0.82) * litFade);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(6, 9, 16, 0.55)';
+        ctx.lineWidth = 0.85;
+        ctx.stroke();
+      }
+    } else if (effectMode === 'ripple') {
+      const combined = clamp(waveSurge * 0.88 + energy * 0.42, 0, 1);
+      const waveRgb = waveSurge > 0.45 ? lerpRgb(theme.glowRgb, theme.accentRgb, waveSurge) : baseRgb;
+      const quant = Math.ceil(combined * 4) / 4;
+      traceFlatHex(ctx, x, y, rCell * (0.56 + combined * 0.44));
+      ctx.fillStyle = rgbStr(waveRgb, (0.06 + quant * 0.84) * litFade);
+      ctx.fill();
+      if (waveSurge > 0.22) {
+        traceFlatHex(ctx, x, y, rCell);
+        ctx.strokeStyle = rgbStr(waveRgb, (0.30 + waveSurge * 0.65) * litFade);
+        ctx.lineWidth = 1.45;
+        ctx.stroke();
+      }
+    } else if (effectMode === 'circuit') {
+      traceFlatHex(ctx, x, y, rCell * 0.88);
+      ctx.fillStyle = rgbStr(baseRgb, (0.03 + energy * 0.22) * litFade);
+      ctx.fill();
+      if (energy > 0.16) {
+        const litEdges = clamp(Math.round(energy * 6.2), 1, 6);
+        const startEdge = Math.floor(tActive * 3.8 + c.ring + c.triSeed) % 6;
+        ctx.strokeStyle = rgbStr(baseRgb, (0.42 + energy * 0.58) * litFade);
+        ctx.lineWidth = 1.5 + energy * 1.1;
+        ctx.lineCap = 'round';
+        for (let k = 0; k < litEdges; k++) {
+          const idx = (startEdge + k) % 6;
+          const x1 = x + FLAT_HEX_COS[idx] * rCell;
+          const y1 = y + FLAT_HEX_SIN[idx] * rCell;
+          const x2 = x + FLAT_HEX_COS[(idx + 1) % 6] * rCell;
+          const y2 = y + FLAT_HEX_SIN[(idx + 1) % 6] * rCell;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+        }
+      }
+    } else {
+      // 默认：Demo 'flat' 极简呼吸色块
+      const breathScale = (0.58 + Math.pow(activeLevel, 0.78) * 0.42) * (0.82 + 0.18 * litFade);
+      const tileR = rCell * breathScale;
+      let tileRgb = baseRgb;
+      if (activeLevel > 0.68) {
+        tileRgb = lerpRgb(baseRgb, [255, 255, 255], ((activeLevel - 0.68) / 0.32) * 0.28);
+      }
+      const fillAlpha = litFade * (0.10 + Math.pow(activeLevel, 1.02) * 0.84);
+      traceFlatHex(ctx, x, y, tileR);
+      ctx.fillStyle = rgbStr(tileRgb, fillAlpha);
+      ctx.fill();
 
-    let tileRgb = baseRgb;
-    if (activeLevel > 0.66) {
-      tileRgb = lerpRgb(baseRgb, [255, 252, 255], ((activeLevel - 0.66) / 0.34) * 0.32);
-    }
-    const fillAlpha = litFade * (0.14 + Math.pow(activeLevel, 0.98) * 0.78);
-
-    traceFlatHex(ctx, x, y, tileR);
-    ctx.fillStyle = rgbStr(tileRgb, fillAlpha);
-    ctx.fill();
-
-    // 高能峰值内斜角高光细丝
-    if (activeLevel * litFade > 0.46) {
-      traceFlatHex(ctx, x, y, tileR * 0.85);
-      ctx.strokeStyle = `rgba(255, 255, 255, ${((activeLevel * litFade - 0.46) * 0.46).toFixed(3)})`;
-      ctx.lineWidth = 0.9;
-      ctx.stroke();
-    }
-
-    // 清晰的衰减节拍余晖外框（当余晖高于瞬时能量或波纹扫过时显现）
-    if ((afterglow > energy + 0.05 && afterglow * litFade > 0.16) || waveSurge > 0.24 || wakeWaveFlare > 0.20) {
-      traceFlatHex(ctx, x, y, rCell);
-      const frameA = Math.max(
-        (afterglow - energy * 0.55) * 0.70,
-        waveSurge * 0.62,
-        wakeWaveFlare * 0.78
-      );
-      ctx.strokeStyle = rgbStr(accent, clamp(frameA * litFade, 0, 0.78));
-      ctx.lineWidth = 1.18;
-      ctx.stroke();
+      if (activeLevel * litFade > 0.48) {
+        traceFlatHex(ctx, x, y, tileR * 0.86);
+        ctx.strokeStyle = `rgba(255, 255, 255, ${((activeLevel * litFade - 0.48) * 0.44).toFixed(3)})`;
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+      }
+      if ((afterglow > energy + 0.06 && afterglow * litFade > 0.14) || waveSurge > 0.24 || wakeWaveFlare > 0.20) {
+        traceFlatHex(ctx, x, y, rCell);
+        const frameA = Math.max((afterglow - energy * 0.55) * 0.72, waveSurge * 0.62, wakeWaveFlare * 0.78);
+        ctx.strokeStyle = rgbStr(theme.accentRgb, clamp(frameA * litFade, 0, 0.76));
+        ctx.lineWidth = 1.15;
+        ctx.stroke();
+      }
     }
   }
   ctx.restore();
 
-  // 5. 确定性 56 颗平面几何星尘微粒（沿 60° 六角方向与径向轻盈飘散，对标 Demo FlatParticle）
+  // 5. 确定性平面几何微粒（严格受 Demo particleDensity 0–1.5 控制，最多 96 颗）
   const motes = getMoteSeeds();
+  const targetMotes = Math.min(motes.length, Math.floor(64 * clamp(particleDensity, 0, 1.5)));
   const moteVis = smoothstep(177.90, 179.40, t) * (1 - smootherstep(205.50, 208.50, t)) * masterFade;
-  if (moteVis > 0.01) {
+  if (moteVis > 0.01 && targetMotes > 0) {
     ctx.save();
-    for (let i = 0; i < motes.length; i++) {
+    for (let i = 0; i < targetMotes; i++) {
       const m = motes[i];
       const life = ((tActive * m.speed + m.seedPhase) % 1 + 1) % 1;
-      const startR = discBaseR * 1.25;
+      const startR = discR * 1.25;
       const travel = easeOutCubic(life) * m.maxTravel * lerp(1.0, 0.74, edShift);
       const mx = hubX + Math.cos(m.spawnAngle) * startR + Math.cos(m.moveAngle) * travel;
       const my = hubY + Math.sin(m.spawnAngle) * startR + Math.sin(m.moveAngle) * travel;
 
-      if (edShift > 0.20 && mx > w * 0.475) continue;
+      if (edShift > 0.20 && mx > guardEndPx) continue;
 
       const fade = Math.sin(life * Math.PI);
-      const col = m.colorSlot === 0 ? primary : m.colorSlot === 1 ? secondary : accent;
-      const a = fade * m.baseAlpha * (0.72 + centerWave.rms * 0.55) * moteVis * stageLuminance;
+      const col = m.colorSlot === 0 ? theme.glowRgb : m.colorSlot === 1 ? theme.secondaryRgb : theme.accentRgb;
+      const a = fade * m.baseAlpha * (0.72 + centerWave.rms * 0.58) * moteVis;
       if (a <= 0.008) continue;
 
       ctx.fillStyle = rgbStr(col, a);
@@ -1277,42 +1824,38 @@ export function renderHoneycombOutroScene(ctx, state) {
     ctx.restore();
   }
 
-  // 6. 中心圆盘与 Demo 1:1 粒子环皮肤
+  // 6. 中心旋转封面圆盘 + Demo 4 皮肤
   const discIn = smootherstep(177.58, 178.68, t);
   const discOut = 1 - smootherstep(207.80, 209.60, t);
   const discAlpha = discIn * discOut * masterFade;
-  const uDisc = clamp((t - 177.58) / 1.15, 0, 1);
-  const discSpring =
-    uDisc >= 1
-      ? 1.0
-      : 1.0 - Math.exp(-uDisc * 5.2) * Math.cos(uDisc * Math.PI * 1.65) * 0.30;
-  const discR = discBaseR * discSpring * openZoom;
 
-  const avatarImg = assets?.honeycomb_avatar || assets?.gemini_fisheye_crt_img || null;
   drawCenterAvatarHub(ctx, {
     hubX,
     hubY,
+    hubApothem,
     discR,
+    borderStyle: coverBorderStyle,
+    coverSpinSpeed,
+    glowIntensity,
     tActive,
     audioFeatures,
     beat,
-    palette,
+    theme,
     discAlpha,
     motionGain,
     edShift,
     avatarImg,
   });
 
-  // 7. `177.50s` CRT 熄屏中心白点无缝接力与首圈暖光星芒（177.50s – 178.35s）
+  // 7. `177.50s` CRT 熄屏中心白点无缝接力与首圈星芒（177.50s – 178.35s）
   if (t < 178.45) {
     const dotFade = 1 - smootherstep(177.50, 178.28, t);
-    const waveBurst =
-      smoothstep(177.50, 177.62, t) * (1 - smootherstep(177.68, 178.38, t));
+    const waveBurst = smoothstep(177.50, 177.62, t) * (1 - smootherstep(177.68, 178.38, t));
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     if (dotFade > 0.005) {
       const tintMix = clamp((t - 177.50) / 0.45, 0, 1);
-      const dotHex = quantHexForAtlas(lerpRgb([140, 238, 255], primary, tintMix));
+      const dotHex = quantHexForAtlas(lerpRgb([140, 238, 255], theme.glowRgb, tintMix));
       stampGlow(ctx, w * 0.50, h * 0.50, lerp(12, 34, tintMix), dotHex, 0.72 * dotFade, false);
       stampGlow(ctx, w * 0.50, h * 0.50, lerp(4, 10, tintMix), '#FFFFFF', 0.96 * dotFade, false);
     }

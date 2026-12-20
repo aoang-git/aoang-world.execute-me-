@@ -37,6 +37,7 @@ const EMPTY_ASSETS = Object.freeze({
   neon_gemini_female_img: null,
   neon_gemini_male_img: null,
   honeycomb_avatar: null,
+  music_image: null,
 });
 
 let cachedAssets = { ...EMPTY_ASSETS };
@@ -233,7 +234,7 @@ export async function loadExtractedAssets(manifestUrl = '/src/assets/extracted/m
     }
     return null;
   };
-  const [fisheyeImg, crtCloseupBezelImg, neonFemaleImg, neonMaleImg, honeycombAvatarImg] = await Promise.all([
+  const [fisheyeImg, crtCloseupBezelImg, neonFemaleImg, neonMaleImg, honeycombAvatarImg, musicImageImg] = await Promise.all([
     preloadDeterministicImage('/assets/concepts/gemini_fisheye_crt.jpg'),
     preloadFirstAvailable([
       '/assets/concepts/Generated%20Image%20December%2020%2C%202026%20-%2012_46AM.png',
@@ -242,6 +243,7 @@ export async function loadExtractedAssets(manifestUrl = '/src/assets/extracted/m
     preloadDeterministicImage('/assets/concepts/neon_gemini_female.png'),
     preloadDeterministicImage('/assets/concepts/neon_gemini_male.png'),
     preloadDeterministicImage('/assets/concepts/honeycomb_avatar.png'),
+    preloadDeterministicImage('/assets/concepts/music_image.png'),
   ]);
   loaded.gemini_fisheye_crt_img = fisheyeImg;
   loaded.crt_bezel_closeup_img = crtCloseupBezelImg;
@@ -250,6 +252,7 @@ export async function loadExtractedAssets(manifestUrl = '/src/assets/extracted/m
   loaded.neon_gemini_female_img = neonFemaleImg;
   loaded.neon_gemini_male_img = neonMaleImg;
   loaded.honeycomb_avatar = honeycombAvatarImg;
+  loaded.music_image = musicImageImg;
 
   cachedAssets = loaded;
   return cachedAssets;
