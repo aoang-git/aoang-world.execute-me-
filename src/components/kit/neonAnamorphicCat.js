@@ -37,17 +37,21 @@ import {
   TAU,
 } from '../../engine/math.js';
 import { drawStarSpark, stampGlow } from '../opticalDarkroom.js';
+import {
+  createHallCamera,
+  drawArchitecturalDarkCorridor,
+} from './darkCorridorHall.js';
 
 // Exact Sweet-Spot projection constants (guaranteed 1:1 exact pixel reconstruction at yaw=0, pitch=0, roll=0)
-const SWEET_DIST = 1360;
-const BASE_FOCAL = 1080;
-const SIGN_CX = 960;
-const SIGN_CY = 444;
+export const SWEET_DIST = 1360;
+export const BASE_FOCAL = 1080;
+export const SIGN_CX = 960;
+export const SIGN_CY = 444;
 const PORTRAIT_HALF_SCALE = 256; // Maps normalized [-1, +1] -> 512×512px hero portrait (y: 188..700)
 const FLOOR_WORLD_Y = 368;       // Projects cleanly to y ≈ 736 at Z=0, matching Scene 5A worldHorizonY=736!
 const Z_NEAR_CLIP = 70;          // Exact 3D camera-space near clipping plane for ultra-close inside-sculpture shots!
 
-const GAS_KEYS = Object.freeze(['indigo', 'violet', 'rose', 'cyan', 'magenta', 'gold']);
+export const GAS_KEYS = Object.freeze(['indigo', 'violet', 'rose', 'cyan', 'magenta', 'gold']);
 
 // Gas-discharge optical color recipes (with exact RGB channels for true lit-tube atmospheric haze)
 const GAS_PALETTES = Object.freeze({
@@ -153,7 +157,7 @@ function resamplePolyline2D(pts, targetCount) {
 
 // --- Exact 3D Orbiting Camera Math + Safe Near-Plane Clipping (`zNear = 70`) ---
 
-function buildOrbitCamera(yawRad, pitchRad, rollRad, dist, focal, cx, cy, targetX = 0, targetY = 0, targetZ = 0) {
+export function buildOrbitCamera(yawRad, pitchRad, rollRad, dist, focal, cx, cy, targetX = 0, targetY = 0, targetZ = 0) {
   const cosP = Math.cos(pitchRad);
   const sinP = Math.sin(pitchRad);
   const cosY = Math.cos(yawRad);
@@ -304,18 +308,80 @@ function buildOrbitCamera(yawRad, pitchRad, rollRad, dist, focal, cx, cy, target
 }
 
 /**
- * V5.2 Cinematography Camera Choreography (`96.15s – 111.05s`):
- * - `96.18 – 96.70s`: Forward dolly plunge straight inside the neon sculpture!
- * - `96.28 – 103.65s` ("只缘身在此山中"): Ultra-close (`dist: 480–550`) sweeping wildly through worm's-eye,
- *   inverted cross-plunge & spiraling angles so single lit lightning bolts fill 65%–95% of the screen!
- * - `103.72 – 106.85s` ("VIBRATIONS"): Grand pullback out of the mountain (`dist: 490 → 1360`), unwinding cleanly to `0.0°`!
- * - `106.85 – 111.05s` (4-Stage Ordered Reveal + "COMPLETION"): Camera LOCKED DEAD-STILL at `0.0°`!
+ * Catmull-Rom 1D cubic spline evaluation (`p0, p1, p2, p3` at `u in [0,1]`)
+ */
+function catmullRom1D(p0, p1, p2, p3, u) {
+  const u2 = u * u;
+  const u3 = u2 * u;
+  return (
+    0.5 *
+    (2 * p1 +
+      (-p0 + p2) * u +
+      (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 +
+      (-p0 + 3 * p1 - 3 * p2 + p3) * u3)
+  );
+}
+
+// One continuous C²-smooth 3D flight spline (`96.18s – 107.25s`):
+// ZERO stop-start velocity zeros, ZERO windshield-wiper back-and-forth reversal!
+// Sweeps in one grand unidirectional corkscrew arc (`-116° -> +36°`) across the neon chandelier,
+// then spirals cleanly back out to exact `0.0°` (`SWEET_DIST`) by `107.25s`!
+const FLIGHT_SPLINE = Object.freeze([
+  // [t, yawDeg, pitchDeg, rollDeg, dist, tx, ty, tz]
+  [96.18, -116.0, -20.0, 22.0, 740, -10, -8, 18],
+  [97.80, -90.0, -13.0, 18.0, 485, -18, -16, 28],
+  [99.50, -52.0, 8.5, 9.5, 442, 10, 14, -24],
+  [101.20, -4.0, 15.0, -11.0, 462, 18, 16, -32],
+  [102.95, 34.0, -7.0, -20.0, 498, -12, -12, 22],
+  [104.45, 20.0, -3.6, -7.5, 920, -5, -4, 6],
+  [105.60, 4.2, -0.7, -1.4, 1280, -0.8, -0.8, 0.8],
+  [106.35, 0.0, 0.0, 0.0, SWEET_DIST, 0, 0, 0],
+]);
+
+function evalFlightSpline(t) {
+  const n = FLIGHT_SPLINE.length;
+  if (t <= FLIGHT_SPLINE[0][0]) return FLIGHT_SPLINE[0];
+  if (t >= FLIGHT_SPLINE[n - 1][0]) return FLIGHT_SPLINE[n - 1];
+
+  // Find segment index `i` such that knot[i].t <= t <= knot[i+1].t
+  let i = 0;
+  for (let k = 0; k < n - 1; k++) {
+    if (t >= FLIGHT_SPLINE[k][0] && t <= FLIGHT_SPLINE[k + 1][0]) {
+      i = k;
+      break;
+    }
+  }
+  const k0 = FLIGHT_SPLINE[Math.max(0, i - 1)];
+  const k1 = FLIGHT_SPLINE[i];
+  const k2 = FLIGHT_SPLINE[i + 1];
+  const k3 = FLIGHT_SPLINE[Math.min(n - 1, i + 2)];
+
+  const segDur = Math.max(1e-4, k2[0] - k1[0]);
+  let u = clamp((t - k1[0]) / segDur, 0, 1);
+  // Gentle underdamped landing ease ONLY on final arrival segment (`106.20 -> 107.25s`)
+  if (i === n - 2) {
+    u = 1 - Math.pow(1 - u, 2.15);
+  }
+
+  const out = [t];
+  for (let c = 1; c < 8; c++) {
+    out.push(catmullRom1D(k0[c], k1[c], k2[c], k3[c], u));
+  }
+  return out;
+}
+
+/**
+ * V6.2 Cinematography Camera Choreography (`96.18s – 111.05s`):
+ * - `96.18 – 107.25s`: Single continuous C² Catmull-Rom 3D flight spline (ZERO stop-start, ZERO oscillation!)
+ * - `105.98 – 106.40s` ("VIBRATIONS"): Resonant phosphor vibration hum right as outer silhouette closes!
+ * - `107.25 – 111.05s` ("Then I can ... COMPLETION"): Exact `0.0°` collinear lock with living focal push-in &
+ *   exact beat-locked punch on `109.15s` ("COMPLETION") + `0.25s` pre-5C anticipation tighten!
  */
 function computeMatrixCameraParams(t, beat) {
-  let yawDeg = -76.0;
-  let pitchDeg = -22.0;
-  let rollDeg = 28.0;
-  let dist = 560;
+  let yawDeg = 0.0;
+  let pitchDeg = 0.0;
+  let rollDeg = 0.0;
+  let dist = SWEET_DIST;
   let targetX = 0;
   let targetY = 0;
   let targetZ = 0;
@@ -323,86 +389,54 @@ function computeMatrixCameraParams(t, beat) {
   let vibX = 0;
   let vibY = 0;
 
-  if (t < 96.70) {
-    // Forward dolly plunge directly into the sculpture behind Scene 5A's darkened figures!
-    const p = easeOutCubic(clamp((t - 96.18) / (96.70 - 96.18), 0, 1));
-    yawDeg = lerp(-82.0, -74.0, p);
-    pitchDeg = lerp(-26.0, -22.0, p);
-    rollDeg = lerp(30.0, 26.0, p);
-    dist = lerp(840, 540, p);
-    targetX = lerp(0, -18, p);
-    targetY = lerp(10, -24, p);
-    targetZ = lerp(0, 35, p);
-  } else if (t < 98.20) {
-    // Trance Segment 1: Low worm's-eye sweeping upward inside the sculpture -> bolts slash steeply UP-RIGHT!
-    const p = easeInOutCubic(clamp((t - 96.70) / (98.20 - 96.70), 0, 1));
-    yawDeg = lerp(-74.0, -40.0, p);
-    pitchDeg = lerp(-22.0, -8.0, p);
-    rollDeg = lerp(26.0, 12.0, p);
-    dist = lerp(540, 490, p);
-    targetX = lerp(-18, 22, p);
-    targetY = lerp(-24, 18, p);
-    targetZ = lerp(35, -45, p);
-  } else if (t < 100.80) {
-    // Trance Segment 2: Dramatic cross-plunge & roll inversion -> bolts cut steeply TOP-LEFT -> BOTTOM-RIGHT & vertical!
-    const p = easeInOutCubic(clamp((t - 98.20) / (100.80 - 98.20), 0, 1));
-    yawDeg = lerp(-40.0, 56.0, p);
-    pitchDeg = lerp(-8.0, 22.0, p);
-    rollDeg = lerp(12.0, -36.0, p);
-    dist = lerp(490, 525, Math.sin(p * Math.PI) * 0.5 + p * 0.5);
-    targetX = lerp(22, -28, p);
-    targetY = lerp(18, -26, p);
-    targetZ = lerp(-45, 55, p);
-  } else if (t < 103.72) {
-    // Trance Segment 3: Spiraling dive through the neon canyon -> wildly shifting edge-to-edge lightning angles!
-    const p = easeInOutCubic(clamp((t - 100.80) / (103.72 - 100.80), 0, 1));
-    yawDeg = lerp(56.0, -54.0, p);
-    pitchDeg = lerp(22.0, -14.0, p);
-    rollDeg = lerp(-36.0, 24.0, p);
-    dist = lerp(525, 485, p);
-    targetX = lerp(-28, 16, p);
-    targetY = lerp(-26, 16, p);
-    targetZ = lerp(55, -30, p);
-  } else if (t < 106.85) {
-    // Grand Pullback Out of the Mountain ("If I can feel your VIBRATIONS"):
-    // Smoothly withdraws from dist=485 -> 1360 & unwinds yaw/pitch/roll -> exact 0.0° lock by 106.85s!
-    const p = clamp((t - 103.72) / (106.85 - 103.72), 0, 1);
-    const pullEase = easeInOutCubic(p);
-    const angleEase = easeInOutCubic(p) * 0.72 + easeOutCubic(p) * 0.28;
-    yawDeg = lerp(-54.0, 0.0, angleEase);
-    pitchDeg = lerp(-14.0, 0.0, angleEase);
-    rollDeg = lerp(24.0, 0.0, angleEase);
-    dist = lerp(485, SWEET_DIST, pullEase);
-    targetX = lerp(16, 0, angleEase);
-    targetY = lerp(16, 0, angleEase);
-    targetZ = lerp(-30, 0, angleEase);
+  if (t < 106.35) {
+    // Subtle 130 BPM speed-ramp modulation along spline time (keeps velocity > 0 everywhere, adds musical momentum!)
+    const barWave = Math.sin(((t - 96.25) / 1.84615) * TAU) * 0.072 * (1 - smoothstep(104.2, 106.1, t));
+    const tSpline = clamp(t + barWave, FLIGHT_SPLINE[0][0], FLIGHT_SPLINE[FLIGHT_SPLINE.length - 1][0]);
+    const sample = evalFlightSpline(tSpline);
+    yawDeg = sample[1];
+    pitchDeg = sample[2];
+    rollDeg = sample[3];
+    dist = sample[4];
+    targetX = sample[5];
+    targetY = sample[6];
+    targetZ = sample[7];
 
-    // Subtle resonant vibration hum on Chorus 2 kicks
-    const vibKicks = [103.72, 104.63, 105.08, 106.00];
+    // Resonant vibration hum right on "VIBRATIONS" (`105.98s`) & Chorus 2 kicks (`103.68, 104.60, 105.32, 106.00`)
+    const vibKicks = [103.68, 104.60, 105.32, 106.00];
     let vibEnv = 0;
     for (let i = 0; i < vibKicks.length; i++) {
       const dt = t - vibKicks[i];
-      if (dt >= 0 && dt < 0.28) vibEnv = Math.max(vibEnv, Math.exp(-dt / 0.09));
+      if (dt >= 0 && dt < 0.34) {
+        const weight = i === 3 ? 1.45 : 0.9;
+        vibEnv = Math.max(vibEnv, Math.exp(-dt / 0.11) * weight);
+      }
     }
-    const damp = 1 - smoothstep(106.20, 106.80, t);
+    const damp = 1 - smoothstep(106.05, 106.35, t);
     vibX = Math.sin(t * 78.0) * 1.4 * vibEnv * damp;
     vibY = Math.cos(t * 92.0) * 1.1 * vibEnv * damp;
   } else {
-    // 106.85s – 111.05s: CAMERA ARRIVED & LOCKED DEAD-STILL AT EXACT `0.0°` FOR 4-STAGE ORDERED IGNITION!
+    // 106.35s – 111.05s: Exact `0.0°` collinear alignment with living hypnotic push-in & COMPLETION climax punch!
     yawDeg = 0.0;
     pitchDeg = 0.0;
-    rollDeg = 0.0;
+    const holdP = clamp((t - 106.35) / (111.05 - 106.35), 0, 1);
+    const pushCurve = easeInOutCubic(holdP);
+    rollDeg = Math.sin(holdP * Math.PI) * 0.45 * Math.sin(holdP * Math.PI * 1.5);
     dist = SWEET_DIST;
     targetX = 0;
     targetY = 0;
     targetZ = 0;
-    // Uniform focal breathing on COMPLETION peaks preserves 100.00% exact 2D anamorphic collinearity!
+
+    // Beat-locked focal pulses: 106.35 (lock), 107.30 ("Then I can"), 108.22 ("then I can"), 109.15 ("COMPLETION!"), 109.80
     const compPunch =
-      (t >= 108.32 ? Math.exp(-(t - 108.32) / 0.24) * 11 : 0) +
-      (t >= 108.92 ? Math.exp(-(t - 108.92) / 0.26) * 14 : 0) +
-      (t >= 109.72 ? Math.exp(-(t - 109.72) / 0.22) * 9 : 0) +
-      (t >= 108.92 ? beat.pulse * 4.0 : 0);
-    focal = BASE_FOCAL + compPunch;
+      (t >= 106.35 ? Math.exp(-(t - 106.35) / 0.24) * 9 : 0) +
+      (t >= 107.30 ? Math.exp(-(t - 107.30) / 0.22) * 8 : 0) +
+      (t >= 108.22 ? Math.exp(-(t - 108.22) / 0.22) * 10 : 0) +
+      (t >= 109.15 ? Math.exp(-(t - 109.15) / 0.28) * 18 : 0) +
+      (t >= 109.80 ? Math.exp(-(t - 109.80) / 0.24) * 11 : 0) +
+      (t >= 109.15 ? beat.pulse * 4.5 : 0);
+    const preTripTighten = smoothstep(110.78, 111.05, t) * 18;
+    focal = BASE_FOCAL * lerp(1.0, 1.064, pushCurve) + compPunch + preTripTighten;
   }
 
   return {
@@ -419,7 +453,7 @@ function computeMatrixCameraParams(t, beat) {
     focal,
     vibX,
     vibY,
-    isLocked: t >= 106.82 && Math.abs(yawDeg) < 0.25 && Math.abs(pitchDeg) < 0.25,
+    isLocked: t >= 106.30 && Math.abs(yawDeg) < 0.25 && Math.abs(pitchDeg) < 0.25,
   };
 }
 
@@ -480,7 +514,7 @@ function measureTubeScreenFraming(tube, cam) {
 /**
  * Build deterministic 3D Radial-Z Lightning Sculpture + Camera-Aware Giant Trance Cues + 4-Stage Lock Schedule
  */
-function buildSculptureFromLineart(lineart) {
+export function buildSculptureFromLineart(lineart) {
   if (lineart && builtSculptureCache.has(lineart)) {
     return builtSculptureCache.get(lineart);
   }
@@ -625,28 +659,35 @@ function buildSculptureFromLineart(lineart) {
       bend3D.push(pts3D[bi]);
     }
 
-    // --- 2. V5.3 Pacing: Outer Silhouette Sweeps ON During Pullback (`104.60s–106.76s`),
-    //           Camera Stops Dead-Still at `106.85s` Holding Complete Silhouette (~0.97s Pause),
-    //           Then ALL Inner Details + Stars + Heterochromatic Eyes Snap ON Instantaneously at `107.85s`! ---
+    // --- 2. V6.2 Real-Audio Beat-Locked 3-Stage Reveal:
+    //   - Stage 1 (`104.55s – 106.02s`): Clockwise outer cat-ear & hair silhouette sweeps closed EXACT on `106.00s` ("VIBRATIONS"!)
+    //   - Stage 2A (`107.30s`): Inner hair bangs & face contour ignite on first "Then I can" right as camera locks at 0.0°!
+    //   - Stage 2B (`108.22s`): Hands, blush, smile & collar ignite on second "then I can"!
+    //   - Stage 3  (`109.15s`): Heterochromatic Magenta/Gold eyes + diamond-cyan ✦ stars ignite in full glory on "COMPLETION!!" ---
     const role = st.role || 'hair';
     const normRadius = Math.hypot(meanNormU, meanNormV);
-    // Clockwise perimeter fraction [0..1) starting cleanly at top ahoge (u=0, v=-1 -> angle = -PI/2 -> frac = 0)
     const cwAngle = ((Math.atan2(meanNormV, meanNormU) + Math.PI * 0.5) % TAU + TAU) % TAU;
     const cwFrac = cwAngle / TAU;
 
-    let revealStart = 107.85;
-    let revealStage = 2;
+    let revealStart = 109.15;
+    let revealStage = 3;
 
     if (role === 'ear' || (role === 'hair' && (normRadius >= 0.54 || meanNormV < -0.44 || Math.abs(meanNormU) > 0.44))) {
-      // Stage 1 — 104.60s – 106.76s: Clockwise Outer Silhouette Sweeps ON WHILE Camera Pulls Back!
-      // Finishes closing right as the camera locks dead-still at 0.0° (`106.85s`)!
+      // Stage 1 — finishes closing cleanly right on 106.00s "VIBRATIONS"!
       revealStage = 1;
-      revealStart = lerp(104.60, 106.76, cwFrac);
+      revealStart = lerp(104.55, 106.02, cwFrac);
+    } else if (role === 'star' || role === 'eyeL' || role === 'eyeR') {
+      // Stage 3 — Heterochromatic eyes & ✦ star hairpins snap ON right on 109.15s "COMPLETION!!"
+      revealStage = 3;
+      revealStart = 109.15 + hash1D(idx, 907) * 0.022;
+    } else if (role === 'hair' || meanNormV < 0.05) {
+      // Stage 2A — Inner bangs & upper face contour ignite on 107.30s ("Then I can")
+      revealStage = 2;
+      revealStart = 107.30 + hash1D(idx, 821) * 0.18;
     } else {
-      // Stage 2 — 107.85s ("COMPLETION" kick!): ALL Inner Details (bangs, chin-in-hands, blushes, smile,
-      // diamond-cyan Gemini ✦ stars, electric magenta Left Eye & warm gold Right Eye) SNAP ON TOGETHER!
-      revealStage = role === 'star' || role === 'eyeL' || role === 'eyeR' ? 3 : 2;
-      revealStart = 107.85 + hash1D(idx, 907) * 0.018;
+      // Stage 2B — Chin-in-hands, blush, smile & collar ignite on 108.22s ("then I can")
+      revealStage = 2;
+      revealStart = 108.22 + hash1D(idx, 883) * 0.16;
     }
 
     return {
@@ -671,8 +712,8 @@ function buildSculptureFromLineart(lineart) {
   // Evaluates the EXACT live ultra-close 3D camera at every beat cue so every lit lightning bolt
   // slashes cleanly across 65%–95% of the screen at strongly contrasting angles!
   const cueSpecs = [
-    // Phase 1: Ultra-Close Inside-The-Mountain Giant Lightning Trance (`96.28s – 103.65s`)
-    { start: 96.28, end: 97.02, gases: ['cyan', 'violet'] },         // First giant strike right inside forward plunge!
+    // Phase 1: Ultra-Close Inside-The-Mountain Giant Lightning Trance (`96.08s – 103.65s`)
+    { start: 96.08, end: 97.02, gases: ['cyan', 'violet'] },         // First giant strike peeks behind parting 5A figures (zero blackout!)
     { start: 97.00, end: 97.46, gases: ['magenta'] },
     { start: 97.47, end: 97.96, gases: ['magenta', 'gold'] },        // 97.50s audit: giant worm's-eye magenta + gold X!
     { start: 97.93, end: 98.54, gases: ['cyan', 'rose'] },
@@ -862,19 +903,23 @@ function computeAllTubeStates(t, beat, sculpture) {
   let activeCount = 0;
   let totalGlow = 0;
 
-  const tailFade = 1 - smoothstep(110.82, 111.05, t);
+  // Zero fade-out at 111.05s -> seamless handoff into Scene 5C! Only a subtle 12% pre-trip voltage sag right before 111.05s.
+  const preTripSag = 1 - smoothstep(110.84, 111.03, t) * 0.12;
+  const tailFade = preTripSag;
   const compSurge =
-    (t >= 107.85 && t < 108.45 ? Math.exp(-(t - 107.85) / 0.24) * 0.26 : 0) +
-    (t >= 108.32 && t < 108.95 ? Math.exp(-(t - 108.32) / 0.26) * 0.18 : 0) +
-    (t >= 109.72 && t < 110.30 ? Math.exp(-(t - 109.72) / 0.22) * 0.14 : 0);
+    (t >= 106.00 && t < 106.55 ? Math.exp(-(t - 106.00) / 0.22) * 0.20 : 0) +
+    (t >= 107.30 && t < 107.85 ? Math.exp(-(t - 107.30) / 0.20) * 0.14 : 0) +
+    (t >= 108.22 && t < 108.75 ? Math.exp(-(t - 108.22) / 0.20) * 0.16 : 0) +
+    (t >= 109.15 && t < 109.85 ? Math.exp(-(t - 109.15) / 0.28) * 0.30 : 0) +
+    (t >= 109.80 && t < 110.35 ? Math.exp(-(t - 109.80) / 0.22) * 0.16 : 0);
 
   for (let i = 0; i < tubes.length; i++) {
     const tube = tubes[i];
     const hum = 0.965 + 0.035 * Math.sin(t * 242.0 + i * 1.13);
     let best = { glow: 0, sweep: 1, spark: 0, afterglow: 0, active: false };
 
-    // Phase 1 & Early Pullback (`96.25s – 105.10s`): Trance giant lightning & pullback launch handoff
-    if (t >= 96.25 && t < 105.15) {
+    // Phase 1 & Early Pullback (`96.05s – 105.10s`): Trance giant lightning & pullback launch handoff
+    if (t >= 96.05 && t < 105.15) {
       const cues = tubeTranceCues[i];
       for (let c = 0; c < cues.length; c++) {
         const cue = cues[c];
@@ -895,9 +940,9 @@ function computeAllTubeStates(t, beat, sculpture) {
         tube.role === 'blush'
           ? 0.72
           : tube.role === 'eyeR'
-            ? (t >= 107.85 ? 0.94 : 1.0)
-            : t >= 107.85 && (tube.role === 'eyeL' || tube.role === 'star')
-              ? 1.12
+            ? (t >= 109.15 ? 0.96 : 1.0)
+            : t >= 109.15 && (tube.role === 'eyeL' || tube.role === 'star')
+              ? 1.15
               : 1.0;
       best.glow = clamp((best.glow + (best.active ? compSurge : 0)) * roleBoost * tailFade, 0, 1.38);
       if (best.active && best.glow > 0.05) activeCount++;
@@ -998,7 +1043,7 @@ function drawSingleLightningTube(ctx, tube, clipped, st, cam, options = {}) {
 /**
  * Draw batched steady-lit tubes grouped by gas color (37x faster & ZERO muddy intersections at 0.0° lock!)
  */
-function drawBatchedGasGroup(ctx, runLists, gasKey, avgGlow, lockFrac, isReflection = false) {
+export function drawBatchedGasGroup(ctx, runLists, gasKey, avgGlow, lockFrac, isReflection = false) {
   if (runLists.length === 0 || avgGlow <= 0.015) return;
   const pal = GAS_PALETTES[gasKey];
   const g = clamp(avgGlow, 0, 1.32);
@@ -1062,7 +1107,7 @@ function drawBatchedGasGroup(ctx, runLists, gasKey, avgGlow, lockFrac, isReflect
 /**
  * Draw glossy obsidian studio floor + real 3D perspective reflections of active lightning bolts (ZERO horizontal seam!)
  */
-function drawMatrixFloorReflections(ctx, w, h, worldHorizonY, cam, tubes, tubeStates, masterVis, lockFrac, closeBoost, drawFloorBase) {
+export function drawMatrixFloorReflections(ctx, w, h, worldHorizonY, cam, tubes, tubeStates, masterVis, lockFrac, closeBoost, drawFloorBase) {
   if (drawFloorBase) {
     const floorGrad = ctx.createLinearGradient(0, worldHorizonY - 72, 0, h + 160);
     floorGrad.addColorStop(0.0, 'rgba(4, 4, 10, 0)');
@@ -1205,7 +1250,7 @@ function drawMatrixFloorReflections(ctx, w, h, worldHorizonY, cam, tubes, tubeSt
 /**
  * Radiant 4-point star specular flares (`✦`) igniting cleanly in Stage 3 (108.32s stars -> 108.62s eyeL -> 108.92s eyeR!)
  */
-function drawPortraitIdentityStarGlints(ctx, cam, sculpture, tubeStates, t, beat, masterVis, lockFrac) {
+export function drawPortraitIdentityStarGlints(ctx, cam, sculpture, tubeStates, t, beat, masterVis, lockFrac) {
   if (masterVis <= 0.05 || lockFrac < 0.45) return;
   const { anchors3D, tubes } = sculpture;
 
@@ -1220,11 +1265,11 @@ function drawPortraitIdentityStarGlints(ctx, cam, sculpture, tubeStates, t, beat
     if (r === 'star' && g > starGlow) starGlow = g;
   }
 
-  const flashBurst = t >= 107.85 && t < 108.55 ? Math.exp(-(t - 107.85) / 0.24) * 1.15 : 0;
-  const starBurst = flashBurst + (t >= 108.32 && t < 108.95 ? Math.exp(-(t - 108.32) / 0.22) * 0.7 : 0);
-  const eyeLBurst = flashBurst + (t >= 108.32 && t < 108.95 ? Math.exp(-(t - 108.32) / 0.22) * 0.65 : 0);
-  const eyeRBurst = flashBurst + (t >= 108.32 && t < 108.95 ? Math.exp(-(t - 108.32) / 0.24) * 0.60 : 0);
-  const beatSpark = t >= 109.72 && t < 110.30 ? Math.exp(-(t - 109.72) / 0.22) * 0.65 : 0;
+  const flashBurst = t >= 109.15 && t < 109.85 ? Math.exp(-(t - 109.15) / 0.26) * 1.25 : 0;
+  const starBurst = flashBurst + (t >= 109.45 && t < 110.05 ? Math.exp(-(t - 109.45) / 0.22) * 0.55 : 0);
+  const eyeLBurst = flashBurst + (t >= 109.45 && t < 110.05 ? Math.exp(-(t - 109.45) / 0.22) * 0.50 : 0);
+  const eyeRBurst = flashBurst + (t >= 109.45 && t < 110.05 ? Math.exp(-(t - 109.45) / 0.24) * 0.50 : 0);
+  const beatSpark = t >= 109.80 && t < 110.45 ? Math.exp(-(t - 109.80) / 0.24) * 0.75 : 0;
 
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -1412,8 +1457,8 @@ export function renderNeonAnamorphicCatScene(ctx, state, options = {}) {
   const camParams = computeMatrixCameraParams(t, beat);
   const { states: tubeStates, activeCount, totalGlow } = computeAllTubeStates(t, beat, sculpture);
 
-  const tailVis = 1 - smoothstep(110.88, 111.05, t);
-  const masterVis = tailVis;
+  // Continuous handoff into Scene 5C at 111.05s (ZERO fade-to-black seam!)
+  const masterVis = 1.0;
   const lockFrac = smoothstep(18.0, 0.3, Math.abs(camParams.yawDeg)) * smoothstep(900, SWEET_DIST - 40, camParams.dist);
   const closeBoost = clamp((920 - camParams.dist) / 420, 0, 1);
 
@@ -1463,6 +1508,37 @@ export function renderNeonAnamorphicCatScene(ctx, state, options = {}) {
     }
   }
 
+  // 1b. Shared Unpowered 42U Monolith Corridor Architecture synced to 5B's 3D orbit camera
+  if (!isOverlay) {
+    const domHex = `#${domR.toString(16).padStart(2, '0')}${domG.toString(16).padStart(2, '0')}${domB.toString(16).padStart(2, '0')}`;
+    const hallAlpha = smoothstep(96.45, 97.10, t);
+    const hallCam = createHallCamera({
+      w,
+      h,
+      posX: clamp(Math.sin(camParams.yawRad) * 2.8, -4.5, 4.5),
+      posY: clamp(Math.sin(camParams.pitchRad) * 1.4, -1.8, 1.8),
+      posZ: -18.0 + (camParams.dist - SWEET_DIST) * 0.016,
+      yawRad: clamp(-camParams.yawRad * 0.28, -0.34, 0.34),
+      pitchRad: clamp(camParams.pitchRad * 0.22, -0.22, 0.22),
+      rollRad: clamp(camParams.rollRad * 0.45, -0.45, 0.45),
+      fovDeg: clamp(70 + closeBoost * 10, 66, 82),
+      cx: w * 0.5,
+      cy: h * 0.5,
+    });
+    const litPower = clamp(totalGlow * 0.032, 0.12, 0.85);
+    drawArchitecturalDarkCorridor(ctx, hallCam, {
+      t,
+      alpha: hallAlpha,
+      leftLight: { col: domHex, intensity: litPower * 0.65 },
+      rightLight: { col: '#4CEEFF', intensity: litPower * 0.52 },
+      centerLight: { col: domHex, intensity: litPower * 0.85 },
+      rackVisibility: lerp(0.55, 0.80, lockFrac),
+      powerOnProgress: 0,
+      travelOffsetZ: 18.0 + (t - 96.25) * 0.6,
+      drawFloorGrid: false,
+    });
+  }
+
   // 2. Ultra-Velvety Darkroom Atmospheric Haze dynamically tinted to the exact active lightning tubes
   if (totalGlow > 0.02 && masterVis > 0.01) {
     const hazePower = clamp(totalGlow * 0.018, 0, 0.105) * masterVis;
@@ -1492,7 +1568,33 @@ export function renderNeonAnamorphicCatScene(ctx, state, options = {}) {
     !isOverlay
   );
 
-  // 4. Project ONLY active lit tubes with exact 3D near-plane clipping (ZERO unlit Venetian-blind clutter!)
+  // 3b. Subtle Unlit Smoked-Glass 3D Chandelier Depth Tubes during interior flight (`closeBoost > 0.06`)
+  //     1 single batched stroke pass (<0.4ms): makes the viewer unmistakably fly INSIDE a dense 3D neon forest!
+  if (!isOverlay && closeBoost > 0.06 && totalGlow > 0.02) {
+    const glassVis = clamp(closeBoost * (0.35 + totalGlow * 0.22), 0, 1.0);
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    // Draw every 2nd unlit tube as subtle dark smoked glass catching ambient colored rim from active lightning!
+    for (let i = 0; i < tubes.length; i += 2) {
+      if (tubeStates[i].glow > 0.04) continue;
+      const clipped = cam.projectClippedPolyline(tubes[i].pts3D, 1.0);
+      if (clipped.runs.length === 0) continue;
+      appendClippedRunsToPath(ctx, clipped.runs);
+    }
+    ctx.strokeStyle = `rgba(38, 48, 76, ${(0.24 * glassVis).toFixed(3)})`;
+    ctx.lineWidth = 3.2;
+    ctx.stroke();
+
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = `rgba(${domR}, ${domG}, ${domB}, ${(0.088 * glassVis).toFixed(3)})`;
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 4. Project active lit tubes with exact 3D near-plane clipping
   const activeProjected = [];
   for (let i = 0; i < tubes.length; i++) {
     const st = tubeStates[i];

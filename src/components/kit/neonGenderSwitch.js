@@ -23,6 +23,15 @@ import {
   TAU,
 } from '../../engine/math.js';
 import { drawStarSpark, stampGlow } from '../opticalDarkroom.js';
+import {
+  computeSignIgnition,
+  createHallCamera,
+  drawArchitecturalDarkCorridor,
+  drawUnifiedWireMeshCage,
+} from './darkCorridorHall.js';
+import {
+  drawHandcraftedNeonSign3D,
+} from './handcraftedNeonSign.js';
 
 const NEON_PALETTE = Object.freeze({
   female: {
@@ -376,11 +385,11 @@ function computeNeonStates(t, beat) {
     const decay = Math.exp(-dt / 0.088);
     fGlow = decay > 0.025 ? decay * 0.78 : 0;
     fAfterglow = decay > 0.015 ? decay : 0;
-  } else if (t >= 94.84 && t < 95.58) {
+  } else if (t >= 94.84 && t < 95.38) {
     // 94.900s ("AM"): Warm golden-rose daylight pulse awakens foreground Female tube!
     const dt = t - 94.84;
     fRelay = 'AM';
-    fWarmAM = smoothstep(94.84, 94.92, t) * (1 - smoothstep(95.44, 95.58, t));
+    fWarmAM = smoothstep(94.84, 94.92, t) * (1 - smoothstep(95.26, 95.38, t));
     if (dt < 0.035) {
       fGlow = 0.92;
       fSweep = clamp(dt / 0.04, 0.45, 0.95);
@@ -389,21 +398,21 @@ function computeNeonStates(t, beat) {
       fGlow = 0.56;
       fSweep = 0.94;
     } else {
-      const amPeak = t >= 94.90 ? Math.exp(-(t - 94.90) / 0.28) * 0.24 : 0;
-      const amEnv = (1.12 + amPeak - 0.14 * smoothstep(95.08, 95.46, t)) * (1 - 0.20 * smoothstep(95.44, 95.58, t));
+      const amPeak = t >= 94.90 ? Math.exp(-(t - 94.90) / 0.26) * 0.24 : 0;
+      const amEnv = (1.12 + amPeak - 0.12 * smoothstep(95.04, 95.30, t)) * (1 - 0.18 * smoothstep(95.28, 95.38, t));
       fGlow = amEnv * humF;
       fSweep = 1;
     }
-  } else if (t >= 95.58 && t < 96.72) {
-    // 95.600s ("PM"): Disciplined warm-magenta harmonic counter-glow -> realistic 0.24s afterglow decay at 95.90s
-    const pmKick = t >= 95.60 ? Math.exp(-(t - 95.60) / 0.22) * 0.12 : 0;
-    if (t < 95.90) {
+  } else if (t >= 95.38 && t < 96.72) {
+    // 95.38s ("PM", V7.0 extended window -> 96.05s!): Disciplined warm-magenta harmonic counter-glow -> 0.24s decay at 96.05s
+    const pmKick = t >= 95.38 ? Math.exp(-(t - 95.38) / 0.24) * 0.14 : 0;
+    if (t < 96.05) {
       fRelay = 'PM';
       fGlow = (0.58 + pmKick + beat.pulse * 0.04) * humF;
     } else {
-      const dt = t - 95.90;
+      const dt = t - 96.05;
       fRelay = 'OFF';
-      const decay = Math.exp(-dt / 0.088);
+      const decay = Math.exp(-dt / 0.095);
       fGlow = decay > 0.022 ? decay * 0.58 : 0;
       fAfterglow = decay > 0.015 ? decay : 0;
     }
@@ -443,23 +452,23 @@ function computeNeonStates(t, beat) {
     mRelay = 'ON';
     const settleBoost = Math.exp(-(t - 92.19) / 0.35) * 0.16;
     mGlow = (0.98 + settleBoost + beat.pulse * 0.10) * humM;
-  } else if (t >= 94.84 && t < 95.58) {
+  } else if (t >= 94.84 && t < 95.36) {
     // 94.900s ("AM"): Drops decisively to whisper-dim cool silhouette so warm AM foreground owns the beat
     mRelay = 'STBY';
     const dimP = smoothstep(94.84, 94.93, t);
     mGlow = lerp(0.96, 0.115, dimP) * humM;
-  } else if (t >= 95.58 && t < 96.72) {
-    // 95.600s ("PM"): Male blasts back as dominant midnight lead -> realistic 0.24s plasma afterglow decay at 95.90s
-    const pmKick = t >= 95.60 ? Math.exp(-(t - 95.60) / 0.24) * 0.20 : 0;
-    const strike = t >= 95.59 && t < 95.64 ? 0.65 : 0;
+  } else if (t >= 95.36 && t < 96.72) {
+    // 95.36s ("PM", V7.0 0.15s earlier & extended to 96.05s!): Male blasts back as dominant midnight lead!
+    const pmKick = t >= 95.36 ? Math.exp(-(t - 95.36) / 0.26) * 0.22 : 0;
+    const strike = t >= 95.36 && t < 95.42 ? 0.65 : 0;
     mSpark = strike;
-    if (t < 95.90) {
+    if (t < 96.05) {
       mRelay = 'PM';
       mGlow = (1.10 + pmKick + beat.pulse * 0.06) * humM;
     } else {
-      const dt = t - 95.90;
+      const dt = t - 96.05;
       mRelay = 'OFF';
-      const decay = Math.exp(-dt / 0.088);
+      const decay = Math.exp(-dt / 0.095);
       mGlow = decay > 0.022 ? decay * 1.04 : 0;
       mAfterglow = decay > 0.015 ? decay : 0;
     }
@@ -472,61 +481,111 @@ function computeNeonStates(t, beat) {
 }
 
 /**
- * Deterministic Camera Choreography (Zoom, Target, Parallax Orbit, Beat Micro-Punch)
+ * Underdamped spring arrival helper for crisp damped camera shifts
+ */
+function springShift(u) {
+  const x = clamp(u, 0, 1);
+  return (1 - Math.pow(1 - x, 3.8)) + Math.sin(x * Math.PI * 1.4) * Math.exp(-x * 4.8) * 0.075;
+}
+
+/**
+ * Deterministic Camera Choreography (Off-Axis Framing, Arced Orbital Reveal, AM<->PM Pendulum & Pass-Through Plunge)
  */
 function computeCameraState(t, beat) {
   let zoom = 1.50;
-  let targetX = 960;
-  let targetY = 666;
-  let orbitX = 0;
+  let targetX = 924;
+  let targetY = 664;
+  let orbitX = -16;
+  let rollRad = 0;
+  let plungeP = 0;
 
   if (t < 89.65) {
-    // Seamless top-to-bottom continuous camera tilt-down from Act IV's floating particle boots
-    // right onto kneeling physical neon Female Gemini!
-    const p = easeOutCubic(clamp((t - 88.82) / 0.83, 0, 1));
-    zoom = lerp(1.48, 1.51, p);
-    targetY = lerp(-70, 664, p);
+    // Seamless top-to-bottom continuous camera tilt-down from Act IV into off-axis Rule-of-Thirds framing
+    // (Female sits right-of-center while left-wall handcrafted neon "F" anchors the left dark bay!)
+    const rawP = clamp((t - 88.82) / 0.83, 0, 1);
+    const p = easeOutCubic(rawP);
+    const settleBounce = rawP > 0.72 ? Math.sin((rawP - 0.72) * Math.PI * 3.5) * Math.exp(-(rawP - 0.72) * 8) * 9 : 0;
+    zoom = lerp(1.48, 1.52, p);
+    targetX = lerp(960, 918, p);
+    targetY = lerp(-70, 662, p) + settleBounce;
+    orbitX = lerp(0, -16, p);
+    rollRad = lerp(0, -0.011, p);
   } else if (t < 91.05) {
-    // Intimate breathing push-in onto "F" (91.017s)
+    // Intimate low-angle breathing push-in onto "F" (91.017s)
     const p = smoothstep(89.65, 91.02, t);
-    const fPunch = t >= 91.00 ? Math.exp(-(t - 91.00) / 0.16) * 0.022 : 0;
-    zoom = lerp(1.51, 1.56, p) + fPunch;
-    targetY = lerp(664, 656, p);
+    const dtF = t >= 91.00 ? t - 91.00 : -1;
+    const fPunch = dtF >= 0 ? Math.exp(-dtF * 9.5) * Math.cos(dtF * 18.0) * 0.024 : 0;
+    zoom = lerp(1.52, 1.58, p) + fPunch;
+    targetX = lerp(918, 932, p);
+    targetY = lerp(662, 654, p);
+    orbitX = lerp(-16, -24, p);
+    rollRad = lerp(-0.011, -0.005, p);
   } else if (t < 91.95) {
-    // THE REVEAL PULLBACK: Smooth decisive Dolly Out + Tilt Up revealing towering Male behind her!
+    // THE REVEAL ARC: Decisive Orbital Pullback + Lateral Right Sweep separating Female & Male in true 2.5D parallax
+    // while bringing the right-wall handcrafted neon "M" dramatically into frame!
     const p = easeInOutCubic(clamp((t - 91.05) / 0.88, 0, 1));
-    zoom = lerp(1.56, 0.96, p);
-    targetY = lerp(656, 504, p);
+    zoom = lerp(1.58, 0.96, p);
+    targetX = lerp(932, 996, p);
+    targetY = lerp(654, 502, p);
+    orbitX = lerp(-24, 30, p);
+    rollRad = lerp(-0.005, 0.010, p) + Math.sin(p * Math.PI) * 0.016;
   } else if (t < 92.55) {
-    // Arrival recoil on "M" (91.950s) settling into museum-grade cathedral dual-figure framing
+    // Underdamped arrival recoil brake on "M" (91.950s) settling into dramatic asymmetric cathedral framing
     const dt = t - 91.95;
-    const recoil = Math.exp(-dt / 0.18) * 0.020;
+    const recoil = Math.exp(-dt * 7.2) * Math.cos(dt * 14.5) * 0.024;
+    const latBrake = Math.exp(-dt * 6.8) * Math.sin(dt * 13.5) * 10.0;
     zoom = 0.96 + recoil;
-    targetY = 504;
+    targetX = 996 + latBrake;
+    targetY = 502 + Math.exp(-dt * 8.0) * Math.sin(dt * 14.0) * 4.5;
+    orbitX = 30 + latBrake * 0.35;
+    rollRad = 0.010 - Math.exp(-dt * 6.5) * Math.sin(dt * 12.0) * 0.012;
   } else {
-    // 92.55 – 96.75s ("And then do whatever from AM to PM" -> seamless one-take camera pan into Scene 5B matrix!)
-    const p = clamp((t - 92.55) / (96.25 - 92.55), 0, 1);
-    const amDip = smoothstep(94.84, 94.96, t) * (1 - smoothstep(95.46, 95.62, t));
-    const pmPop = t >= 95.60 ? Math.exp(-(t - 95.60) / 0.20) * 0.014 : 0;
-    const baseZoom = lerp(0.96, 1.01, easeInOutCubic(p)) + pmPop + beat.pulse * 0.004;
-    const baseTargetY = lerp(504, 498, p) + amDip * 12;
-    orbitX = Math.sin((t - 92.55) * 0.86) * 14;
+    // 92.55 – 96.70s: Living counter-drift -> Rhythmic AM <-> PM Pendulum Weight-Shift -> True Parallax Pass-Through!
+    const preAmP = easeInOutCubic(clamp((t - 92.55) / (94.84 - 92.55), 0, 1));
+    let baseZoom = lerp(0.96, 0.995, preAmP) + beat.pulse * 0.004;
+    let baseX = lerp(996, 956, preAmP);
+    let baseY = lerp(502, 500, preAmP);
+    let baseOrbit = lerp(30, -8, preAmP);
+    let baseRoll = lerp(0.010, -0.004, preAmP);
 
-    if (t > 95.90) {
-      // V5.2 Forward Dolly Plunge straight past the darkened figures into the giant 3D Neon Matrix behind them!
-      const plungeP = easeInOutCubic(clamp((t - 95.90) / 0.80, 0, 1));
-      const accel = plungeP * 0.45 + plungeP * plungeP * 0.55;
-      zoom = lerp(baseZoom, 2.65, accel);
-      targetX = 960;
-      targetY = lerp(baseTargetY, 468, plungeP);
-      orbitX *= 1 - plungeP;
+    if (t >= 94.84 && t < 95.36) {
+      // AM (94.84–95.36s): Damped pendulum shift LEFT & slightly closer/lower toward warm rose Female & left-bay AM!
+      const amW = springShift((t - 94.84) / 0.26);
+      baseZoom = lerp(0.995, 1.055, amW) + beat.pulse * 0.005;
+      baseX = lerp(956, 922, amW);
+      baseY = lerp(500, 520, amW);
+      baseOrbit = lerp(-8, -28, amW);
+      baseRoll = lerp(-0.004, -0.021, amW);
+    } else if (t >= 95.36) {
+      // PM (95.36–96.05s): Damped pendulum snap RIGHT & slightly higher toward towering cyan Male & right-bay PM!
+      const pmW = springShift((t - 95.36) / 0.24);
+      baseZoom = lerp(1.055, 0.985, pmW) + beat.pulse * 0.005;
+      baseX = lerp(922, 994, pmW);
+      baseY = lerp(520, 490, pmW);
+      baseOrbit = lerp(-28, 26, pmW);
+      baseRoll = lerp(-0.021, 0.021, pmW);
+    }
+
+    if (t > 96.02) {
+      // V7.0 True Parallax Pass-Through into Scene 5B: pre-injects matching +10° roll in final 0.28s for zero-seam handoff!
+      plungeP = easeInOutCubic(clamp((t - 96.02) / 0.66, 0, 1));
+      const accel = plungeP * 0.35 + plungeP * plungeP * 0.65;
+      const preRoll5B = smoothstep(96.32, 96.68, t) * (10.0 * Math.PI / 180);
+      zoom = lerp(baseZoom, 2.35, accel);
+      targetX = lerp(baseX, 960, plungeP);
+      targetY = lerp(baseY, 472, plungeP);
+      orbitX = baseOrbit * (1 - plungeP);
+      rollRad = baseRoll * (1 - plungeP) + preRoll5B;
     } else {
       zoom = baseZoom;
-      targetY = baseTargetY;
+      targetX = baseX;
+      targetY = baseY;
+      orbitX = baseOrbit;
+      rollRad = baseRoll;
     }
   }
 
-  return { zoom, targetX, targetY, orbitX };
+  return { zoom, targetX, targetY, orbitX, rollRad, plungeP };
 }
 
 /**
@@ -1142,6 +1201,204 @@ export function renderNeonGenderSwitchScene(ctx, state) {
   }
   ctx.restore();
 
+  // 1b. Shared Unpowered 42U Dark Corridor Architecture & Handcrafted Wall-Mounted F / M / AM / PM Signs
+  //     V7.0: Restrained ±2.2° wall-chase yaw & ±1.2° damped roll response on F->M and AM->PM switches!
+  const DEG = Math.PI / 180;
+  let hallYawPulseDeg = 0;
+  let hallRollPulseDeg = 0;
+  if (t < 91.05) {
+    hallYawPulseDeg = -1.8 * smoothstep(88.86, 89.45, t);
+    hallRollPulseDeg = -0.9 * smoothstep(88.86, 89.45, t);
+  } else if (t < 94.82) {
+    const fmW = springShift((t - 91.05) / 0.85);
+    hallYawPulseDeg = lerp(-1.8, 2.2, fmW);
+    hallRollPulseDeg = lerp(-0.9, 1.2, fmW);
+  } else if (t < 95.36) {
+    const amW = springShift((t - 94.82) / 0.28);
+    hallYawPulseDeg = lerp(2.2, -2.2, amW);
+    hallRollPulseDeg = lerp(1.2, -1.2, amW);
+  } else {
+    const pmW = springShift((t - 95.36) / 0.26);
+    const plungeDamp = 1 - cam.plungeP;
+    hallYawPulseDeg = lerp(-2.2, 2.2, pmW) * plungeDamp;
+    hallRollPulseDeg = lerp(-1.2, 1.2, pmW) * plungeDamp;
+  }
+
+  const plungeTravel = cam.plungeP * 20.0;
+  const hallCam = createHallCamera({
+    w,
+    h,
+    posX: (cam.targetX - 960) * 0.016 - cam.orbitX * 0.032,
+    posY: (540 - cam.targetY) * 0.006,
+    posZ: -plungeTravel,
+    yawRad: (cam.targetX - 960) * 0.00055 + cam.orbitX * 0.0014 + hallYawPulseDeg * DEG,
+    pitchRad: (520 - cam.targetY) * 0.00045,
+    rollRad: (cam.rollRad || 0) + hallRollPulseDeg * DEG,
+    fovDeg: clamp(68 / Math.pow(clamp(cam.zoom, 0.85, 2.5), 0.42), 40, 74),
+    cx: w * 0.5,
+    cy: h * 0.5,
+  });
+
+  // Exclusive Toggle Sign States: F cuts cleanly when M strikes ON; AM cuts cleanly at 95.36s -> PM holds to 96.08s!
+  const signF = computeSignIgnition(t, 88.84, 91.95, 11) + (t >= 94.82 && t < 95.36 ? computeSignIgnition(t, 94.82, 95.36, 19) * 0.45 : 0);
+  const signM = computeSignIgnition(t, 91.92, 94.82, 23) + (t >= 95.36 ? computeSignIgnition(t, 95.36, 96.08, 29) * 0.72 : 0);
+  const signAM = computeSignIgnition(t, 94.82, 95.36, 13) * (1 - smoothstep(95.36, 95.48, t));
+  const signPM = computeSignIgnition(t, 95.36, 96.08, 27) * (1 - smoothstep(96.14, 96.48, t));
+
+  const localLights = [];
+  const wallMeshLights = [];
+  if (signF > 0.06) {
+    localLights.push({ side: -1, wz: -18.5, col: '#FF3E9D', intensity: signF * 0.85, radius: 16 });
+    wallMeshLights.push({ side: -1, wy: 0.55, wz: -18.5, col: '#FF3E9D', intensity: signF * 0.95, radius: 5.5 });
+  }
+  if (signM > 0.06) {
+    localLights.push({ side: 1, wz: -18.5, col: '#4CEEFF', intensity: signM * 0.85, radius: 16 });
+    wallMeshLights.push({ side: 1, wy: 0.55, wz: -18.5, col: '#4CEEFF', intensity: signM * 0.95, radius: 5.5 });
+  }
+  if (signAM > 0.06) {
+    localLights.push({ side: -1, wz: -23.0, col: '#FF84AA', intensity: signAM * 0.8, radius: 16 });
+    wallMeshLights.push({ side: -1, wy: 4.35, wz: -23.0, col: '#FF84AA', intensity: signAM * 0.9, radius: 4.8 });
+  }
+  if (signPM > 0.06) {
+    localLights.push({ side: 1, wz: -23.0, col: '#4CEEFF', intensity: signPM * 0.8, radius: 16 });
+    wallMeshLights.push({ side: 1, wy: 4.35, wz: -23.0, col: '#4CEEFF', intensity: signPM * 0.9, radius: 4.8 });
+  }
+
+  const hallAlpha = smoothstep(88.82, 89.22, t) * (1 - smoothstep(96.22, 96.62, t));
+  drawArchitecturalDarkCorridor(ctx, hallCam, {
+    t,
+    alpha: hallAlpha,
+    leftLight: {
+      col: neon.female.warmAM > 0.35 ? '#FF7BA4' : '#FF3E9D',
+      intensity: clamp(neon.female.glow * 0.85 + signF * 0.4 + signAM * 0.45, 0, 1.0),
+    },
+    rightLight: {
+      col: '#4CEEFF',
+      intensity: clamp(neon.male.glow * 0.85 + signM * 0.4 + signPM * 0.45, 0, 1.0),
+    },
+    centerLight: {
+      col: neon.male.glow > neon.female.glow ? '#6E8BFF' : '#D85CFF',
+      intensity: clamp((neon.female.glow + neon.male.glow) * 0.35, 0.14, 0.72),
+    },
+    localLights,
+    rackVisibility: 0.86,
+    powerOnProgress: 0,
+    travelOffsetZ: plungeTravel,
+    drawFloorGrid: true,
+  });
+
+  // Unified continuous dark wire-mesh panels on left/right 42U corridor walls illuminated locally by F / M / AM / PM
+  if (hallAlpha > 0.01 && wallMeshLights.length > 0) {
+    drawUnifiedWireMeshCage(ctx, hallCam, {
+      mode: 'side_walls',
+      zStart: -12.5,
+      zEnd: -28.0,
+      minY: -4.25,
+      maxY: 7.4,
+      spacing: 0.56,
+      lights: wallMeshLights,
+      alpha: hallAlpha,
+    });
+  }
+
+  // Handcrafted Physical Bent-Glass Wall Signs: F (left 42U wall) & M (right 42U wall) + high AM / PM bays!
+  if (hallAlpha > 0.01) {
+    drawHandcraftedNeonSign3D(ctx, hallCam, {
+      text: 'F',
+      style: 'boxed_tube',
+      color: neon.female.warmAM > 0.35 ? '#FF7BA4' : '#FF3E9D',
+      coreColor: '#FFEAF5',
+      bloomColor: '#D840A8',
+      letterSpacing: 0.02,
+      showAcrylic: true,
+      showCables: true,
+      showChains: false,
+      seed: 51,
+      placement: 'left_wall',
+      centerY: 0.55,
+      centerZ: -18.5,
+      textHeightM: 2.75,
+      tiltDeg: -2.2,
+      intensity: signF * hallAlpha,
+      spark: neon.female.spark * 0.6,
+      unlitVisibility: 0.68 * hallAlpha,
+      maxLuminance: 0.66,
+      drawReflection: true,
+      reflectionStrength: 0.24,
+      masterAlpha: hallAlpha,
+    });
+    drawHandcraftedNeonSign3D(ctx, hallCam, {
+      text: 'M',
+      style: 'boxed_tube',
+      color: '#4CEEFF',
+      coreColor: '#EEFDFF',
+      bloomColor: '#4A7EFF',
+      letterSpacing: 0.02,
+      showAcrylic: true,
+      showCables: true,
+      showChains: false,
+      seed: 67,
+      placement: 'right_wall',
+      centerY: 0.55,
+      centerZ: -18.5,
+      textHeightM: 2.75,
+      tiltDeg: 2.2,
+      intensity: signM * hallAlpha,
+      spark: neon.male.spark * 0.6,
+      unlitVisibility: 0.68 * hallAlpha,
+      maxLuminance: 0.66,
+      drawReflection: true,
+      reflectionStrength: 0.24,
+      masterAlpha: hallAlpha,
+    });
+
+    // High distant architectural AM / PM pure hollow bent-glass neon bays mounted on upper left/right 42U walls
+    drawHandcraftedNeonSign3D(ctx, hallCam, {
+      text: 'AM',
+      style: 'hollow_tube',
+      color: '#FF84AA',
+      coreColor: '#FFF2E8',
+      bloomColor: '#FF6B9E',
+      letterSpacing: 0.08,
+      showAcrylic: true,
+      showCables: false,
+      showChains: true,
+      seed: 83,
+      placement: 'left_wall',
+      centerY: 4.35,
+      centerZ: -23.0,
+      textHeightM: 1.75,
+      tiltDeg: -3.0,
+      intensity: signAM * hallAlpha,
+      unlitVisibility: 0.50 * hallAlpha,
+      maxLuminance: 0.62,
+      drawReflection: false,
+      masterAlpha: hallAlpha,
+    });
+    drawHandcraftedNeonSign3D(ctx, hallCam, {
+      text: 'PM',
+      style: 'hollow_tube',
+      color: '#4CEEFF',
+      coreColor: '#ECFCFF',
+      bloomColor: '#4A7EFF',
+      letterSpacing: 0.08,
+      showAcrylic: true,
+      showCables: false,
+      showChains: true,
+      seed: 97,
+      placement: 'right_wall',
+      centerY: 4.35,
+      centerZ: -23.0,
+      textHeightM: 1.75,
+      tiltDeg: 3.0,
+      intensity: signPM * hallAlpha,
+      unlitVisibility: 0.50 * hallAlpha,
+      maxLuminance: 0.62,
+      drawReflection: false,
+      masterAlpha: hallAlpha,
+    });
+  }
+
   // 2. World-Space Physical Staging Coordinates (grounded on shared studio floor plane)
   // Male stands slightly behind Female (`maleFloorY = 826` < `femaleFloorY = 862`), nudged +14px right
   // so his left shoe tucks cleanly behind Female's kneeling base (zero stray cyan sliver at bottom-left boot)
@@ -1150,48 +1407,52 @@ export function renderNeonGenderSwitchScene(ctx, state) {
   const maleFloorY = 826;
   const femaleFloorY = 862;
 
-  // Real 2.5D depth parallax during camera pullback & slow orbit drift
-  const maleParallaxX = -cam.orbitX * 0.36;
-  const femaleParallaxX = cam.orbitX * 0.72;
+  // Real 2.5D depth parallax during camera pullback, AM<->PM pendulum & true pass-through parting into Scene 5B!
+  const plungePart = cam.plungeP * cam.plungeP;
+  const maleParallaxX = -cam.orbitX * 0.42 + plungePart * 290;
+  const femaleParallaxX = cam.orbitX * 0.85 - plungePart * 410;
+  const malePartY = -plungePart * 68;
+  const femalePartY = plungePart * 185;
 
-  const maleScale = 0.742;
+  const maleScale = 0.742 * (1 + plungePart * 0.22);
   const maleW = 576 * maleScale;
   const maleH = 1024 * maleScale;
   const maleCenterX = 974 + maleParallaxX;
   // Male shoe bottom in PNG is y = 995, spine center is x = 290
   const maleRect = {
     x: maleCenterX - 290 * maleScale,
-    y: maleFloorY - 995 * maleScale,
+    y: maleFloorY + malePartY - 995 * maleScale,
     w: maleW,
     h: maleH,
   };
 
-  const femaleScale = 0.612;
+  const femaleScale = 0.612 * (1 + plungePart * 0.48);
   const femaleW = 576 * femaleScale;
   const femaleH = 1024 * femaleScale;
   const femaleCenterX = 960 + femaleParallaxX;
   // Female knee/base bottom in PNG is y = 871, spine/head center is x = 290
   const femaleRect = {
     x: femaleCenterX - 290 * femaleScale,
-    y: femaleFloorY - 871 * femaleScale,
+    y: femaleFloorY + femalePartY - 871 * femaleScale,
     w: femaleW,
     h: femaleH,
   };
 
-  const maleStage = { rect: maleRect, centerX: maleCenterX, floorY: maleFloorY };
-  const femaleStage = { rect: femaleRect, centerX: femaleCenterX, floorY: femaleFloorY };
+  const maleStage = { rect: maleRect, centerX: maleCenterX, floorY: maleFloorY + malePartY };
+  const femaleStage = { rect: femaleRect, centerX: femaleCenterX, floorY: femaleFloorY + femalePartY };
 
   // Male remains completely hidden in pitch darkness before 90.85s,
   // showing only a whisper-subtle 4% dark glass glint right at 91.02s before emerging cleanly during the pullback!
   const maleVis = smoothstep(90.85, 91.58, t);
   const sceneFadeIn = smoothstep(88.82, 88.90, t);
-  // V5.2 Forward Dolly Plunge: darkened figures grow symmetrically past the lens & dissolve cleanly by 96.62s
-  const sceneFadeOut = 1 - smoothstep(96.16, 96.60, t);
+  // True Parallax Pass-Through: darkened figures part left/right off the lens edges & clear cleanly by 96.60s!
+  const sceneFadeOut = 1 - smoothstep(96.20, 96.60, t);
   const masterVis = sceneFadeIn * sceneFadeOut;
 
-  // 3. Apply Camera Transform (Zoom & Tilt around target)
+  // 3. Apply Camera Transform (Zoom, Subtle Banking Roll & Tilt around target)
   ctx.save();
   ctx.translate(w * 0.5, h * 0.5);
+  if (cam.rollRad) ctx.rotate(cam.rollRad);
   ctx.scale(cam.zoom, cam.zoom);
   ctx.translate(-cam.targetX, -cam.targetY);
 

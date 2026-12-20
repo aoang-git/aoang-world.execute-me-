@@ -37,7 +37,10 @@ import { drawInvertedImpactPlate } from '../kit/printPlate.js';
 import { renderLidarExecutionScene } from '../kit/lidarScanner.js';
 import { renderNeonGenderSwitchScene } from '../kit/neonGenderSwitch.js';
 import { renderNeonAnamorphicCatScene } from '../kit/neonAnamorphicCat.js';
-import { renderVectorLatentSpaceScene } from '../kit/vectorLatentSpace.js';
+import {
+  renderIsolationEscortOverlay,
+  renderNeonIsolationCorridorScene,
+} from '../kit/neonIsolationCorridor.js';
 import { renderServerCorridorScene } from '../kit/serverCorridorGL.js';
 import { renderGeminiCosmosScene } from '../kit/geminiCosmos3D.js';
 
@@ -45,8 +48,8 @@ import { renderGeminiCosmosScene } from '../kit/geminiCosmos3D.js';
  * 共享：检查当前时刻是否处于 Act V / VI 的语域 B 瞬闪版画窗口
  */
 export function getAct56PlateWindow(t) {
-  // V5.0 Act V Scene 5A + 5B (88.82s–111.05s) 由暗室霓虹摄影棚（双人极性切换 -> 无缝一镜推入 3D 错视霓虹电路矩阵）独占，严禁旧 V4.0 极性版画闪帧覆盖
-  if (t >= 88.82 && t < 111.05) {
+  // V6.0 Act V Unified 42U Dark Corridor (88.82s–118.36s) 由暗室机房霓虹走廊独占，严禁旧 V4.0 版画闪帧硬切覆盖
+  if (t >= 88.82 && t < 118.36) {
     return null;
   }
   // V5.0 Act VI 高潮 (147.50s–162.77s) 由第一人称 360° LiDAR SLAM 序列独占，严禁旧版画闪帧覆盖
@@ -347,7 +350,7 @@ export function renderAct5PolarityTimeout(ctx, state) {
   //     plunges straight forward into the giant 3D Neon Lightning Matrix directly behind them (`96.28s` first strike!).
   //   - Scene 5B (`96.70s–111.05s`): Ultra-Close Inside-The-Mountain 3D Neon Lightning Matrix -> Pullback -> 4-Stage Ordered Lock!
   if (t >= 88.82 && t < 111.05) {
-    if (t < 96.18) {
+    if (t < 96.05) {
       renderNeonGenderSwitchScene(ctx, state);
     } else if (t < 96.70) {
       renderNeonGenderSwitchScene(ctx, state);
@@ -361,15 +364,9 @@ export function renderAct5PolarityTimeout(ctx, state) {
     return;
   }
 
-  // 语域 B 极性反转 / NO_ACK 失联冲击板（瞬闪时接管整帧）
-  const plate = getAct56PlateWindow(t);
-  if (plate && t < 118.36) {
-    drawInvertedImpactPlate(ctx, w, h, { alpha: 1.0, ...plate });
-    return;
-  }
-
-  // V5.4 Scene 5C (`111.05s – 118.36s`): Sparse Multi-Head Self-Attention Matrix × 6-Stutter Attention Sink Collapse
-  renderVectorLatentSpaceScene(ctx, state);
+  // V6.0 Scene 5C (`111.05s – 118.36s`): Architectural 42U Dark Corridor × 6-Gate Sequential Neon "YOU HAVE LEFT"
+  //   × Progressive Portrait Breaker-Trip × Far-to-Near 42U Server Rack Power-On Reveal into Scene 6A!
+  renderNeonIsolationCorridorScene(ctx, state);
 }
 
 /**
@@ -1018,9 +1015,13 @@ export function renderAct6KinematicRecompile(ctx, state) {
     return;
   }
 
-  // V5.4 Scene 6A (`118.36s – 131.68s`): Deterministic WebGL2 Infinite 42U Server Corridor -> Magenta Starburst Match Cut
+  // V6.2 Scene 6A (`118.36s – 131.68s`): Seamless continuation from 5C's WebGL2 flickering pre-ignition
+  // + extended `ISOLATION` camera-escort (`118.36–119.65s`) and accelerated punch-through (`119.65–120.32s`)!
   if (t < 131.68) {
     renderServerCorridorScene(ctx, state);
+  }
+  if (t >= 118.36 && t < 120.42) {
+    renderIsolationEscortOverlay(ctx, state);
   }
 
   // V5.0 Scene 6A-Solo (`131.35s – 147.66s`): Pure 3D Gemini Deep-Space Cosmos (ZERO labels, ZERO lines, ZERO rig3d!)
