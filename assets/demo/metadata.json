@@ -1,0 +1,6 @@
+{
+  "name": "HexPulse 蜂窝声场",
+  "description": "2.5D 正视浮雕六角蜂窝矩阵音乐可视化器，支持内圆外六角旋转封面、多源音频驱动、霓虹粒子流场与自定义区域蒙版绘制。",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": []
+}
