@@ -828,15 +828,17 @@ function getHexCells() {
       const dist = Math.hypot(nx, ny);
       const angle = Math.atan2(ny, nx);
       const rnd = hashGrid(q, r);
+      const rnd2 = hashGrid(q * 3 + 17, r * 5 - 11);
 
       const normDist = clamp(dist / 26.0, 0, 1);
       const sectorNorm =
         Math.abs((((angle + Math.PI) % (Math.PI / 1.5)) / (Math.PI / 1.5)) - 0.5) * 2;
-      const freqPos = clamp(normDist * 0.45 + sectorNorm * 0.42 + (rnd - 0.5) * 0.22, 0, 1);
+      const freqPos = clamp(normDist * 0.28 + sectorNorm * 0.32 + (rnd - 0.5) * 0.56, 0, 1);
 
-      const wBass = clamp(1.0 - freqPos * 1.65, 0.08, 1.0);
-      const wHigh = clamp((freqPos - 0.38) * 1.65, 0.08, 1.0);
-      const wMid = clamp(1.0 - Math.abs(freqPos - 0.48) * 1.9, 0.15, 1.0);
+      // 锐化单格频段选择性（模拟真实 64-bin FFT 邻格独立起伏，打破同心圆齐步走）
+      const wBass = Math.pow(clamp(1.0 - freqPos * 1.65, 0.04, 1.0), 1.8);
+      const wHigh = Math.pow(clamp((freqPos - 0.36) * 1.65, 0.04, 1.0), 1.8);
+      const wMid = Math.pow(clamp(1.0 - Math.abs(freqPos - 0.48) * 1.95, 0.06, 1.0), 1.8);
       const wSum = wBass + wMid + wHigh;
 
       const clusterWave =
@@ -857,7 +859,10 @@ function getHexCells() {
         wBass: wBass / wSum,
         wMid: wMid / wSum,
         wHigh: wHigh / wSum,
-        clusterWeight: 0.76 + clusterWave * 0.40,
+        clusterWeight: 0.74 + clusterWave * 0.44,
+        cellGain: 0.64 + rnd * 0.66,
+        cellLag: Math.floor(rnd2 * 5),
+        colorBias: rnd2,
         phaseOffset: rnd * TAU,
         triSeed: Math.floor(rnd * 6),
       });
@@ -1172,12 +1177,13 @@ function drawCenterAvatarHub(ctx, opts) {
       const hLobe = Math.pow(0.5 + 0.5 * Math.cos(theta * 5 - tActive * 0.85), 1.6);
       const fineRipple = 0.5 + 0.5 * Math.sin(theta * 8 + tActive * 1.1);
       const val =
-        (afNow.bass * 0.58 * bLobe +
-          afLag1.mid * 0.48 * mLobe +
-          afLag2.high * 0.42 * hLobe +
-          pulse * 0.34 * (bLobe * 0.6 + mLobe * 0.4) * fineRipple) *
+        (afNow.rms * 0.24 +
+          afNow.bass * 0.62 * bLobe +
+          afLag1.mid * 0.52 * mLobe +
+          afLag2.high * 0.46 * hLobe +
+          pulse * 0.38 * (bLobe * 0.6 + mLobe * 0.4) * fineRipple) *
         motionGain;
-      RING_RAW[i] = clamp(Math.pow(Math.max(0, val - 0.05), 1.12) * 1.25, 0, 1);
+      RING_RAW[i] = clamp(Math.pow(Math.max(0, val - 0.03), 1.05) * 1.48, 0, 1);
     }
     for (let i = 0; i < RING_DOTS; i++) {
       RING_TMP_A[i] =
@@ -1192,21 +1198,23 @@ function drawCenterAvatarHub(ctx, opts) {
         RING_TMP_A[(i + 1) % RING_DOTS] * 0.24;
     }
 
-    const innerLineBaseR = discR * 1.095;
-    const dotBaseR = discR * 1.155;
-    const baseDotR = Math.max(1.4, discR * 0.0175);
+    const innerLineBaseR = discR * 1.09;
+    const dotBaseR = discR * 1.15;
+    const baseDotR = Math.max(1.6, discR * 0.020);
+    const ringCoolBlue = [122, 174, 252];
+    const ringPearlPink = [238, 196, 252];
 
     for (let i = 0; i < RING_DOTS; i++) {
       const ang = ringRot + (i / RING_DOTS) * TAU;
       const v = RING_TMP_B[i];
-      const rLine = innerLineBaseR + v * discR * 0.115;
+      const rLine = innerLineBaseR + v * discR * 0.16;
       RING_CURVE_X[i] = hubX + Math.cos(ang) * rLine;
       RING_CURVE_Y[i] = hubY + Math.sin(ang) * rLine;
     }
     ctx.save();
     traceSmoothClosedCurve(ctx, RING_CURVE_X, RING_CURVE_Y, RING_DOTS);
-    ctx.strokeStyle = rgbStr(glowRgb, 0.44 + overall * 0.26);
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = rgbStr(lerpRgb(glowRgb, ringCoolBlue, 0.35), 0.48 + overall * 0.30);
+    ctx.lineWidth = 1.25;
     ctx.stroke();
 
     for (let i = 0; i < RING_DOTS; i++) {
@@ -1214,18 +1222,19 @@ function drawCenterAvatarHub(ctx, opts) {
       const cosA = Math.cos(ang);
       const sinA = Math.sin(ang);
       const v = RING_TMP_B[i];
-      const lift = v * discR * 0.40;
+      const lift = v * discR * 0.58;
+      const ringBaseRgb = lerpRgb(lerpRgb(glowRgb, ringCoolBlue, 0.42), secondaryRgb, (Math.sin(ang * 2) + 1) * 0.38);
       const dotRgb =
-        v > 0.45
-          ? lerpRgb(glowRgb, accentRgb, clamp((v - 0.45) / 0.55, 0, 1))
-          : lerpRgb(glowRgb, secondaryRgb, (Math.sin(ang) + 1) * 0.35);
+        v > 0.48
+          ? lerpRgb(ringBaseRgb, ringPearlPink, clamp((v - 0.48) / 0.52, 0, 1) * 0.72)
+          : ringBaseRgb;
 
-      if (lift > 3.2) {
-        const trailSteps = Math.min(6, Math.max(2, Math.floor(lift / 5.5)));
+      if (lift > 2.8) {
+        const trailSteps = Math.min(7, Math.max(2, Math.floor(lift / 4.8)));
         for (let s = 1; s <= trailSteps; s++) {
           const frac = s / (trailSteps + 1);
           const tr = dotBaseR + lift * frac;
-          const tAlpha = (0.07 + frac * frac * 0.36) * clamp(v * 1.8, 0, 1);
+          const tAlpha = (0.11 + frac * frac * 0.44) * clamp(v * 1.9, 0, 1);
           const tRadius = baseDotR * (0.62 + frac * 0.38);
           ctx.fillStyle = rgbStr(dotRgb, tAlpha);
           ctx.beginPath();
@@ -1235,9 +1244,9 @@ function drawCenterAvatarHub(ctx, opts) {
       }
 
       const peakR = dotBaseR + lift;
-      ctx.fillStyle = rgbStr(dotRgb, 0.72 + v * 0.28);
+      ctx.fillStyle = rgbStr(dotRgb, 0.76 + v * 0.24);
       ctx.beginPath();
-      ctx.arc(hubX + cosA * peakR, hubY + sinA * peakR, baseDotR * (0.95 + v * 0.45), 0, TAU);
+      ctx.arc(hubX + cosA * peakR, hubY + sinA * peakR, baseDotR * (0.98 + v * 0.48), 0, TAU);
       ctx.fill();
     }
     ctx.restore();
@@ -1784,30 +1793,31 @@ export function renderHoneycombOutroScene(ctx, state) {
     const rawNormDist = effectiveEdgePx / maxReachPx;
     const waveDistUnits = distPx / Math.max(12, baseUnitSize);
 
-    const slotIdx = Math.min(waveTable.length - 1, Math.round((effectiveEdgePx / Math.max(12, baseUnitSize)) * 1.15));
+    const slotIdx = Math.min(waveTable.length - 1, Math.round((effectiveEdgePx / Math.max(12, baseUnitSize)) * 1.15) + c.cellLag);
     const sw = waveTable[slotIdx];
 
-    // 1:1 复刻 Demo 柔和径向呼吸波（移除高速旋转 dirLobeA/B 造成的亮斑乱转）
-    const breathWave = 0.84 + 0.16 * Math.sin(tActive * 2.0 - waveDistUnits * 0.42 + c.phaseOffset);
+    // 星点错落单格呼吸波（各格带独立增益与微错峰相位，打破同心圆齐步走）
+    const breathWave = 0.76 + 0.24 * Math.sin(tActive * 1.65 - waveDistUnits * 0.45 + c.phaseOffset);
+    const cellWeight = c.clusterWeight * c.cellGain;
 
     const bandEnergy = sw.bass * c.wBass + sw.mid * c.wMid + sw.high * c.wHigh;
     const bandAfterglow = sw.afterglowB * c.wBass + sw.afterglowM * c.wMid + sw.afterglowH * c.wHigh;
     const bandSlow = sw.slowB * c.wBass + sw.slowM * c.wMid + sw.slowH * c.wHigh;
 
-    const rawSignal = bandEnergy * c.clusterWeight * breathWave;
-    const rawAfterglow = bandAfterglow * c.clusterWeight * breathWave;
-    const rawSlow = bandSlow * c.clusterWeight * breathWave;
+    const rawSignal = bandEnergy * cellWeight * breathWave;
+    const rawAfterglow = bandAfterglow * cellWeight * breathWave;
+    const rawSlow = bandSlow * cellWeight * breathWave;
 
-    // 严格沿用 Demo 指数向外径向衰减公式：exp(-rawNormDist * radialDecay * 2.15)
+    // 拉开“静默收缩 ↔ 波峰推出心形边缘”的呼吸动态范围
     const baseAttenuation = Math.exp(-rawNormDist * radialDecay * 2.15);
-    const beatReachBoost = 1.0 + sw.beatSmooth * 0.44 + sw.rms * 0.28;
+    const beatReachBoost = 0.78 + sw.beatSmooth * 0.68 + sw.rms * 0.42;
     const innerBeatRadiusPx = hubHexR * 1.48;
     const innerBeat =
       distPx < innerBeatRadiusPx
-        ? centerWave.beatSmooth * 0.26 * (1 - distPx / innerBeatRadiusPx)
+        ? centerWave.beatSmooth * 0.28 * (1 - distPx / innerBeatRadiusPx)
         : 0;
 
-    // 真实鼓点触发线性涟漪（仅在强拍产生自然推送，不干扰平缓乐段呼吸）
+    // 真实鼓点触发线性涟漪（在强拍把心形外缘自然“推”亮）
     let waveSurge = 0;
     for (let rIdx = 0; rIdx < activeRipples.length; rIdx++) {
       const rp = activeRipples[rIdx];
@@ -1817,18 +1827,18 @@ export function renderHoneycombOutroScene(ctx, state) {
         if (g > waveSurge) waveSurge = g;
       }
     }
-    waveSurge = clamp(waveSurge * Math.min(1, baseAttenuation * 1.35) * c.clusterWeight, 0, 1);
+    waveSurge = clamp(waveSurge * Math.min(1, baseAttenuation * 1.48) * cellWeight, 0, 1);
 
     const energy = clamp(rawSignal * baseAttenuation * beatReachBoost + innerBeat + wakeWaveFlare * 0.82, 0, 1.05);
-    const baseAfterglow = clamp(Math.max(energy, rawAfterglow * baseAttenuation * beatReachBoost, waveSurge * 0.72), 0, 1.05);
-    const slowEnvelope = clamp(Math.max(rawSlow * baseAttenuation * beatReachBoost, baseAfterglow * 0.92, waveSurge * 0.68), 0, 1.05);
+    const baseAfterglow = clamp(Math.max(energy, rawAfterglow * baseAttenuation * beatReachBoost, waveSurge * 0.78), 0, 1.05);
+    const slowEnvelope = clamp(Math.max(rawSlow * baseAttenuation * beatReachBoost, baseAfterglow * 0.90, waveSurge * 0.72), 0, 1.05);
 
-    // 严格沿用 Demo 双阈值 Schmitt-Trigger 点亮/熄灭门限 + 慢释音惯性（杜绝边缘抽搐闪烁）
-    const onThreshold = ignitionThreshold + Math.min(1.4, rawNormDist) * 0.16;
-    const offThreshold = onThreshold * 0.42;
+    // 抬高外圈熄灭斜率与底噪门槛：平缓拍时外缘自然隐入暗底，高潮波峰时推出完整心形
+    const onThreshold = ignitionThreshold + Math.min(1.4, rawNormDist) * 0.24;
+    const offThreshold = onThreshold * 0.56;
     const triggerLevel = Math.max(energy, slowEnvelope);
 
-    let litFade = smoothstep(offThreshold * 0.92, onThreshold * 1.08, triggerLevel);
+    let litFade = smoothstep(offThreshold, onThreshold * 1.12, triggerLevel);
     if (wakeWaveFlare > 0.12) {
       litFade = Math.max(litFade, clamp(wakeWaveFlare * 1.25, 0, 1));
     }
@@ -1837,19 +1847,24 @@ export function renderHoneycombOutroScene(ctx, state) {
 
     if (litFade <= 0.01) continue;
 
-    // 1:1 Demo 径向与角度色彩映射（收敛高光 accentRgb 混入权重，防止内圈突然闪暖黄）
+    // 星海冰蓝 × 薰衣草紫 × 珠光粉交错质感（与封面蓝紫星海主视觉高度呼应）
     const normGrad = clamp((distPx - hubApothem * 0.45) / (maxReachPx * 0.88), 0, 1);
-    const colorGradPos = clamp(normGrad * 0.85 + Math.sin(c.angle * 2) * 0.12, 0, 1);
-    let baseRgb = lerpRgb(theme.glowRgb, theme.secondaryRgb, colorGradPos);
+    const colorGradPos = clamp(normGrad * 0.62 + c.colorBias * 0.42 + Math.sin(c.angle * 2) * 0.08, 0, 1);
+    const cosmicSapphire = [86, 138, 236];
+    const orchidLavender = [196, 136, 246];
+    const pearlLilac = [248, 206, 254];
+    const coolTone = lerpRgb(theme.glowRgb, cosmicSapphire, 0.48);
+    const warmTone = lerpRgb(theme.secondaryRgb, orchidLavender, 0.42);
+    let baseRgb = lerpRgb(warmTone, coolTone, colorGradPos);
     const highlightDrive = Math.max(energy, afterglow * 0.85);
-    if (highlightDrive > 0.66) {
-      baseRgb = lerpRgb(baseRgb, theme.accentRgb, clamp((highlightDrive - 0.66) / 0.34, 0, 1) * 0.45);
+    if (highlightDrive > 0.60) {
+      baseRgb = lerpRgb(baseRgb, pearlLilac, clamp((highlightDrive - 0.60) / 0.40, 0, 1) * 0.46);
     }
     if (wakeWaveFlare > 0.28) {
       baseRgb = lerpRgb(baseRgb, [255, 242, 248], clamp(wakeWaveFlare * 0.72, 0, 0.72));
     }
 
-    const activeLevel = clamp(Math.max(energy * 0.94, afterglow * 0.68) + waveSurge * 0.16, 0, 1);
+    const activeLevel = clamp(Math.max(energy * 0.94, afterglow * 0.68) + waveSurge * 0.18, 0, 1);
 
     activeTiles.push({
       c,
