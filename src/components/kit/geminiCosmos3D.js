@@ -220,15 +220,16 @@ const SKY_STARS = Array.from({ length: SKY_STAR_COUNT }, (_, i) => {
 });
 
 /**
- * V8.2 C² Continuous Staggered-Inertia 3-Axis Cosmic Arc & Two-Stage Push-In Camera Curve (`131.35s – 147.66s`):
+ * V8.3 C² Continuous Staggered-Inertia 3-Axis Cosmic Arc + Slow Rotational Earth Settle (`131.35s – 147.66s`):
  *   1. 131.35–133.70s: Stationary hold on `μ Tejat` dead-center (0px Match Cut preserved; cosmos & stars finish
  *      blooming by `133.15s`, giving a serene `0.55s` still-starfield contemplation before launch)
- *   2. 133.70–142.30s: True C² quintic (`smootherstep`, zero initial velocity AND zero initial acceleration!)
- *      staggered-inertia launch on the `133.70s` Solo downbeat: `dist` gently initiates backward drift first,
- *      followed smoothly by `yaw` (`73°→0°`), `-18.5°/+3.2°` pitch dive-and-crest, `-11.5°` weightless banking
- *      roll, two-stage pullback (`210→~420→~695→620`), and wide-to-standard focal settle (`fovScale 1.0→0.88→1.0`)
- *   3. 142.30–144.00s: Classic Gemini framing hold with gentle inertial drift (`dist 620→608`, V8.0 locked)
- *   4. 144.00–147.66s: Stage-2 gravitational push-in (`dist 608→510`), `+3.2°` roll, `fovScale 1.0→1.08` (V8.0 locked)
+ *   2. 133.70–142.00s: True C² quintic (`smootherstep`, zero initial velocity & acceleration) staggered-inertia
+ *      launch on `133.70s` Solo downbeat -> 3D dive-and-bank arc, arriving intentionally slightly off-angle
+ *      (`yaw ≈ +4.0°`, `pitch ≈ +1.1°`, `roll ≈ -3.8°`) around `142.0s` so the frame never freezes dead
+ *   3. 142.00–143.75s: Slow, weightless clockwise rotational settle (`yaw +4.0°→0°`, `roll -3.8°→0°`,
+ *      `pitch +1.1°→0°`) gliding cleanly into exact Earth-origin alignment right before the Stage-2 push-in
+ *   4. 143.80–147.66s: Continuous clockwise roll (`0°→+3.2°`) + Stage-2 gravitational push-in (`dist 608→510`,
+ *      `fovScale 1.0→1.08`, V8.0 locked) into Pre-Sweep 0 LiDAR bridge
  */
 function computeCosmosCamera(t) {
   if (t <= GEMINI_COSMOS_PULL_T) {
@@ -245,32 +246,38 @@ function computeCosmosCamera(t) {
   }
 
   const lockT = 142.30;
+  const settleT = 143.75; // Exact Earth-origin 0° alignment just before 143.80s Stage-2 push-in!
 
   // Staggered C² inertia launch: focus, yaw, and 3D dive/roll spool up smoothly just behind initial dist drift
-  const kFocus = smootherstep(GEMINI_COSMOS_PULL_T + 0.15, 141.95, t);
+  const kFocus = smootherstep(GEMINI_COSMOS_PULL_T + 0.15, 142.10, t);
   const fx = lerp(MU_STAR.x, 0, kFocus);
   const fy = lerp(MU_STAR.y, 0, kFocus);
   const fz = lerp(MU_STAR.z, 0, kFocus);
 
-  // C² quintic yaw glide (73.0° -> 0.0°): strictly zero initial velocity AND zero initial acceleration
-  const uYaw = clamp((t - (GEMINI_COSMOS_PULL_T + 0.10)) / (lockT - (GEMINI_COSMOS_PULL_T + 0.10)), 0, 1);
-  const kYawBase = smootherstep(0.0, 1.0, uYaw);
-  const kYaw = kYawBase + 0.14 * kYawBase * (1 - kYawBase) * smootherstep(0.05, 0.55, uYaw);
-  const yaw = lerp(73.0, 0.0, kYaw) * DEG;
+  // C² quintic yaw glide: main sweep lands at subtle +5.5° off-angle, then slowly levels +5.5° -> 0° by 143.75s
+  const uYawMain = clamp((t - (GEMINI_COSMOS_PULL_T + 0.10)) / (142.20 - (GEMINI_COSMOS_PULL_T + 0.10)), 0, 1);
+  const kYawBase = smootherstep(0.0, 1.0, uYawMain);
+  const kYawMain = kYawBase + 0.14 * kYawBase * (1 - kYawBase) * smootherstep(0.05, 0.55, uYawMain);
+  const yawMain = lerp(73.0, 5.5, kYawMain);
+  const yawSettle = lerp(5.5, 0.0, smoothstep(141.10, settleT, t));
+  const yaw = (yawMain - 5.5 + yawSettle) * DEG;
 
-  // C² 3D dive-and-crest pitch arc (peaks ~-16.8° around 138.0s, gentle crest ~140.6s, locks 0° cleanly at 142.30s)
+  // C² 3D dive-and-crest pitch arc -> gentle +1.1° residual elevation settling smoothly to 0° by 143.75s
   const uArc = clamp((t - (GEMINI_COSMOS_PULL_T + 0.15)) / (lockT - (GEMINI_COSMOS_PULL_T + 0.15)), 0, 1);
   const uArcS = smootherstep(0.0, 1.0, uArc);
   const diveBell = Math.pow(Math.sin(Math.PI * uArcS), 1.45);
   const crestBell = Math.pow(Math.sin(Math.PI * smootherstep(0.55, 1.0, uArc)), 2.0);
-  const pitch = lerp(0.055, 0.0, uArcS) - 18.5 * DEG * diveBell + 3.2 * DEG * crestBell;
+  const pitchTail = 1.2 * DEG * smoothstep(139.50, 141.60, t) * (1 - smoothstep(141.60, settleT, t));
+  const pitch = lerp(0.055, 0.0, uArcS) - 18.5 * DEG * diveBell + 3.2 * DEG * crestBell + pitchTail;
 
   // V8.0 locked Stage-2 push-in envelope (`143.80s -> 147.66s`)
   const pushPhase = smoothstep(143.80, GEMINI_COSMOS_END_T, t);
 
-  // C² weightless banking roll (-11.5° peak during mid-arc, strictly 0 at ends -> seamless V8.0 +3.2° push roll)
-  const orbitRoll = -11.5 * DEG * Math.pow(Math.sin(Math.PI * uArcS), 1.55);
-  const roll = orbitRoll + pushPhase * 3.2 * DEG;
+  // Continuous clockwise roll: -11.5° mid-arc -> intentionally tilted ~-3.8° at 142.0s -> slowly levels to 0°
+  // at 143.75s -> flows monotonically into +3.2° Stage-2 push-in roll (ZERO dead stop, ZERO reversal!)
+  const orbitRollMain = -11.5 * DEG * Math.pow(Math.sin(Math.PI * uArcS), 1.55);
+  const rollHoldTilt = -4.8 * DEG * smootherstep(137.80, 141.20, t) * (1 - smoothstep(141.30, settleT, t));
+  const roll = orbitRollMain + rollHoldTilt + pushPhase * 3.2 * DEG;
 
   // C² two-stage distance rhythm: 210 -> ~420 (flyby) -> ~695 (140.4s open) -> 620 (142.3s) -> V8.0 locked 510
   const nearGlide = smootherstep(GEMINI_COSMOS_PULL_T, 137.45, t) * 210;
@@ -280,7 +287,7 @@ function computeCosmosCamera(t) {
   const pushIn = pushPhase * 98;
   const dist = 210 + nearGlide + grandOpen - settleBack - holdDrift - pushIn;
 
-  // Wide-angle mid-arc expansion (fovScale 1.0 -> 0.88) -> focal settle back to 1.0 at 142.30s -> V8.0 1.08
+  // Wide-angle mid-arc expansion (fovScale 1.0 -> 0.88) -> focal settle back to 1.0 -> V8.0 1.08
   const wideDip = Math.pow(Math.sin(Math.PI * uArcS), 1.5);
   const fovScale = 1.0 - 0.12 * wideDip + pushPhase * 0.08;
 
