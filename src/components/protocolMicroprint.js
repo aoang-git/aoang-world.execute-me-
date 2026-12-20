@@ -22,8 +22,8 @@ function isAnyPrintPlateActive(t) {
  */
 export function drawMinimalDarkroomHeader(ctx, w, act, beat, state = null) {
   const t = state?.t ?? 0;
-  // Act VI–VII LiDAR 高潮与消隐纯黑虚空段 (147.66–177.50s) 拥有专属顶部方位角罗盘 HUD 与纯享退场，隐藏通用顶栏避免重叠
-  if (t >= 147.66 && t < 177.50) {
+  // Act VI–VII LiDAR 高潮与消隐纯黑虚空段 (147.66–177.50s) 及 Act VII–VIII 蜂窝心形与电影落幕纯享段 (177.50s+) 隐藏通用顶栏
+  if (t >= 147.66) {
     return;
   }
   // 0.00s ~ 6.10s 第一幕首镜纯净留白态、207.8s 后终局 CRT 合闸态、56.75–72.70s 鱼眼 CRT 与递归嵌套雪花长镜头段、Act VI 纯享星空双子宇宙段 (133.15–147.66s) 及语域 B 全屏三墨冲击板帧隐藏顶栏，保持纯粹电影感
@@ -353,8 +353,8 @@ function drawEscapeCarrier(ctx, w, h, t, frame, lyric, accentHex) {
 export function drawSpatialLyricAndMicroprint(ctx, state) {
   const { w, h, t, frame, beat, act, lyric } = state;
   if (!lyric) return;
-  // V5.2 Act VI–VII LiDAR 高潮与消隐纯黑虚空段 (147.66–177.50s) 屏蔽旧外围微印载体与底栏字幕，由 LiDAR 引擎统一调度并在 2:46 后归于纯享虚空
-  if (t >= 147.66 && t < 177.50) {
+  // V5.2 Act VI–VII LiDAR 高潮与消隐纯黑虚空段 (147.66–177.50s) 及 Act VIII 电影落幕片尾 (192.21s+) 屏蔽旧外围微印与底栏字幕
+  if ((t >= 147.66 && t < 177.50) || t >= 192.21) {
     return;
   }
   // 语域 B 全屏三墨版画冲击帧隐藏底部字幕，避免干扰版画冲击力
@@ -381,9 +381,10 @@ export function drawSpatialLyricAndMicroprint(ctx, state) {
         ? PALETTE.warmDawnGold
         : PALETTE.phosphorCyan;
 
-  // 1. 派发四种非侵入式协议黑话微印载体（V5.0–V7.0 Act I–IV 及 Act V Scene 5A+5B 拥有专属纯净构图与遥测，屏蔽旧边栏/角标微印防止画面污染）
+  // 1. 派发四种非侵入式协议黑话微印载体（Act I–IV、Scene 5A+5B 及 V9.0 Love Bridge 拥有专属纯净构图，屏蔽旧边栏/角标微印防止画面污染）
   const isPureV7Act34 = act.id === 'act3_sensory_overdrive' || act.id === 'act4_haptic_metabolism';
-  if (act.id !== 'act1_silicon_genesis' && act.id !== 'act2_crt_mirror' && !isPureV7Act34 && !isNeonDarkroomAct5) {
+  const isHoneycombLoveBridge = t >= 177.50 && t < 192.21;
+  if (act.id !== 'act1_silicon_genesis' && act.id !== 'act2_crt_mirror' && !isPureV7Act34 && !isNeonDarkroomAct5 && !isHoneycombLoveBridge) {
     switch (lyric.carrier) {
       case 'margin':
         drawMarginCarrier(ctx, w, h, t, lyric, accentHex);
@@ -407,7 +408,8 @@ export function drawSpatialLyricAndMicroprint(ctx, state) {
     act.id === 'act2_crt_mirror' ||
     act.id === 'act3_sensory_overdrive' ||
     act.id === 'act4_haptic_metabolism' ||
-    isNeonDarkroomAct5;
+    isNeonDarkroomAct5 ||
+    isHoneycombLoveBridge;
   const fadeIn = easeOutCubic(clamp((t - lyric.start) / (isCleanPhraseAct ? 0.20 : 0.45), 0, 1));
   const fadeOut = clamp((lyric.end - t) / (isCleanPhraseAct ? 0.22 : 0.45), 0, 1);
   const alpha = fadeIn * fadeOut;
@@ -471,7 +473,7 @@ export function drawSpatialLyricAndMicroprint(ctx, state) {
   ctx.stroke();
 
   // 柔和微发光层 + 清晰银白本体（Act II 鱼眼暖背景、Act IV 星尘暗室 & Scene 5A+5B 暗室霓虹上方叠加无框柔羽暗晕与微投影，确保中英双语歌词均锐利可读）
-  const isWarmFisheyeBackdrop = (act.id === 'act2_crt_mirror' && t >= 57.20 && t <= 66.60) || act.id === 'act4_haptic_metabolism' || isNeonDarkroomAct5;
+  const isWarmFisheyeBackdrop = (act.id === 'act2_crt_mirror' && t >= 57.20 && t <= 66.60) || act.id === 'act4_haptic_metabolism' || isNeonDarkroomAct5 || isHoneycombLoveBridge;
   ctx.font = `600 24px ${FONTS.mono}`;
 
   if (isWarmFisheyeBackdrop) {

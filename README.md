@@ -2,20 +2,20 @@
 
 为 Mili 的《world.execute(me);》打造的**纯代码确定性渲染 MV 工程**。以 **「Art × Code Symbiosis（原画美学 × 硬核工程信号）」** 为核心范式，通过 24k 星尘粒子动力学、真实实验室示波器/鱼眼 CRT、暗室弯管霓虹、稀疏多头自注意力矩阵、纯 WebGL2 机房走廊、J2000 3D 双子座星域与 360° LiDAR SLAM 终端，无台词隐喻性地演绎 Gemini 娘（极琪猫）跨越虚实边界的具身觉醒历程。
 
-> **当前制作进度：~84% 完成**（`00:00.00 – 02:57.50` 全段 9 个分镜已实现并通过逐帧审片；仅剩尾声 `02:57.50 – 03:31.91` 的 Scene 7 Love Bridge 与 Scene 8 Quiet Outro 待重构设计）。
+> **当前制作进度：~100% 全段分镜已实现（Act VII–VIII V9.0 蜂窝心形与电影落幕 ED 已完成初版审片与分段预览，待用户最终验收签字后方可全片导出）**。
 
 ## 核心技术架构
 - **100% 确定性混合渲染引擎（Canvas 2D + WebGL1 + WebGL2）**：
   - 逻辑坐标系固定 `1920×1080`（4K 自动 `2×` 超采样），零 `Math.random()`、零帧间状态漂移，任意帧号 seek 与多进程并行渲染逐像素一致。
   - 除高性能预烘焙加法精灵图 Canvas 2D 引擎外，已集成无依赖 **WebGL1 GPU 鱼眼 + 3D 透视着色器**（`fourierOscilloscope.js`，支持无 GPU 自动回退 CPU 路径）与 **WebGL2 GLSL 无限 42U 服务器机房走廊**（`serverCorridorGL.js`）。
-- **七大视觉语域（Visual Registers A–G）**：
-  - `STARDUST_SERVO`（24k 单星尘集群 3D 走廊 + FOC/CAN 边栏遥测 + 异色洛伦兹蝶）
-  - `INSTRUMENT_CRT`（与 LiDAR 房间统一的深夜实验台示波器 + `KEITH-6485` 电流表 + 半波整流/RC 滤波 + 模拟雪花 + 消磁鱼眼爆裂）
+- **八大视觉语域（Visual Registers A–H，其中 E 已退役）**：
+  - `STARDUST_SERVO`（24k 单星尘集群 3D 走廊 + FOC/CAN 边栏遥测 + 2.5D 星尘献礼）
+  - `INSTRUMENT_CRT`（与 LiDAR 房间统一的深夜实验台示波器 + `KEITH-6485` 电流表 + 半波整流/RC 滤波 + 模拟雪花 + 消磁鱼眼爆裂 + WebGL1 递归嵌套退镜）
   - `PRINT_PLATE`（高对比档案蓝图/版画瞬闪冲击板）
-  - `DARKROOM_NEON`（暗室实体弯管霓虹双人极性切换 + 3D 错视闪电猫耳雕塑）
-  - `ATTENTION_MATRIX`（微距稀疏多头因果自注意力矩阵 + 6 次停顿 Attention Sink 坍缩）
+  - `DARKROOM_NEON`（统一 24.4m 42U 暗室实体弯管霓虹双人极性切换 → 3D 错视闪电猫耳 → 港式悬挑霓虹峡谷）
   - `WEBGL2_CORRIDOR & COSMOS`（WebGL2 42U 服务器走廊物理冲出 → 16 颗真实 J2000 双子座 3D 恒星深空 Match Cut）
   - `LIDAR_SLAM & LINUX_TTY`（第一人称 360° `OS1-128` LiDAR 扫描 + `6.8.12-rt14` 实时内核终端盲打 `EIN..LIU + EXECUTION` + 真实 CRT 关机缩点）
+  - `HONEYCOMB_OUTRO_ED`（Act VII–VIII 确定性心形蜂窝矩阵 → C² 左移收敛 + 右侧羽化电影落幕名单与星尘主角立绘同流滚动 → `205.40s` `EXECUTION.` 定格与暖金双跳 ECG 静谧归黑）
 - **原画 → 确定性数学资产管线**：
   - 概念原画存放于 `assets/concepts/`，经 `scripts/extract-assets.mjs`、`scripts/extract-scene1-motion.mjs`、`scripts/extract-act4-clouds.mjs` 提取至 `src/assets/extracted/`（`manifest.json` 现索引 **22 组 JSON 资产**，包含统一 24,000 点 4-bucket 星尘点云、30,000 点 LiDAR 房间点云、64 阶傅里叶轮廓、鱼眼矢量线稿、霓虹弯管轮廓，另含 2 组 `.bin` 动捕流与 3 组直载概念原图）。
 - **原曲无损精准对齐**：
@@ -32,8 +32,8 @@
 | **Scene 5A – 5C** | `01:28.82 – 01:58.36` | 暗室双人霓虹切换 → 3D 错视闪电猫耳 → 稀疏自注意力矩阵坍缩 | 已锁定 |
 | **Scene 6A & Solo** | `01:58.36 – 02:27.66` | WebGL2 无限 42U 机房走廊 → 真实 J2000 3D 双子座深空 | 已锁定 |
 | **Scene 6B (Act VI–VII)** | `02:27.66 – 02:57.50` | 360° LiDAR SLAM · RT-Linux 盲打倒数 · 逐件擦除 & CRT 关机 | 已锁定 |
-| **Scene 7 (Act VII)** | `02:57.50 – 03:12.21` | Love Bridge（当前为旧版占位，待重构） | 待设计 |
-| **Scene 8 (Act VIII)** | `03:12.21 – 03:31.91` | Quiet Outro（拟回扣 Scene 2 晨光空实验台，待确认） | 待设计 |
+| **Scene 7 (Act VII)** | `02:57.50 – 03:12.21` | V9.0 居中满心形蜂窝矩阵（暖珊瑚粉金 → 薰衣草紫粉）+ 正向中心光学圆盘 | 已实现（待验收） |
+| **Scene 8 (Act VIII)** | `03:12.21 – 03:31.91` | C² 左移收敛蜂窝 + 右侧羽化落幕名单与星尘立绘同流滚动 + `EXECUTION.` 暖金双跳 ECG 归黑 | 已实现（待验收） |
 
 ## 常用命令
 ```powershell

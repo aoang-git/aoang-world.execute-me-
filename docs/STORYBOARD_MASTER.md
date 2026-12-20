@@ -2,9 +2,9 @@
 
 - **Audio Master**: `assets/audio/world.execute (me) ; - Mili[Miracle Milk].flac`
 - **Exact Length**: `211.907s` (`12,715` frames @ `60fps`) | `130.00 BPM` | `beatOffsetSec = 0.080s`
-- **Overall Progress (~84% Complete)**:
-  - **IMPLEMENTED & AUDITED (`00:00.00 – 02:57.50`)**: Scene 1 (`00:00–00:29.74`), Extended Scene 2 (`00:29.74–01:06.65`), Act III–IV (`01:06.65–01:28.82`), Scene 5A (`01:28.82–01:36.25`), Scene 5B (`01:36.25–01:51.05`), Scene 5C (`01:51.05–01:58.36`), Scene 6A (`01:58.36–02:11.68`), Scene 6A-Solo (`02:11.35–02:27.66`), and Scene 6B (`02:27.66–02:57.50`).
-  - **PENDING REDESIGN (`02:57.50 – 03:31.91`)**: Scene 7 (`02:57.50–03:12.21`, Love Bridge) & Scene 8 (`03:12.21–03:31.91`, Quiet Outro). Currently running legacy `embodiedHand.js`; do **NOT** batch-implement without per-segment user sign-off.
+- **Overall Progress (~100% Implemented — Act VII–VIII V9.0 Implemented & Pending User Sign-Off)**:
+  - **IMPLEMENTED & LOCKED (`00:00.00 – 02:57.50`)**: Scene 1 (`00:00–00:29.74`), Extended Scene 2 (`00:29.74–01:06.65`), Act III–IV (`01:06.65–01:28.82`), Scene 5A (`01:28.82–01:36.25`), Scene 5B (`01:36.25–01:51.05`), Scene 5C (`01:51.05–01:58.36`), Scene 6A (`01:58.36–02:11.68`), Scene 6A-Solo (`02:11.35–02:27.66`), and Scene 6B (`02:27.66–02:57.50`).
+  - **IMPLEMENTED & PREVIEW-READY (`02:57.50 – 03:31.91`)**: Scene 7 (`02:57.50–03:12.21`, Love Bridge Heart Honeycomb Matrix) & Scene 8 (`03:12.21–03:31.91`, Left Compact Honeycomb + Right Cinema ED Credits Roll & `gemini_fullbody` Hologram + `205.40s` `EXECUTION.` Finale) via `src/components/kit/honeycombOutro.js` (V9.0). Legacy `embodiedHand.js` V1–V4 particle hand & glass cage formally retired; awaiting user review of overlapping `<= 10s` previews before final lock.
 - **Working Discipline**:
   1. **One segment at a time** — never batch-rewrite unconfirmed segments.
   2. **Pack every single second** with intentional creative choreography, signal physics, and subtle visual storytelling.
@@ -70,14 +70,14 @@
 
 ---
 
-# PART II — PENDING REDESIGN SEGMENTS (`02:57.50 – 03:31.91`)
+# PART II — ACT VII – ACT VIII (`02:57.50 – 03:31.91`): V9.0 HONEYCOMB HEART & CINEMA ED (`IMPLEMENTED / PENDING USER REVIEW`)
 
-> **Strict Rule**: Scenes 7 & 8 below are **unconfirmed draft directions ONLY**. Currently `src/components/motifs/embodiedHand.js` renders legacy V2/V4 placeholder visuals after `177.50s`. Do **NOT** implement or overwrite them until the user explicitly confirms each segment's direction one by one.
+> Spec reference: [docs/ACT7_TO_8_HONEYCOMB_OUTRO_V1_SPEC.md](ACT7_TO_8_HONEYCOMB_OUTRO_V1_SPEC.md). Legacy V1–V4 `embodied_hand` particle hand, PID curves, and glass-cage dome have been removed from `src/components/motifs/embodiedHand.js`. `147.66s–177.50s` (`lidarScanner.js`) remains strictly zero-regression protected.
 
-| Segment | Time Window | Current Code / Status | Draft Creative Direction *(Unconfirmed)* |
-| :--- | :--- | :---: | :--- |
-| **Scene 7 (Act VII — Love Bridge)** | `02:57.50 – 03:12.21` (`177.50–192.21s`) | `LEGACY embodiedHand.js` / **`REDESIGN NEEDED`** | *Love Bridge* (*studied how to properly LOVE / algebraic expression of LOVE / you are free, I am trapped in LOVE*): Retire legacy V1–V4 `embodied_hand` particle-humanoid concept (particle-character motif is already complete across Act I & Act IV); design a fresh, non-particle-humanoid visual language before implementation. |
-| **Scene 8 (Act VIII — Quiet Outro)** | `03:12.21 – 03:31.91` (`192.21–211.91s`) | `LEGACY embodiedHand.js` / **`DRAFT / UNCONFIRMED`** | Retain `03:20` clean typography composition while refining legacy terminal copy (`policy.eval`, `mount: /dev/tty_physical`), and replace the orphaned `204.5–211.91s` V4 glass-cage / MoCap dome callback without over-explaining whether the LiDAR room is "real". |
+| Segment | Time Window | Active Module(s) | Status | Implemented V9.0 Choreography & Visual Architecture |
+| :--- | :--- | :--- | :---: | :--- |
+| **Scene 7 (Act VII — Love Bridge)** | `02:57.50 – 03:12.21` (`177.50–192.21s`) | `embodiedHand.js` → `honeycombOutro.js` | **`V9.0 AUDITED`** | **Centered Heart Honeycomb Matrix (100% Deterministic Pure Function `f(t, beat)`)**: Catches `177.50s` Scene 6B CRT power-off center white dot (`0.50w, 0.50h`) on pure `#020308` void → expanding hexagonal wake wave (`177.50–179.15s`) + opening pullback (`1.15× → 1.00×`, `177.50–181.50s`) + upright `honeycomb_avatar.png` circular hub with rotating 108-dot optical spectrum ring, 72-tick outer bezel & vinyl sheen arcs (portrait stays upright with gentle breath & `±2.5°` sway; `SPIN_AVATAR_DISC = false`). 130 BPM split-band ripples glow coral-rose + luminous amber-gold (`177.50–185.00s`) transitioning to rose-pink + lavender-violet (`185.00–192.21s`), with 4 crisp single-phrase Love Bridge subtitles and zero player UI chrome. |
+| **Scene 8 (Act VIII — Cinema ED & Finale)** | `03:12.21 – 03:31.91` (`192.21–211.91s`) | `embodiedHand.js` → `honeycombOutro.js`, `pointCloudRenderer.js` | **`V9.0 AUDITED`** | **C² Left Dock (`192.21–193.90s`) + Right Cinema ED Credits Roll (`193.40–205.20s`) + `205.40s` `EXECUTION.` Lock (`205.40–211.91s`)**: C² quintic `smootherstep` glides hub `0.50w → 0.27w` while heart morphs into compact left-docked pulsing collar (`78%` luminance; warm amber → lavender → deep-sea cyan drift, never crossing midline). Right safe zone `[0.50w, 0.92w]` scrolls replaceable `CREDITS_BLOCKS` + additive-composited 7,200-pt `assets.gemini_fullbody` stardust hologram (centered `~199.5–202.5s`) through offscreen `destination-in` top/bottom `0–14% / 86–100%` feather mask. On `205.40s` whispered `EXECUTION.`, monotonic damped-time integrator brakes all rings cleanly, hexes extinguish outer-to-inner (`205.40–208.35s`, zero behind-disc bleed), disc dissolves (`207.80–209.60s`), while right displays `> world.execute(me);` / `EXECUTION.` + dual-beat warm-gold ECG (`205.50s` & `206.40s` → flatline, `72.4 bpm // ack`), fading smoothly to spotless `#020308` black across `209.20–211.35s`. |
 
 ---
 

@@ -1,9 +1,9 @@
 # AGENTS.md — Autonomous Aesthetic & Engineering Constitution (Active)
 
 > This repository is an **art-grade code-rendered MV project** for *world.execute(me);* (Mili, `211.907s`, `130.00 BPM`).
-> **Current Project Status (~84% Complete)**:
-> - **Implemented & Audited (`00:00.00 – 02:57.50`)**: Scene 1 (`stardustCorridor.js`), Extended Scene 2 (`lonelyWorkbench.js` + `xyOscilloscope.js` + WebGL1 Fisheye), Act III–IV (`act34Embodiment.js`), Scene 5A (`neonGenderSwitch.js`), Scene 5B (`neonAnamorphicCat.js`), Scene 5C (`vectorLatentSpace.js`), Scene 6A (`serverCorridorGL.js` WebGL2), Scene 6A-Solo (`geminiCosmos3D.js`), and Scene 6B (`lidarScanner.js`).
-> - **Remaining Work (`02:57.50 – 03:31.91`)**: Scene 7 (Love Bridge, `177.50–192.21s`) and Scene 8 (Quiet Outro, `192.21–211.91s`) still run legacy `embodiedHand.js` and await redesign & implementation.
+> **Current Project Status (~100% Implemented — Scenes 7–8 V9.0 Audited & Awaiting Final User Sign-Off)**:
+> - **Implemented & Locked (`00:00.00 – 02:57.50`)**: Scene 1 (`stardustCorridor.js`), Extended Scene 2 (`lonelyWorkbench.js` + `xyOscilloscope.js` + WebGL1 Fisheye), Act III–IV (`crtNestedSnow.js` + `act34Embodiment.js`), Scene 5A (`neonGenderSwitch.js`), Scene 5B (`neonAnamorphicCat.js`), Scene 5C (`neonIsolationCorridor.js`), Scene 6A (`serverCorridorGL.js` WebGL2), Scene 6A-Solo (`geminiCosmos3D.js`), and Scene 6B (`lidarScanner.js`).
+> - **Implemented & Preview-Ready (`02:57.50 – 03:31.91`)**: Scene 7 (Love Bridge, `177.50–192.21s`) and Scene 8 (Cinema ED & Finale, `192.21–211.91s`) now run V9.0 `honeycombOutro.js` (legacy V1–V4 `embodiedHand.js` hand/PID/glass-cage retired); awaiting user review of overlapping `<= 10s` previews before lock & any full-length render approval.
 > - **Hard Rule**: Never rush, never batch-rewrite unconfirmed segments at once, and **NEVER presume completion or trigger a full-length MP4 render without explicit user approval.**
 
 ---
@@ -37,6 +37,7 @@
    - **E (`ATTENTION_MATRIX`)**: Macro 3D sparse multi-head causal attention prism & attention-sink collapse.
    - **F (`WEBGL2_CORRIDOR & COSMOS`)**: Zero-dependency WebGL2 infinite 42U server corridor → real J2000 3D Gemini deep-space cosmos.
    - **G (`LIDAR_SLAM & LINUX_TTY`)**: First-person 360° LiDAR room SLAM + persistent `gemini-body` RT-Linux root console + authentic CRT power-off collapse.
+   - **H (`HONEYCOMB_OUTRO_ED`)**: Deterministic flat-top heart honeycomb matrix (`177.50–192.21s`) → C² left dock (`0.27w`) + offscreen-feathered movie ED credits & additive `gemini_fullbody` stardust roll (`193.40–205.20s`) → `205.40s` `EXECUTION.` warm-gold ECG finale & outer-to-inner hex extinguish (`honeycombOutro.js`).
 
 ---
 

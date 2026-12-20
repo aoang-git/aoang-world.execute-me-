@@ -4,9 +4,9 @@ This handbook documents the **active visual registers, rendering kits, determini
 
 ---
 
-## 1. Active Visual Registers (A – G) & Module Map
+## 1. Active Visual Registers (A – H) & Module Map
 
-Every scene in `00:00.00 – 02:57.50` belongs to one of **7 disciplined visual registers**, avoiding monotonous single-style visuals across the 3m32s runtime:
+Every scene across the full `00:00.00 – 03:31.91` runtime belongs to one of **8 disciplined visual registers** (7 active + 1 retired E), avoiding monotonous single-style visuals:
 
 | Register | Name & Aesthetic Grammar | Active Code Modules | Used In |
 | :--- | :--- | :--- | :--- |
@@ -17,6 +17,7 @@ Every scene in `00:00.00 – 02:57.50` belongs to one of **7 disciplined visual 
 | **E** | **`ATTENTION_MATRIX` *(Retired)*** — Legacy V5.5 sparse multi-head causal Self-Attention prism; replaced in Scene 5C by V6.0 unified 42U corridor isolation (`neonIsolationCorridor.js`). | `kit/vectorLatentSpace.js` *(deprecated)* | — |
 | **F** | **`WEBGL2_CORRIDOR & COSMOS`** — Zero-dependency pure **WebGL2 GLSL** 24.4m infinite 42U server corridor (`BASE_FOV=62°`, 12-tap volumetric Bloom, two-stage near-field→near-to-far forward ignition, coupled 3-shot wall-skim / `45°→102°` zoom / `90°` hydraulic trench compression, physical `uExitZ` exit, beat-pulsing beacon star with `0.0px` `roll=π` lock) seamlessly handing off into V8.4 pure-cinema 3D deep-space cosmos (**16 real J2000 Gemini stars `34–1,168 ly`**, 4,200 spherical stars, 5-layer nebula, `0.55s` still-starfield hold → C² zero-jerk staggered 3-axis dive-and-bank arc with `fovScale 1.0→0.88→1.0` & soft foreground close-pass star `FLYBY_PASS_STAR` → zero-seam unbroken clockwise roll `-4.2°→0°→+3.2°` & overlapping forward push-in zoom with `α Castor × β Pollux` pure optical anamorphic twin resonance → 2-beat **Pre-Sweep 0** cool-cyan LiDAR point-cloud collapse bridge). | `kit/serverCorridorGL.js`<br>`kit/geminiCosmos3D.js` | Scene 6A (`01:58.36–02:11.68`)<br>Scene 6A-Solo (`02:11.35–02:27.66`) |
 | **G** | **`LIDAR_SLAM & LINUX_TTY`** — First-person 360° `OS1-128` LiDAR room point-cloud SLAM (`30,000` pts), scanline-torn `gemini_eyes` flashes, persistent `gemini-body` RT-Linux `6.8.12-rt14` root console typing `EIN..LIU + EXECUTION`, 10-sweep room erasure, and authentic CRT monitor power-off collapse. | `kit/lidarScanner.js` | Scene 6B (`02:27.66–02:57.50`) |
+| **H** | **`HONEYCOMB_OUTRO_ED`** — 100% deterministic flat-top hexagonal matrix on `#020308` void (no player UI chrome), seamless `177.50s` CRT center-dot ripple wake → centered coral-gold/lavender heart with upright `honeycomb_avatar.png` hub & rotating 108-dot optical spectrum ring → `192.21–193.90s` C² left dock (`0.27w`) & compact halo convergence → right-side offscreen-feathered movie ED credits roll + additive `gemini_fullbody` stardust hologram → `205.40s` damped-time stop, outer-to-inner hex extinguish, and `> world.execute(me);` / `EXECUTION.` dual-beat warm-gold ECG finale fading to pure `#020308`. | `kit/honeycombOutro.js`<br>`motifs/embodiedHand.js`<br>`motifs/pointCloudRenderer.js` | Scene 7 & Scene 8 (`02:57.50–03:31.91`) |
 
 ### Shared Infrastructure
 - **Master Scheduler**: `src/scenes/index.js` (`renderMasterFrame`)
@@ -31,11 +32,11 @@ Every scene in `00:00.00 – 02:57.50` belongs to one of **7 disciplined visual 
 | File | Status | Reason / Replacement |
 | :--- | :---: | :--- |
 | `src/components/motifs/rlLocomotionSim.js` | **DEPRECATED** | V3.0 12-env PPO stick-figure/rig simulator; completely disconnected from `particleFluid.js`. |
-| `src/components/kit/rig3d.js` | **DEPRECATED** | V4.0 procedural Canvas2D "iron-pipe man" humanoid renderer; banned by `AGENTS.md` §1.2 (only `createCamera3D` is still referenced by legacy `embodiedHand.js`). |
+| `src/components/kit/rig3d.js` | **DEPRECATED** | V4.0 procedural Canvas2D "iron-pipe man" humanoid renderer; banned by `AGENTS.md` §1.2 and completely disconnected after V9.0 `embodiedHand.js` cleanup. |
 | `src/components/kit/neonWarpIsolation.js` | **DEPRECATED** | V5.1 Scene 5C warp speedlines; superseded by V6.0 `neonIsolationCorridor.js`. |
 | `src/components/kit/vectorLatentSpace.js` | **DEPRECATED** | V5.5 Scene 5C sparse attention matrix; replaced in `tactileAndKinematics.js` by V6.0 `neonIsolationCorridor.js` (unified 42U dark corridor + sequential neon signs + 6A power-on handoff). |
-| `src/components/kit/mocapStage.js` | **LEGACY** | V4.0 MoCap backdrop & glass cage; only `drawStarGlyphWord` is used in Act I, and legacy Act VII–VIII still calls backdrop/dome helpers pending redesign. |
-| `src/components/motifs/embodiedHand.js` (`t ≥ 177.50s`) | **PENDING REDESIGN** | `163.48–177.50s` delegates to `lidarScanner.js`; `177.50–211.91s` still renders legacy V2/V4 hand/PID/glass-melt visuals awaiting Scene 7 & 8 redesign. |
+| `src/components/kit/mocapStage.js` | **LEGACY** | V4.0 MoCap backdrop & glass cage; only `drawStarGlyphWord` is still used in Act I (disconnected from Act VII–VIII after V9.0 `honeycombOutro.js` migration). |
+| `src/components/motifs/embodiedHand.js` | **ACTIVE DISPATCHER** | Clean slim dispatcher: `163.48–177.50s` delegates to `lidarScanner.js` (zero-regression protected); `177.50–211.91s` delegates to V9.0 `honeycombOutro.js`. Legacy V1–V4 hand/PID/glass-cage code removed. |
 
 ---
 
@@ -55,6 +56,7 @@ All canonical artwork sources live in `assets/concepts/`; all deterministic extr
 - **Direct-Loaded Raster Artworks** (loaded by `src/engine/assets.js` alongside JSON clouds):
   - `assets/concepts/gemini_fisheye_crt.jpg` → Scene 2D WebGL1 fisheye CRT reveal
   - `assets/concepts/neon_gemini_female.png` & `neon_gemini_male.png` → Scene 5A darkroom neon standees
+  - `assets/concepts/honeycomb_avatar.png` (`honeycomb_avatar`) → Act VII–VIII V9.0 Honeycomb Matrix circular center disc (1024×1024 upright bezel-free crop from 2.8K master artwork)
 
 ---
 
