@@ -220,16 +220,14 @@ const SKY_STARS = Array.from({ length: SKY_STAR_COUNT }, (_, i) => {
 });
 
 /**
- * V8.3 C² Continuous Staggered-Inertia 3-Axis Cosmic Arc + Slow Rotational Earth Settle (`131.35s – 147.66s`):
- *   1. 131.35–133.70s: Stationary hold on `μ Tejat` dead-center (0px Match Cut preserved; cosmos & stars finish
- *      blooming by `133.15s`, giving a serene `0.55s` still-starfield contemplation before launch)
- *   2. 133.70–142.00s: True C² quintic (`smootherstep`, zero initial velocity & acceleration) staggered-inertia
- *      launch on `133.70s` Solo downbeat -> 3D dive-and-bank arc, arriving intentionally slightly off-angle
- *      (`yaw ≈ +4.0°`, `pitch ≈ +1.1°`, `roll ≈ -3.8°`) around `142.0s` so the frame never freezes dead
- *   3. 142.00–143.75s: Slow, weightless clockwise rotational settle (`yaw +4.0°→0°`, `roll -3.8°→0°`,
- *      `pitch +1.1°→0°`) gliding cleanly into exact Earth-origin alignment right before the Stage-2 push-in
- *   4. 143.80–147.66s: Continuous clockwise roll (`0°→+3.2°`) + Stage-2 gravitational push-in (`dist 608→510`,
- *      `fovScale 1.0→1.08`, V8.0 locked) into Pre-Sweep 0 LiDAR bridge
+ * V8.4 Zero-Seam Unbroken Rotational Settle -> Push-In Zoom Camera Curve (`131.35s – 147.66s`):
+ *   1. 131.35–133.70s: Stationary hold on `μ Tejat` dead-center (0px Match Cut preserved; `0.55s` still cosmos hold)
+ *   2. 133.70–142.00s: C² quintic (`smootherstep`, zero initial velocity & acceleration) staggered-inertia launch
+ *      into 3D dive-and-bank arc, arriving gently off-angle (`yaw ≈ +3.8°`, `roll ≈ -3.2°`) around `142.0s`
+ *   3. 142.00–147.66s: ZERO-SEAM unbroken flow — `yaw`/`pitch` finish aligning smoothly to `0.00°` at `143.75s`
+ *      while ONE continuous clockwise roll (`-4.2° → 0.0° → +3.2°`, steady `~1.0–1.5°/s`, zero dip!) and an
+ *      overlapping forward push-in (`dist 695 → 616 → 510`, `fovScale 1.0 → 1.08`, velocity never touches zero!)
+ *      carry straight into Stage-2 gravitational zoom and Pre-Sweep 0 LiDAR collapse.
  */
 function computeCosmosCamera(t) {
   if (t <= GEMINI_COSMOS_PULL_T) {
@@ -246,7 +244,7 @@ function computeCosmosCamera(t) {
   }
 
   const lockT = 142.30;
-  const settleT = 143.75; // Exact Earth-origin 0° alignment just before 143.80s Stage-2 push-in!
+  const alignT = 143.75; // Exact Earth-origin yaw/pitch 0° alignment seamlessly inside the unbroken push-in!
 
   // Staggered C² inertia launch: focus, yaw, and 3D dive/roll spool up smoothly just behind initial dist drift
   const kFocus = smootherstep(GEMINI_COSMOS_PULL_T + 0.15, 142.10, t);
@@ -254,40 +252,37 @@ function computeCosmosCamera(t) {
   const fy = lerp(MU_STAR.y, 0, kFocus);
   const fz = lerp(MU_STAR.z, 0, kFocus);
 
-  // C² quintic yaw glide: main sweep lands at subtle +5.5° off-angle, then slowly levels +5.5° -> 0° by 143.75s
+  // C² quintic yaw glide: main sweep lands at subtle +5.2° off-angle, then smoothly levels +5.2° -> 0° by 143.75s
   const uYawMain = clamp((t - (GEMINI_COSMOS_PULL_T + 0.10)) / (142.20 - (GEMINI_COSMOS_PULL_T + 0.10)), 0, 1);
   const kYawBase = smootherstep(0.0, 1.0, uYawMain);
   const kYawMain = kYawBase + 0.14 * kYawBase * (1 - kYawBase) * smootherstep(0.05, 0.55, uYawMain);
-  const yawMain = lerp(73.0, 5.5, kYawMain);
-  const yawSettle = lerp(5.5, 0.0, smoothstep(141.10, settleT, t));
-  const yaw = (yawMain - 5.5 + yawSettle) * DEG;
+  const yawMain = lerp(73.0, 5.2, kYawMain);
+  const yawSettle = lerp(5.2, 0.0, smoothstep(141.10, alignT, t));
+  const yaw = (yawMain - 5.2 + yawSettle) * DEG;
 
   // C² 3D dive-and-crest pitch arc -> gentle +1.1° residual elevation settling smoothly to 0° by 143.75s
   const uArc = clamp((t - (GEMINI_COSMOS_PULL_T + 0.15)) / (lockT - (GEMINI_COSMOS_PULL_T + 0.15)), 0, 1);
   const uArcS = smootherstep(0.0, 1.0, uArc);
   const diveBell = Math.pow(Math.sin(Math.PI * uArcS), 1.45);
   const crestBell = Math.pow(Math.sin(Math.PI * smootherstep(0.55, 1.0, uArc)), 2.0);
-  const pitchTail = 1.2 * DEG * smoothstep(139.50, 141.60, t) * (1 - smoothstep(141.60, settleT, t));
+  const pitchTail = 1.1 * DEG * smoothstep(139.50, 141.60, t) * (1 - smoothstep(141.60, alignT, t));
   const pitch = lerp(0.055, 0.0, uArcS) - 18.5 * DEG * diveBell + 3.2 * DEG * crestBell + pitchTail;
 
-  // V8.0 locked Stage-2 push-in envelope (`143.80s -> 147.66s`)
-  const pushPhase = smoothstep(143.80, GEMINI_COSMOS_END_T, t);
-
-  // Continuous clockwise roll: -11.5° mid-arc -> intentionally tilted ~-3.8° at 142.0s -> slowly levels to 0°
-  // at 143.75s -> flows monotonically into +3.2° Stage-2 push-in roll (ZERO dead stop, ZERO reversal!)
+  // ONE unbroken clockwise roll: -11.5° mid-arc -> continuous -4.2° -> 0.0° -> +3.2° (ZERO velocity dip at 0°!)
   const orbitRollMain = -11.5 * DEG * Math.pow(Math.sin(Math.PI * uArcS), 1.55);
-  const rollHoldTilt = -4.8 * DEG * smootherstep(137.80, 141.20, t) * (1 - smoothstep(141.30, settleT, t));
-  const roll = orbitRollMain + rollHoldTilt + pushPhase * 3.2 * DEG;
+  const rollBlendIn = smootherstep(137.80, 141.20, t);
+  const rollContinuous = lerp(-4.2, 3.2, smoothstep(140.30, GEMINI_COSMOS_END_T, t));
+  const roll = orbitRollMain + rollBlendIn * rollContinuous * DEG;
 
-  // C² two-stage distance rhythm: 210 -> ~420 (flyby) -> ~695 (140.4s open) -> 620 (142.3s) -> V8.0 locked 510
+  // Overlapping zero-seam push-in (`141.80 -> 147.66s`) directly catches the tail of `settleBack` (`vD` never hits 0!)
+  const pushPhase = smoothstep(141.80, GEMINI_COSMOS_END_T, t);
   const nearGlide = smootherstep(GEMINI_COSMOS_PULL_T, 137.45, t) * 210;
   const grandOpen = smootherstep(136.45, 140.55, t) * 275;
-  const settleBack = smootherstep(140.15, 142.50, t) * 75;
-  const holdDrift = smoothstep(141.90, 144.30, t) * 12;
-  const pushIn = pushPhase * 98;
-  const dist = 210 + nearGlide + grandOpen - settleBack - holdDrift - pushIn;
+  const settleBack = smootherstep(140.15, 142.75, t) * 75;
+  const pushIn = pushPhase * 110;
+  const dist = 210 + nearGlide + grandOpen - settleBack - pushIn;
 
-  // Wide-angle mid-arc expansion (fovScale 1.0 -> 0.88) -> focal settle back to 1.0 -> V8.0 1.08
+  // Wide-angle mid-arc expansion (fovScale 1.0 -> 0.88) -> continuous tighten 1.0 -> 1.08
   const wideDip = Math.pow(Math.sin(Math.PI * uArcS), 1.5);
   const fovScale = 1.0 - 0.12 * wideDip + pushPhase * 0.08;
 
