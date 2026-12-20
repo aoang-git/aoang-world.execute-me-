@@ -1,15 +1,10 @@
 /**
- * Act VII–VIII (`177.50s – 211.91s`) 心形蜂窝矩阵与电影落幕式片尾（ED）确定性渲染引擎（V9.2 — 1:1 Demo 参数对齐版）
+ * Act VII–VIII (`177.50s – 211.91s`) 心形蜂窝矩阵与电影落幕式片尾（ED）确定性渲染引擎（V9.3 — 用户定制心形 + Demo AGC 1:1 复刻版）
  *
- * 与原版 Demo (`assets/demo/src/types/visualizer.ts` / `presets.ts` / `hexMatrix.ts` / `HoneycombCanvas.tsx`) 100% 参数同构：
- *   - 直接支持你在 Demo 面板中调好的全套参数，原封不动填入下方 `DEMO_STAGE_PRESETS.stage1` / `stage2` 即可 1:1 复现！
- *   - 完整支持：
- *     1. 8 种区域预设 (`full`/`heart`/`star`/`hexagram`/`ring`/`butterfly`/`diamond`/`wave`) + 自定义笔刷键表 (`customMaskKeys`)
- *     2. 5 种平面动效 (`flat`/`nested`/`trisplit`/`ripple`/`circuit`)
- *     3. 4 种封面边框皮肤 (`hexagon`/`waterWave`/`particleRing`/`equalizer`)
- *     4. 6 种静态主题 (`cover`/`cyber`/`solar`/`aurora`/`crimson`/`mono`) + 5 种自动流光 (`off`/`prism`/`twilight`/`ember`/`coverDrift`)
- *        其中 `cover` / `coverDrift` 采用与 `colorExtract.ts` 完全一致的确定性 48×48 色相分桶算法直接从 `music_image.png` 提取！
- *     5. 100% Pure Function f(t, beat, audioFeatures)：零 Math.random()、零跨帧可变状态、4K 极速无 shadowBlur。
+ * 与原版 Demo (`assets/demo/src/types/visualizer.ts` / `presets.ts` / `hexMatrix.ts` / `audioEngine.ts` / `HoneycombCanvas.tsx`) 100% 参数与物理同构：
+ *   - 阶段一（Love Bridge, `177.50s – 192.21s`）：用户手绘 124 格对称自定义心形遮罩 + 极简呼吸色块(`flat`) + 粒子封面边框(`particleRing`) + 封面色相呼吸(`coverDrift`) + `gridGap 2.0` / `sensitivity 0.90` / `radialDecay 1.25` / `ignitionThreshold 0.22` / `coverSpinSpeed 0.6`；心形边缘由音频扩散波峰“推”出来而非死板常亮。
+ *   - 阶段二（Cinema ED, `192.21s – 211.91s`）：C² 丝滑左移至 `0.27w` 并切入全矩阵收缩呼吸场（`sensitivity 1.10` / `radialDecay 2.05` / `ignitionThreshold 0.32`），右侧淡入电影落幕名单 + `gemini_fullbody` 星尘全息 -> `205.40s` `EXECUTION.` 暖金 ECG 双跳归平与外→内逐圈熄灭。
+ *   - 100% Pure Function f(t, beat, audioFeatures)：内置不可变 WeakMap 缓存的 1:1 Demo 因果滑窗 AGC 引擎，零 Math.random()、零跨帧可变状态、4K 极速无 shadowBlur。
  */
 
 import { PALETTE, FONTS, rgba } from '../../engine/theme.js';
@@ -26,61 +21,90 @@ import { drawStarSpark, stampGlow } from '../opticalDarkroom.js';
 import { drawExtractedCloudHologram } from '../motifs/pointCloudRenderer.js';
 
 // =================================================================================================
-// 1. 原版 DEMO 1:1 对齐参数预设区（用户可在 Demo 调好后直接按字段替换！）
+// 1. 原版 DEMO 1:1 对齐参数预设区（已按用户手调参考图与滑块参数精确锁定！）
 // =================================================================================================
-export const SPIN_AVATAR_DISC = true; // 已开启封面旋转模式（转速由 coverSpinSpeed 精确控制，205.40s 随 EXECUTION. 丝滑刹停）
+export const SPIN_AVATAR_DISC = true; // 封面旋转模式（0.45 * coverSpinSpeed rad/s，205.40s 随 EXECUTION. 丝滑刹停）
+
+/**
+ * 用户在 Demo 编辑器中手绘的 124 格左右 100% 镜像对称心形区域（Flat-Top 轴坐标 `q,r`）
+ * 精确提取自用户上传参考图（q ∈ [-7..+7]，底部尖端 (0,5)，中心凹谷 (0,-4)，左右叶顶 (-4,-3) & (4,-7)）
+ */
+const USER_CUSTOM_HEART_MASK_KEYS = (() => {
+  const cols = {
+    '-7': [0, 1, 2, 3, 4, 5],
+    '-6': [-1, 0, 1, 2, 3, 4, 5],
+    '-5': [-2, -1, 0, 1, 2, 3, 4, 5],
+    '-4': [-3, -2, -1, 0, 1, 2, 3, 4, 5],
+    '-3': [-3, -2, -1, 0, 1, 2, 3, 4, 5],
+    '-2': [-3, -2, -1, 0, 1, 2, 3, 4, 5],
+    '-1': [-3, -2, -1, 0, 1, 2, 3, 4, 5],
+    '0': [-4, -3, -2, -1, 0, 1, 2, 3, 4, 5],
+    '1': [-4, -3, -2, -1, 0, 1, 2, 3, 4],
+    '2': [-5, -4, -3, -2, -1, 0, 1, 2, 3],
+    '3': [-6, -5, -4, -3, -2, -1, 0, 1, 2],
+    '4': [-7, -6, -5, -4, -3, -2, -1, 0, 1],
+    '5': [-7, -6, -5, -4, -3, -2, -1, 0],
+    '6': [-7, -6, -5, -4, -3, -2, -1],
+    '7': [-7, -6, -5, -4, -3, -2],
+  };
+  const keys = [];
+  for (const [qStr, rs] of Object.entries(cols)) {
+    for (let i = 0; i < rs.length; i++) keys.push(`${qStr},${rs[i]}`);
+  }
+  return keys;
+})();
 
 export const DEMO_STAGE_PRESETS = {
-  /** 阶段一：Love Bridge（177.50s – 192.21s） */
+  /** 阶段一：Love Bridge（177.50s – 192.21s）— 音频波峰“推”出心形边缘 */
   stage1: {
-    maskPreset: 'heart',           // 'full' | 'heart' | 'star' | 'hexagram' | 'ring' | 'butterfly' | 'diamond' | 'wave' | 'custom'
-    customMaskKeys: null,          // 若 maskPreset === 'custom'，填入 Demo 导出的 ['q,r', ...] 数组
-    effectMode: 'flat',            // 'flat' | 'nested' | 'trisplit' | 'ripple' | 'circuit'
-    coverBorderStyle: 'particleRing', // 'hexagon' | 'waterWave' | 'particleRing' | 'equalizer'
-    themeId: 'cover',              // 'cover' | 'cyber' | 'solar' | 'aurora' | 'crimson' | 'mono'
-    autoColorMode: 'coverDrift',   // 'off' | 'prism' | 'twilight' | 'ember' | 'coverDrift'
-    colorCycleSpeed: 0.8,          // 0.2 - 2.5
-    colorPhaseOffset: 0.0,         // 起始色相偏移（可选）
-    hexScale: 0.96,                // 0.6 - 1.8 底层蜂窝缩放
-    coverScale: 1.05,              // 0.5 - 1.8 顶层封面缩放
-    coverOffsetX: 0.0,             // -0.42 - 0.42（0.0 = 居中 0.50w）
-    coverOffsetY: -0.04,           // -0.38 - 0.38（微抬避让底部双语歌词）
-    radialDecay: 0.58,             // 0.2 - 1.8 径向衰减（越小外圈越饱满）
-    ignitionThreshold: 0.16,       // 0.06 - 0.50 动态点亮/熄灭门限
-    gridGap: 4.8,                  // 2 - 8 蜂窝间隙 px
-    sensitivity: 1.20,             // 0.5 - 2.0 音频灵敏度
-    dynamicContrast: 1.85,         // 1.0 - 3.0 动态对比度/瞬态冲击
-    particleDensity: 0.75,         // 0 - 1.5 几何星尘密度
-    coverSpinSpeed: 1.0,           // 0 - 2.0 封面顺时针转速（0.45 * coverSpinSpeed rad/s）
-    borderOpacity: 0.06,           // 0.02 - 0.24 哑光底纹网格透明度
-    glowIntensity: 0.55,           // 0 - 1.0 环境光晕与亮格辉光强度
+    maskPreset: 'custom',            // 使用用户手绘 124 格自定义心形限制区域
+    customMaskKeys: USER_CUSTOM_HEART_MASK_KEYS,
+    effectMode: 'flat',              // 极简呼吸色块模式
+    coverBorderStyle: 'particleRing', // 粒子封面边框
+    themeId: 'cover',                // 封面主色提取
+    autoColorMode: 'coverDrift',     // 封面色相呼吸
+    colorCycleSpeed: 0.8,            // 0.2 - 2.5
+    colorPhaseOffset: 2.7,           // 暖玫紫(+58°, 爱之桥) -> 纯薰衣草(0°) -> 深邃靛蓝(-39°, 电影落幕 ED)，全程零偏绿
+    hexScale: 1.0,                   // 底层蜂窝缩放（Demo 默认 1.0）
+    coverScale: 1.0,                 // 顶层封面缩放（Demo 默认 1.0）
+    coverOffsetX: 0.0,               // 居中 0.50w
+    coverOffsetY: -0.025,            // 微抬 2.5% 避让底部单行歌词且保持心形视觉居中
+    radialDecay: 1.25,               // 远距离衰减 1.25（波峰推出心形边缘，间歇自然回落）
+    ignitionThreshold: 0.22,         // 熄灭 / 激活阈值 22%
+    gridGap: 2.0,                    // 统一网格间距 2.0 px
+    sensitivity: 0.90,               // 自动增益灵敏度 0.90x
+    dynamicContrast: 1.9,            // 动态反差 1.9（与 Demo 面板一致）
+    particleDensity: 0.7,            // 几何星尘密度
+    coverSpinSpeed: 0.6,             // 封面转速 0.6x
+    borderOpacity: 0.06,             // 矩阵边框透明度 6%
+    glowIntensity: 0.45,             // 平面柔光强度 45%
   },
 
-  /** 阶段二：左侧收敛蜂窝 + 右侧电影落幕 ED（192.21s – 211.91s） */
+  /** 阶段二：左侧收缩蜂窝 + 右侧电影落幕 ED（192.21s – 211.91s） */
   stage2: {
-    maskPreset: 'full',            // 默认全矩阵 + 径向衰减自然呼吸（右侧 > 0.495w 自动软隔离防侵占字幕区）
+    maskPreset: 'full',              // 全矩阵 + 强径向衰减自然收缩在封面盘周围有机呼吸
     customMaskKeys: null,
-    effectMode: 'flat',
-    coverBorderStyle: 'particleRing',
+    effectMode: 'flat',              // 极简呼吸色块模式
+    coverBorderStyle: 'particleRing', // 粒子封面边框
     themeId: 'cover',
-    autoColorMode: 'coverDrift',
-    colorCycleSpeed: 0.65,
-    colorPhaseOffset: 0.4,
+    autoColorMode: 'coverDrift',     // 延续封面色相呼吸（无跳变）
+    colorCycleSpeed: 0.8,
+    colorPhaseOffset: 2.7,
     hexScale: 1.0,
-    coverScale: 0.96,
-    coverOffsetX: -0.23,           // 0.50 - 0.23 = 0.27w（左侧黄金构图锚点）
-    coverOffsetY: 0.0,             // 0.50h
-    radialDecay: 1.05,             // 阶段二自然收敛在圆盘周围有机呼吸，绝不越过中线
-    ignitionThreshold: 0.20,
-    gridGap: 4.8,
-    sensitivity: 1.25,
-    dynamicContrast: 1.90,
-    particleDensity: 0.65,
-    coverSpinSpeed: 0.85,
-    borderOpacity: 0.055,
-    glowIntensity: 0.48,
-    rightGuardStartFrac: 0.43,     // 阶段二右侧字幕安全隔离起点（0.43w -> 0.495w 柔滑衰减至 0）
-    rightGuardEndFrac: 0.495,
+    coverScale: 1.0,
+    coverOffsetX: -0.23,             // 0.50 - 0.23 = 0.27w（左侧黄金构图锚点）
+    coverOffsetY: 0.0,               // 0.50h
+    radialDecay: 2.05,               // 远距离衰减 / 扩散范围 2.05（自然紧缩在圆盘周围 3–5 圈）
+    ignitionThreshold: 0.32,         // 熄灭 / 激活阈值 32%
+    gridGap: 2.0,                    // 统一网格间距 2.0 px
+    sensitivity: 1.10,               // 自动增益灵敏度 1.10x
+    dynamicContrast: 1.9,            // 动态反差 1.9
+    particleDensity: 0.7,
+    coverSpinSpeed: 0.6,             // 封面转速 0.6x
+    borderOpacity: 0.06,             // 矩阵边框透明度 6%
+    glowIntensity: 0.45,             // 平面柔光强度 45%
+    rightGuardStartFrac: 0.45,       // 安全柔边隔离（实际上 radialDecay 2.05 已自然停在 0.41w 内）
+    rightGuardEndFrac: 0.498,
   },
 };
 
@@ -178,6 +202,7 @@ let HEX_CELLS = null;
 let MOTES_SEEDS = null;
 let CREDITS_OFFSCREEN = null;
 const COVER_THEME_CACHE = new WeakMap();
+const AGC_TRACK_CACHE = new WeakMap();
 const MASK_SET_CACHE = new Map();
 
 // 预分配边框皮肤缓冲（零每帧 GC）
@@ -560,60 +585,189 @@ function sampleAudioFrame(audioFeatures, tSec, fallbackBeat) {
 }
 
 /**
- * 径向延迟音频查表（直接响应 Demo 参数 sensitivity 与 dynamicContrast）
+ * 1:1 复刻 assets/demo/src/audio/audioEngine.ts 的因果滑窗 AGC（自动增益）+ 频谱通量 + 节拍脉冲预计算轨道
+ * 按不可变 audioFeatures 对象 WeakMap 缓存一次（<2ms），与调用顺序/任意帧跳转完全无关，100% 确定性。
+ */
+function getDemoAgcTrack(audioFeatures) {
+  const frames = audioFeatures?.frames;
+  if (!frames || frames.length === 0) return null;
+  if (AGC_TRACK_CACHE.has(audioFeatures)) return AGC_TRACK_CACHE.get(audioFeatures);
+
+  const n = frames.length;
+  const fps = Number.isFinite(audioFeatures.fps) && audioFeatures.fps > 0 ? audioFeatures.fps : 60;
+  const agcBass = new Float32Array(n);
+  const agcMid = new Float32Array(n);
+  const agcHigh = new Float32Array(n);
+  const fluxBass = new Float32Array(n);
+  const fluxMid = new Float32Array(n);
+  const fluxHigh = new Float32Array(n);
+  const beatPulse = new Float32Array(n);
+
+  let avgB = 0, avgM = 0, avgH = 0;
+  let peakB = 0.22, peakM = 0.22, peakH = 0.22;
+  let prevB = 0, prevM = 0, prevH = 0;
+  let rBassFluxAvg = 0.08;
+  let bp = 0;
+
+  for (let i = 0; i < n; i++) {
+    const f = frames[i];
+    const rb = f.bass || 0;
+    const rm = f.mid || 0;
+    const rh = f.high || 0;
+
+    // 精确复刻 audioEngine.ts lines 508-522（滑窗均值 0.94/0.06，峰值追踪 0.992 下限 0.16）
+    avgB = avgB * 0.94 + rb * 0.06;
+    avgM = avgM * 0.94 + rm * 0.06;
+    avgH = avgH * 0.94 + rh * 0.06;
+
+    peakB = Math.max(rb, peakB * 0.992, 0.16);
+    peakM = Math.max(rm, peakM * 0.992, 0.16);
+    peakH = Math.max(rh, peakH * 0.992, 0.16);
+
+    agcBass[i] = Math.min(1, rb / peakB);
+    agcMid[i] = Math.min(1, rm / peakM);
+    agcHigh[i] = Math.min(1, rh / peakH);
+
+    const fb = Math.min(1, (Math.max(0, rb - avgB * 0.88) * 2.5 + Math.max(0, rb - prevB) * 3.1) / Math.max(0.13, peakB * 0.78));
+    const fm = Math.min(1, (Math.max(0, rm - avgM * 0.88) * 2.5 + Math.max(0, rm - prevM) * 3.1) / Math.max(0.13, peakM * 0.78));
+    const fh = Math.min(1, (Math.max(0, rh - avgH * 0.88) * 2.5 + Math.max(0, rh - prevH) * 3.1) / Math.max(0.13, peakH * 0.78));
+
+    prevB = rb;
+    prevM = rm;
+    prevH = rh;
+
+    fluxBass[i] = fb;
+    fluxMid[i] = fm;
+    fluxHigh[i] = fh;
+
+    // 精确复刻 audioEngine.ts lines 565-570 自适应低频瞬态节拍检测
+    rBassFluxAvg = rBassFluxAvg * 0.93 + fb * 0.07;
+    if (fb > Math.max(0.18, rBassFluxAvg * 1.45)) {
+      bp = Math.min(1, Math.max(bp, fb * 1.35));
+    } else {
+      bp *= 0.81;
+    }
+    beatPulse[i] = bp;
+  }
+
+  const track = { n, fps, agcBass, agcMid, agcHigh, fluxBass, fluxMid, fluxHigh, beatPulse };
+  AGC_TRACK_CACHE.set(audioFeatures, track);
+  return track;
+}
+
+/**
+ * 1:1 复刻 Demo 的径向延迟音频波前查表（含 AGC + 非对称起音/释音包络 + -1.25/s 余晖拖尾，100% 确定性）
  */
 function buildRadialWaveTable(audioFeatures, tActive, fallbackBeat, motionGain, sensitivity, dynamicContrast) {
   const SLOTS = 42;
   const table = new Array(SLOTS);
-  const tapOffsets = [0.0, 0.045, 0.105, 0.19, 0.31];
-  const tapDecay = [1.0, 0.84, 0.66, 0.45, 0.25];
-  const tapWeight = [0.42, 0.26, 0.17, 0.10, 0.05];
-  const gamma = clamp(dynamicContrast * 0.54, 0.55, 1.85);
-  const gain = clamp(sensitivity, 0.4, 2.4);
+  const track = getDemoAgcTrack(audioFeatures);
+  const sens = clamp(sensitivity, 0.4, 2.4);
+  const dc = clamp(dynamicContrast, 1.0, 3.0);
 
-  const shape = (v) => clamp(Math.pow(clamp(v * gain, 0, 1.5), gamma), 0, 1.35);
+  // Demo HoneycombCanvas.tsx line 567: delayFrames = round(effectiveEdgePx * invBaseUnit * 1.15) @ 60fps
+  const SLOT_DT = 1.15 / 60.0;
+  // 因果积分窗口：向前回溯 0.72s，按 1/30s (2帧) 步进精确复现起音/释音与 -1.25/s 余晖！
+  const WIN_STEPS = 22;
+  const STEP_DT = 1 / 30.0;
+  const bandAtk = 1 - Math.pow(0.14, STEP_DT * 60);
+  const bandRel = 1 - Math.pow(0.72, STEP_DT * 60);
+  const fluxAtk = 1 - Math.pow(0.10, STEP_DT * 60);
+  const fluxRel = 1 - Math.pow(0.66, STEP_DT * 60);
+  const eAtk = Math.min(1, STEP_DT * 28);
+  const eRel = Math.min(1, STEP_DT * 8.8);
+  const agDecay = STEP_DT * 1.25;
+
+  const shapeBand = (agcV, fluxV, tilt) => {
+    const comb = (agcV * 0.34 + fluxV * 0.66) * sens * tilt;
+    const gated = Math.max(0, (comb - 0.11) / 0.89);
+    return Math.min(1, Math.pow(gated, dc));
+  };
 
   for (let s = 0; s < SLOTS; s++) {
-    const delaySec = s * 0.019;
-    const tSlot = tActive - delaySec;
+    const tSlot = tActive - s * SLOT_DT;
 
-    let eBass = 0;
-    let eMid = 0;
-    let eHigh = 0;
-    let eRms = 0;
-    let peakGlow = 0;
-
-    for (let k = 0; k < tapOffsets.length; k++) {
-      const af = sampleAudioFrame(audioFeatures, tSlot - tapOffsets[k], fallbackBeat);
-      const w = tapWeight[k];
-      eBass += af.bass * w;
-      eMid += af.mid * w;
-      eHigh += af.high * w;
-      eRms += af.rms * w;
-
-      const combined = af.bass * 0.48 + af.mid * 0.34 + af.high * 0.18;
-      const g = combined * tapDecay[k];
-      if (g > peakGlow) peakGlow = g;
+    if (!track) {
+      const af = sampleAudioFrame(audioFeatures, tSlot, fallbackBeat);
+      const bp = Math.exp(-(((Math.max(0, tSlot - 0.080) * 130) / 60) % 1) * 5.0);
+      table[s] = {
+        bass: clamp(af.bass * sens, 0, 1) * motionGain,
+        mid: clamp(af.mid * sens, 0, 1) * motionGain,
+        high: clamp(af.high * sens, 0, 1) * motionGain,
+        rms: clamp(af.rms * sens, 0, 1) * motionGain,
+        flux: clamp(bp * 0.5 * sens, 0, 1) * motionGain,
+        fluxBass: clamp(bp * 0.6 * sens, 0, 1) * motionGain,
+        fluxMid: clamp(af.mid * 0.4 * sens, 0, 1) * motionGain,
+        fluxHigh: clamp(af.high * 0.4 * sens, 0, 1) * motionGain,
+        afterglowB: clamp(af.bass * sens, 0, 1) * motionGain,
+        afterglowM: clamp(af.mid * sens, 0, 1) * motionGain,
+        afterglowH: clamp(af.high * sens, 0, 1) * motionGain,
+        afterglow: clamp(af.rms * sens, 0, 1) * motionGain,
+        beatPulse: clamp(bp, 0, 1) * motionGain,
+      };
+      continue;
     }
 
-    const cur = sampleAudioFrame(audioFeatures, tSlot, fallbackBeat);
-    const prev = sampleAudioFrame(audioFeatures, tSlot - 0.085, fallbackBeat);
-    const fluxBass = Math.max(0, cur.bass - prev.bass * 0.88) * gain;
-    const fluxMid = Math.max(0, cur.mid - prev.mid * 0.88) * gain;
-    const fluxHigh = Math.max(0, cur.high - prev.high * 0.88) * gain;
+    const maxIdx = track.n - 1;
+    let bBand = 0, mBand = 0, hBand = 0;
+    let bFlux = 0, mFlux = 0, hFlux = 0;
+    let bEnv = 0, mEnv = 0, hEnv = 0;
+    let bGlow = 0, mGlow = 0, hGlow = 0;
+    let lastBeat = 0;
 
-    const slotBeat = Math.max(0, tSlot - 0.080) * (130.0 / 60.0);
-    const bp = slotBeat - Math.floor(slotBeat);
-    const beatPulse = Math.exp(-bp * 5.0);
+    for (let k = WIN_STEPS; k >= 0; k--) {
+      const tk = tSlot - k * STEP_DT;
+      const idx = clamp(Math.round(tk * track.fps), 0, maxIdx);
+
+      const sb = shapeBand(track.agcBass[idx], track.fluxBass[idx], 0.96);
+      const sm = shapeBand(track.agcMid[idx], track.fluxMid[idx], 1.04);
+      const sh = shapeBand(track.agcHigh[idx], track.fluxHigh[idx], 1.12);
+
+      bBand += (sb - bBand) * (sb > bBand ? bandAtk : bandRel);
+      mBand += (sm - mBand) * (sm > mBand ? bandAtk : bandRel);
+      hBand += (sh - hBand) * (sh > hBand ? bandAtk : bandRel);
+
+      const fb = Math.min(1, Math.pow(track.fluxBass[idx] * sens, 1.35));
+      const fm = Math.min(1, Math.pow(track.fluxMid[idx] * sens, 1.35));
+      const fh = Math.min(1, Math.pow(track.fluxHigh[idx] * sens, 1.35));
+
+      bFlux += (fb - bFlux) * (fb > bFlux ? fluxAtk : fluxRel);
+      mFlux += (fm - mFlux) * (fm > mFlux ? fluxAtk : fluxRel);
+      hFlux += (fh - hFlux) * (fh > hFlux ? fluxAtk : fluxRel);
+
+      const tb = Math.min(1, bBand * 0.80 + bFlux * 0.30);
+      const tm = Math.min(1, mBand * 0.80 + mFlux * 0.30);
+      const th = Math.min(1, hBand * 0.80 + hFlux * 0.30);
+
+      bEnv += (tb - bEnv) * (tb > bEnv ? eAtk : eRel);
+      mEnv += (tm - mEnv) * (tm > mEnv ? eAtk : eRel);
+      hEnv += (th - hEnv) * (th > hEnv ? eAtk : eRel);
+
+      bGlow = tb > bGlow ? tb : Math.max(0, bGlow - agDecay);
+      mGlow = tm > mGlow ? tm : Math.max(0, mGlow - agDecay);
+      hGlow = th > hGlow ? th : Math.max(0, hGlow - agDecay);
+
+      if (k === 0) lastBeat = track.beatPulse[idx];
+    }
+
+    const overall = bBand * 0.40 + mBand * 0.38 + hBand * 0.22;
+    const avgFlux = bFlux * 0.40 + mFlux * 0.35 + hFlux * 0.25;
+    const avgGlow = bGlow * 0.40 + mGlow * 0.38 + hGlow * 0.22;
 
     table[s] = {
-      bass: clamp(shape(eBass) + fluxBass * 0.45, 0, 1.25) * motionGain,
-      mid: clamp(shape(eMid) + fluxMid * 0.42, 0, 1.25) * motionGain,
-      high: clamp(shape(eHigh) + fluxHigh * 0.45, 0, 1.25) * motionGain,
-      rms: clamp(shape(eRms), 0, 1.2) * motionGain,
-      flux: clamp((fluxBass * 0.55 + fluxMid * 0.35 + fluxHigh * 0.25) * (dynamicContrast / 1.9), 0, 1.0) * motionGain,
-      afterglow: clamp(shape(peakGlow * 1.08), 0, 1.15) * motionGain,
-      beatPulse: clamp(shape(cur.bass) * 0.72 + beatPulse * 0.28, 0, 1.0) * motionGain,
+      bass: clamp(bEnv, 0, 1.15) * motionGain,
+      mid: clamp(mEnv, 0, 1.15) * motionGain,
+      high: clamp(hEnv, 0, 1.15) * motionGain,
+      rms: clamp(overall, 0, 1.0) * motionGain,
+      flux: clamp(avgFlux, 0, 1.0) * motionGain,
+      fluxBass: clamp(bFlux, 0, 1.0) * motionGain,
+      fluxMid: clamp(mFlux, 0, 1.0) * motionGain,
+      fluxHigh: clamp(hFlux, 0, 1.0) * motionGain,
+      afterglowB: clamp(bGlow, 0, 1.15) * motionGain,
+      afterglowM: clamp(mGlow, 0, 1.15) * motionGain,
+      afterglowH: clamp(hGlow, 0, 1.15) * motionGain,
+      afterglow: clamp(avgGlow, 0, 1.15) * motionGain,
+      beatPulse: clamp(lastBeat, 0, 1.0) * motionGain,
     };
   }
   return table;
@@ -1415,6 +1569,7 @@ export function renderHoneycombOutroScene(ctx, state) {
   const tSinceStart = Math.max(0, t - SCENE_START_T);
   const tActive = dampedMonotonicTime(t, 205.15, 0.72);
   const motionGain = 1 - smootherstep(205.15, 205.82, t);
+  const hexMotionGain = 1 - smootherstep(205.55, 207.90, t);
   const masterFade = 1 - smootherstep(FINAL_FADE_START_T, FINAL_FADE_END_T, t);
 
   // 优先加载 music_image.png 作为封面图
@@ -1460,10 +1615,10 @@ export function renderHoneycombOutroScene(ctx, state) {
   const revealRadius = easeOutCubic(revealFrac) * 20.5;
   const openZoom = lerp(1.15, 1.0, easeOutExpo(clamp(tSinceStart / 4.0, 0, 1)));
 
-  // 终局逐圈熄灭（205.40–208.35s）
+  // 终局逐圈熄灭（205.40–207.95s：随 EXECUTION. 由外向内优雅逐圈暗灭，绝不瞬间断电）
   const isExtinguishing = t >= EXEC_HIT_T;
-  const extProgress = isExtinguishing ? smootherstep(EXEC_HIT_T, 208.35, t) : 0;
-  const extRadius = lerp(16.0, -2.5, extProgress);
+  const extProgress = isExtinguishing ? smootherstep(EXEC_HIT_T, 207.95, t) : 0;
+  const extRadius = lerp(9.5, -2.5, extProgress);
 
   // 封面与蜂窝原点（177.50s 精确重合 0.50w/0.50h 承接 CRT 白点 -> 缓移至 s1.coverOffset -> C² 移至 s2.coverOffset）
   const aliveDriftGain = (1 - smootherstep(205.10, 206.00, t)) * smoothstep(177.70, 179.50, t);
@@ -1482,7 +1637,7 @@ export function renderHoneycombOutroScene(ctx, state) {
   const rCell = Math.max(3.5, hexUnitSize - gapPx / SQRT3);
   const cullMargin = rCell * 2.2;
 
-  const waveTable = buildRadialWaveTable(audioFeatures, tActive, beat, motionGain, sensitivity, dynamicContrast);
+  const waveTable = buildRadialWaveTable(audioFeatures, tActive, beat, hexMotionGain, sensitivity, dynamicContrast);
   const centerWave = waveTable[0];
 
   const beatCoverScale = 1 + centerWave.beatPulse * 0.022;
@@ -1550,10 +1705,12 @@ export function renderHoneycombOutroScene(ctx, state) {
     }
 
     // 动态区域遮罩（在 stage1.maskPreset 与 stage2.maskPreset 之间丝滑过渡，阶段二叠加右侧字幕安全隔离墙）
+    // 阶段一/二保留圆盘紧邻 Ring 2 完整饱满度（与 Demo 参考图完全一致），仅在终局圆盘淡出阶段(207.2–208.2s)屏蔽圆盘正后方内圈防透底
     const m1 = isCellInMaskPreset(c, s1.maskPreset, customSet1) ? 1.0 : 0.0;
     const m2 = isCellInMaskPreset(c, s2.maskPreset, customSet2) ? 1.0 : 0.0;
     const rightGuard = 1 - smoothstep(guardStartPx, guardEndPx, x) * edShift;
-    const hubClearance = smoothstep(discUnits * 0.96, discUnits * 1.24, c.dist);
+    const finaleInnerHide = smoothstep(207.2, 208.2, t);
+    const hubClearance = lerp(1.0, smoothstep(discUnits * 0.96, discUnits * 1.24, c.dist), finaleInnerHide);
     const regionAllowance = lerp(m1, m2 * rightGuard, edShift) * hubClearance;
 
     const wakeMask =
@@ -1573,55 +1730,59 @@ export function renderHoneycombOutroScene(ctx, state) {
       continue;
     }
 
-    // 1:1 Demo 真实径向距离衰减与延迟音频采样
+    // 1:1 Demo 真实径向距离衰减与延迟音频采样（HoneycombCanvas.tsx lines 539-630）
     const distPx = Math.hypot(x - hubX, y - hubY);
     const effectiveEdgePx = Math.max(0, distPx - hubApothem * 0.65);
     const rawNormDist = effectiveEdgePx / maxReachPx;
     const waveDistUnits = distPx / Math.max(12, baseUnitSize);
 
-    const slotIdx = Math.min(waveTable.length - 1, Math.round(effectiveEdgePx / Math.max(12, baseUnitSize) * 1.15));
+    const slotIdx = Math.min(waveTable.length - 1, Math.round((effectiveEdgePx / Math.max(12, baseUnitSize)) * 1.15));
     const sw = waveTable[slotIdx];
 
     const dirLobeA = 0.5 + 0.5 * Math.sin(c.angle * 2.0 - tActive * 0.72 + c.nx * 0.14 - c.ny * 0.12);
     const dirLobeB = 0.5 + 0.5 * Math.cos(c.angle * 3.0 + tActive * 1.05 - waveDistUnits * 0.36 + c.phaseOffset * 0.25);
-    const breathWave = 0.78 + 0.22 * Math.sin(tActive * 2.4 - waveDistUnits * 0.42 + c.phaseOffset);
+    const breathWave = 0.84 + 0.16 * Math.sin(tActive * 2.4 - waveDistUnits * 0.42 + c.phaseOffset);
 
-    const asymBoost = lerp(0.55, 0.80, edShift);
     const bandEnergy =
-      sw.bass * c.wBass * (0.68 + dirLobeA * asymBoost) +
-      sw.mid * c.wMid * (0.64 + dirLobeB * (asymBoost + 0.12)) +
-      sw.high * c.wHigh * (0.60 + (1 - dirLobeA) * (asymBoost + 0.14));
+      sw.bass * c.wBass * (0.82 + dirLobeA * 0.36) +
+      sw.mid * c.wMid * (0.80 + dirLobeB * 0.40) +
+      sw.high * c.wHigh * (0.78 + (1 - dirLobeA) * 0.42);
+    const bandAfterglow =
+      sw.afterglowB * c.wBass * (0.82 + dirLobeA * 0.36) +
+      sw.afterglowM * c.wMid * (0.80 + dirLobeB * 0.40) +
+      sw.afterglowH * c.wHigh * (0.78 + (1 - dirLobeA) * 0.42);
 
-    const rawSignal = (bandEnergy * 0.88 + sw.flux * 0.44) * c.clusterWeight * breathWave;
+    const rawSignal = bandEnergy * c.clusterWeight * breathWave;
+    const rawAfterglow = bandAfterglow * c.clusterWeight * breathWave;
 
     // 严格沿用 Demo 指数向外径向衰减公式：exp(-rawNormDist * radialDecay * 2.15)
     const baseAttenuation = Math.exp(-rawNormDist * radialDecay * 2.15);
-    const beatReachBoost = 1.0 + sw.beatPulse * 0.78 + sw.rms * 0.36;
-    const innerBeatRadiusPx = hubHexR * 1.55;
+    const beatReachBoost = 1.0 + sw.beatPulse * 0.62 + sw.rms * 0.28;
+    const innerBeatRadiusPx = hubHexR * 1.48;
     const innerBeat =
       distPx < innerBeatRadiusPx
-        ? (0.16 + centerWave.beatPulse * 0.32) * (1 - distPx / innerBeatRadiusPx) * (0.75 + dirLobeB * 0.38)
+        ? centerWave.beatPulse * 0.30 * (1 - distPx / innerBeatRadiusPx)
         : 0;
 
-    // 有机调制 2 拍波纹冲击
-    const ripMod = c.clusterWeight * (0.50 + dirLobeA * 0.65);
-    const rip0 = Math.exp(-Math.pow((waveDistUnits - waveR0) / 1.85, 2)) * (1 - p0 * 0.58) * (0.34 + centerWave.bass * 0.58) * ripMod * motionGain;
-    const rip1 = Math.exp(-Math.pow((waveDistUnits - waveR1) / 2.05, 2)) * (1 - p1 * 0.70) * (0.16 + centerWave.mid * 0.34) * ripMod * motionGain;
-    const waveSurge = clamp((rip0 + rip1) * Math.min(1, baseAttenuation * 1.55), 0, 1);
+    // 有机调制 2 拍波纹冲击（仅在强拍产生轻盈推送，绝不压过真实 AGC 波形）
+    const ripMod = c.clusterWeight * (0.55 + dirLobeA * 0.55);
+    const rip0 = Math.exp(-Math.pow((waveDistUnits - waveR0) / 1.85, 2)) * (1 - p0 * 0.58) * (0.18 + centerWave.beatPulse * 0.52) * ripMod * motionGain;
+    const rip1 = Math.exp(-Math.pow((waveDistUnits - waveR1) / 2.05, 2)) * (1 - p1 * 0.70) * (0.08 + centerWave.mid * 0.24) * ripMod * motionGain;
+    const waveSurge = clamp((rip0 + rip1) * Math.min(1, baseAttenuation * 1.45), 0, 1);
 
-    const energy = clamp(rawSignal * baseAttenuation * beatReachBoost + innerBeat + wakeWaveFlare * 0.82, 0, 1.15);
-    const baseAfterglow = clamp(Math.max(energy, sw.afterglow * c.clusterWeight * baseAttenuation * 1.18, waveSurge * 0.90), 0, 1.15);
+    const energy = clamp(rawSignal * baseAttenuation * beatReachBoost + innerBeat + wakeWaveFlare * 0.82, 0, 1.05);
+    const baseAfterglow = clamp(Math.max(energy, rawAfterglow * baseAttenuation * beatReachBoost, waveSurge * 0.88), 0, 1.05);
 
-    // 严格沿用 Demo 双阈值 Schmitt-Trigger 点亮/熄灭门限
+    // 严格沿用 Demo 双阈值 Schmitt-Trigger 点亮/熄灭门限（HoneycombCanvas.tsx lines 628-654）
     const onThreshold = ignitionThreshold + Math.min(1.4, rawNormDist) * 0.16;
     const offThreshold = onThreshold * 0.42;
-    const triggerLevel = Math.max(energy, baseAfterglow * 0.94, waveSurge);
+    const triggerLevel = Math.max(energy, baseAfterglow, waveSurge);
 
-    let litFade = smoothstep(offThreshold, onThreshold * 1.08, triggerLevel);
+    let litFade = smoothstep(offThreshold, onThreshold * 1.06, triggerLevel);
     if (wakeWaveFlare > 0.12) {
       litFade = Math.max(litFade, clamp(wakeWaveFlare * 1.25, 0, 1));
     }
-    const afterglow = clamp(baseAfterglow + extEmber * litFade, 0, 1.15);
+    const afterglow = clamp(baseAfterglow + extEmber * litFade, 0, 1.05);
     litFade *= regionAllowance * wakeMask * extMask * masterFade;
 
     if (litFade <= 0.01) continue;
