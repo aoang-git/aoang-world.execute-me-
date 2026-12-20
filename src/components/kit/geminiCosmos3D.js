@@ -1,21 +1,28 @@
 /**
- * V5.0 Act VI Scene 6A-Solo (`131.35s – 147.66s`) — Pure 3D Gemini Deep-Space Cosmos
+ * V8.0 Act VI Scene 6A-Solo (`131.35s – 147.66s`) — Pure 3D Gemini Deep-Space Cosmos & LiDAR Point-Cloud Bridge
  *
  * PURE CINEMA EDITION (Strictly ZERO labels, ZERO constellation lines, ZERO HUD, ZERO `rig3d`):
  *   - 100% Pure Function f(t, beat): ZERO Math.random(), ZERO mutable cross-frame drift.
  *   - Seamless Match Cut from `02:11.4` (`131.35s`): holds the stationary central magenta optical star
- *     (`μ Tejat`, 232 ly red giant) glowing serenely until the first crisp piano beat (`133.18s`), then
- *     pulls backward through 16 real J2000 3D Gemini stars (`34 → 1,168 ly`) against a 2,200-star
- *     procedural 3D spherical deep-space cosmos, sweeping smoothly back to Earth's exact viewpoint (`Δθ = 0°`)
- *     on the wide string swell (`140.38–145.15s`), locking into the pure unlined Gemini star formation,
- *     and extinguishing cleanly to `#020308` blackout (`147.08–147.62s`) for `147.66s` LiDAR `EXECUTION`.
+ *     (`μ Tejat`, 232 ly red giant) with 0px mismatch while 22 exponential-decay bokeh exit motes bleed off
+ *     Scene 6A corridor momentum (`131.35–133.10s`).
+ *   - Orbital Pullback + Shallow-DOF Foreground Dust (`133.18–142.30s`): glides through 40 near-field 3D bokeh
+ *     motes, 28 regional parallax stars, 16 real J2000 Gemini stars (`34 → 1,168 ly`), and 4,200 spherical
+ *     background stars + 5-layer cosmic nebula, locking cleanly onto Earth's viewpoint at `~142.30s`.
+ *   - Pure Optical Twin Resonance & Stage-2 Push-In (`142.30–146.74s`): dims background starfield 30% on
+ *     `earthLock`, lifts Gemini hero stars, and blooms horizontal cinema anamorphic flares + soft overlapping
+ *     halos between `α Castor` (`#7EEBFF`) and `β Pollux` (`#FFC857`) while executing a slow push-in (`608→510`),
+ *     `+3.2°` axial roll, and `1.0→1.08` FOV tightening synced to 130 BPM rhythm.
+ *   - Pre-Sweep 0 LiDAR Bridge (`146.737–147.660s`, exact 2-beat `SLOW_SWEEP_DUR`): replaces blackout cut with a
+ *     cool-cyan LiDAR laser beam stripping nebula/warmth and collapsing scanned stars into `#40F4FF` 3D point
+ *     clouds, handing off at 0-frame lag into `lidarScanner.js` Sweep 1 at `147.66s`.
  */
 
 import { PALETTE, rgba } from '../../engine/theme.js';
 import {
   clamp,
   easeInOutCubic,
-  easeOutCubic,
+  easeOutExpo,
   hash1D,
   lerp,
   smoothstep,
@@ -26,6 +33,9 @@ import { drawStarSpark, stampGlow } from '../opticalDarkroom.js';
 export const GEMINI_COSMOS_START_T = 131.35;
 export const GEMINI_COSMOS_PULL_T = 133.18;
 export const GEMINI_COSMOS_END_T = 147.66;
+
+const PRE_SWEEP_DUR = (60 / 130.0) * 2; // 0.923077s (exact 2-beat lockstep matching lidarScanner.js SLOW_SWEEP_DUR)
+const PRE_SWEEP_START_T = GEMINI_COSMOS_END_T - PRE_SWEEP_DUR; // 146.736923s
 
 const DEG = Math.PI / 180;
 const EARTH_CAM_DIST = 635;
@@ -76,6 +86,43 @@ const GEMINI_STARS = RAW_GEMINI_STARS.map((s, idx) => {
 });
 
 const MU_STAR = GEMINI_STARS.find((s) => s.id === 'mu');
+
+// Module A1: 22 deterministic near-field bokeh motes bleeding off Scene 6A's 3.1x exit inertia (`131.35–133.10s`)
+const EXIT_STREAK_MOTES = Array.from({ length: 22 }, (_, i) => {
+  const angle = ((i + 0.16 + hash1D(i * 17 + 3, 2411) * 0.68) / 22) * TAU;
+  const rStart = 165 + hash1D(i * 23 + 5, 2417) * 355;
+  const rTravel = 240 + hash1D(i * 29 + 7, 2423) * 420;
+  const radius = 4.0 + hash1D(i * 31 + 11, 2437) * 10.0;
+  const baseAlpha = 0.06 + hash1D(i * 37 + 13, 2441) * 0.10;
+  const col = i % 3 === 0 ? '#7EEBFF' : i % 3 === 1 ? '#FF3E9D' : '#FFC857';
+  const aspectY = 0.56 + hash1D(i * 41 + 17, 2447) * 0.16;
+  return { angle, rStart, rTravel, radius, baseAlpha, col, aspectY };
+});
+
+// Module A2: 40 deterministic 3D shallow-DOF foreground dust motes (`z ∈ [-340, -70]`, `133.18–146.74s`)
+const FOREGROUND_DUST = Array.from({ length: 40 }, (_, i) => {
+  const z = lerp(-340, -70, hash1D(i * 13 + 3, 2503));
+  const isCoreTrack = i < 24;
+  const x = isCoreTrack
+    ? lerp(-260, 220, hash1D(i * 19 + 5, 2521))
+    : lerp(-430, 340, hash1D(i * 19 + 5, 2521));
+  const y = isCoreTrack
+    ? lerp(-155, 155, hash1D(i * 23 + 7, 2531))
+    : lerp(-230, 230, hash1D(i * 23 + 7, 2531));
+  const baseAlpha = 0.08 + hash1D(i * 29 + 11, 2539) * 0.06;
+  const pick = i % 4;
+  const col =
+    pick === 0
+      ? '#7EEBFF'
+      : pick === 1
+        ? '#DCEEFF'
+        : pick === 2
+          ? '#FFC857'
+          : '#FFA6CC';
+  const phase = hash1D(i * 31 + 13, 2543) * TAU;
+  const sizeBias = 0.85 + hash1D(i * 37 + 17, 2549) * 0.45;
+  return { x, y, z, baseAlpha, col, phase, sizeBias };
+});
 
 // 28 subtle regional 3D field stars interspersed through the 34–1,350 ly cone for authentic spatial parallax
 const REGIONAL_STARS = Array.from({ length: 28 }, (_, i) => {
@@ -164,15 +211,18 @@ const SKY_STARS = Array.from({ length: SKY_STAR_COUNT }, (_, i) => {
     alpha: (tier === 2 ? 0.78 : tier === 1 ? 0.52 : 0.28) + hash1D(i * 43 + 11, 2381) * 0.26,
     phase: hash1D(i * 47 + 12, 2383) * TAU,
     twinkleRate: 1.2 + hash1D(i * 53 + 13, 2389) * 3.0,
+    // Pre-baked deterministic uncalibrated LiDAR range scatter offsets (±3..±12px)
+    scDx: (hash1D(i * 59 + 17, 2903) - 0.5) * 2 * lerp(3.0, 11.5, hash1D(i * 61 + 19, 2909)),
+    scDy: (hash1D(i * 67 + 23, 2917) - 0.5) * 2 * lerp(3.0, 10.0, hash1D(i * 71 + 29, 2927)),
   };
 });
 
 /**
- * Single continuous smooth 3D orbital camera curve (`131.35s – 147.66s`):
- * ZERO piecewise stops or stutters — one unbroken weightless space-dolly sweep!
- *   - 131.35–133.18s: Stationary hold on `μ Tejat` dead-center
- *   - 133.18–147.66s: Immediate smooth glide outward + single continuous orbital arc (`73.0° → 0.0°`)
- *     into the Earth-origin Gemini lock, ending in gentle inertial push-in through blackout.
+ * V8.0 C¹ Continuous Two-Stage 3D Orbital & Push-In Camera Curve (`131.35s – 147.66s`):
+ *   1. 131.35–133.18s: Stationary hold on `μ Tejat` dead-center (0px Match Cut preserved)
+ *   2. 133.18–142.30s: Primary orbital pullback (`yaw 73°→0°`, `pitch 0.055→0`, `dist 210→675→620`)
+ *   3. 142.30–144.00s: Classic Gemini framing hold with gentle inertial drift (`dist 620→608`)
+ *   4. 144.00–147.66s: Stage-2 gravitational push-in (`dist 608→510`), `+3.2°` axial roll, `fovScale 1.0→1.08`
  */
 function computeCosmosCamera(t) {
   if (t <= GEMINI_COSMOS_PULL_T) {
@@ -182,33 +232,40 @@ function computeCosmosCamera(t) {
       fz: MU_STAR.z,
       yaw: 73.0 * DEG,
       pitch: 0.055,
+      roll: 0,
       dist: 210,
+      fovScale: 1.0,
     };
   }
 
-  const s = clamp((t - GEMINI_COSMOS_PULL_T) / (GEMINI_COSMOS_END_T - GEMINI_COSMOS_PULL_T), 0, 1);
-
-  // Single continuous focus glide from μ Tejat -> constellation centroid (0, 0, 0)
-  const kFocus = smoothstep(0.0, 0.58, s);
+  // Smooth focus glide from μ Tejat -> constellation centroid (0, 0, 0), locked cleanly by 142.30s
+  const kFocus = smoothstep(GEMINI_COSMOS_PULL_T, 141.90, t);
   const fx = lerp(MU_STAR.x, 0, kFocus);
   const fy = lerp(MU_STAR.y, 0, kFocus);
   const fz = lerp(MU_STAR.z, 0, kFocus);
 
-  // Single monotonic orbital yaw sweep 73.0° -> 0.0° (zero mid-flight pauses!)
-  const yawPhase = clamp(s / 0.88, 0, 1);
-  const kYaw = smoothstep(0.0, 1.0, Math.pow(yawPhase, 1.08));
+  // Monotonic orbital yaw sweep 73.0° -> 0.0° completing cleanly at 142.30s
+  const yawPhase = clamp((t - GEMINI_COSMOS_PULL_T) / (142.30 - GEMINI_COSMOS_PULL_T), 0, 1);
+  const kYaw = smoothstep(0.0, 1.0, Math.pow(yawPhase, 1.04));
   const yaw = lerp(73.0, 0.0, kYaw) * DEG;
 
-  // Single continuous pitch leveling 0.055 -> 0.0
-  const kPitch = smoothstep(0.0, 0.88, s);
+  // Smooth pitch leveling 0.055 -> 0.0 completing cleanly at 142.30s
+  const kPitch = smoothstep(GEMINI_COSMOS_PULL_T, 142.30, t);
   const pitch = lerp(0.055, 0.0, kPitch);
 
-  // Overlapping continuous pullback (210 -> 678) seamlessly flowing into gentle push-in (678 -> 578)
-  const pullOut = smoothstep(0.0, 0.58, s) * 468;
-  const pushIn = smoothstep(0.35, 1.0, s) * 100;
-  const dist = 210 + pullOut - pushIn;
+  // Overlapping C¹ smooth distance trajectory: 210 -> ~675 (139.8s) -> ~620 (142.3s) -> ~608 (144.0s) -> 510 (147.66s)
+  const pullOut = smoothstep(GEMINI_COSMOS_PULL_T, 139.95, t) * 465;
+  const settleBack = smoothstep(139.60, 142.50, t) * 55;
+  const holdDrift = smoothstep(141.90, 144.30, t) * 12;
+  const pushPhase = smoothstep(143.80, GEMINI_COSMOS_END_T, t);
+  const pushIn = pushPhase * 98;
+  const dist = 210 + pullOut - settleBack - holdDrift - pushIn;
 
-  return { fx, fy, fz, yaw, pitch, dist };
+  // Restrained axial roll (0° -> +3.2°) and slight focal tightening (1.0 -> 1.08) during Stage-2 push-in
+  const roll = pushPhase * 3.2 * DEG;
+  const fovScale = 1.0 + pushPhase * 0.08;
+
+  return { fx, fy, fz, yaw, pitch, roll, dist, fovScale };
 }
 
 function projectPoint(wx, wy, wz, cam, cx, cy, fov) {
@@ -228,8 +285,34 @@ function projectPoint(wx, wy, wz, cam, cx, cy, fov) {
 
   const zCam = z2 + cam.dist;
   if (zCam < 24) return null;
+
+  let xr = x1;
+  let yr = y2;
+  if (cam.roll) {
+    const cosR = Math.cos(cam.roll);
+    const sinR = Math.sin(cam.roll);
+    xr = x1 * cosR - y2 * sinR;
+    yr = x1 * sinR + y2 * cosR;
+  }
+
   const s = fov / zCam;
-  return { x: cx + x1 * s, y: cy + y2 * s, s, zCam };
+  return { x: cx + xr * s, y: cy + yr * s, s, zCam };
+}
+
+/**
+ * Draw soft shallow-DOF cinema bokeh disc (out-of-focus optical circle, zero hard vector edge).
+ */
+function drawSoftBokehDisc(ctx, x, y, radius, col, alpha) {
+  if (alpha <= 0.004 || radius <= 0.6) return;
+  const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
+  g.addColorStop(0.0, rgba(col, alpha * 0.90));
+  g.addColorStop(0.58, rgba(col, alpha * 0.68));
+  g.addColorStop(0.84, rgba(col, alpha * 0.28));
+  g.addColorStop(1.0, rgba(col, 0));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, TAU);
+  ctx.fill();
 }
 
 /**
@@ -272,68 +355,191 @@ function drawOpticalCrossStar(ctx, x, y, coreRadius, spikeLen, col, alpha) {
 }
 
 /**
- * Code-drawn pure deep-space cosmos backdrop: obsidian sky gradient + subtle galactic star-dust veil
- * + 2,200 spherical 3D stars rotating synchronously with camera orientation and twinkling to music.
+ * Draw razor-fine horizontal cinema anamorphic optical streak (used exclusively for α Castor & β Pollux twin resonance).
  */
-function drawDeepSpaceBackdrop(ctx, w, h, cam, t, beat, cosmosAlpha, blackoutFade) {
+function drawAnamorphicFlare(ctx, x, y, halfLen, thick, col, alpha) {
+  if (alpha <= 0.005 || halfLen <= 8) return;
+  ctx.save();
+  ctx.translate(x, y);
+  const rg = ctx.createLinearGradient(-halfLen, 0, halfLen, 0);
+  rg.addColorStop(0.0, 'rgba(255,255,255,0)');
+  rg.addColorStop(0.20, rgba(col, alpha * 0.16));
+  rg.addColorStop(0.38, rgba(col, alpha * 0.54));
+  rg.addColorStop(0.48, rgba(col, alpha * 0.82));
+  rg.addColorStop(0.50, `rgba(255,255,255,${clamp(alpha * 1.08, 0, 0.98).toFixed(3)})`);
+  rg.addColorStop(0.52, rgba(col, alpha * 0.82));
+  rg.addColorStop(0.62, rgba(col, alpha * 0.54));
+  rg.addColorStop(0.80, rgba(col, alpha * 0.16));
+  rg.addColorStop(1.0, 'rgba(255,255,255,0)');
+  ctx.fillStyle = rg;
+  ctx.beginPath();
+  ctx.moveTo(-halfLen, 0);
+  ctx.quadraticCurveTo(0, -thick, halfLen, 0);
+  ctx.quadraticCurveTo(0, thick, -halfLen, 0);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Draw crisp leading-edge LiDAR laser sampling pulse right where Pre-Sweep 0 captures a star's 3D coordinate.
+ */
+function drawLaserHitPulse(ctx, x, y, hit, ringR, isHero) {
+  if (hit <= 0.01) return;
+  const r = ringR * (0.72 + 0.42 * (1 - hit));
+  stampGlow(ctx, x, y, isHero ? 14 : 9, '#40F4FF', hit * (isHero ? 0.62 : 0.42), false);
+  ctx.fillStyle = rgba('#ECFFFF', clamp(hit * 0.96, 0, 1));
+  const coreSz = isHero ? 3.4 : 2.2;
+  ctx.fillRect(x - coreSz * 0.5, y - coreSz * 0.5, coreSz, coreSz);
+
+  ctx.strokeStyle = rgba('#40F4FF', hit * (isHero ? 0.88 : 0.62));
+  ctx.lineWidth = isHero ? 1.5 : 1.0;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.stroke();
+}
+
+/**
+ * Draw Pre-Sweep 0 cool-cyan LiDAR beam optics (strictly aligned with lidarScanner.js drawLaserSweepOptics; ZERO HUD text).
+ */
+function drawPreSweepLaserOptics(ctx, w, h, beamX, alpha) {
+  if (alpha <= 0.01) return;
+  const trailWidth = w * 0.135;
+  const leadPad = 10;
+  if (beamX <= -trailWidth || beamX >= w + trailWidth) return;
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  // 1. Volumetric trailing phosphor gradient
+  const grad = ctx.createLinearGradient(beamX - trailWidth, 0, beamX + leadPad, 0);
+  grad.addColorStop(0.0, rgba('#40F4FF', 0));
+  grad.addColorStop(0.55, rgba('#40F4FF', 0.04 * alpha));
+  grad.addColorStop(0.86, rgba('#40F4FF', 0.14 * alpha));
+  grad.addColorStop(0.95, rgba('#ECFFFF', 0.28 * alpha));
+  grad.addColorStop(1.0, rgba('#40F4FF', 0));
+  ctx.fillStyle = grad;
+  ctx.fillRect(beamX - trailWidth, 0, trailWidth + leadPad, h);
+
+  // 2. Two delicate conical perspective laser rays from bottom-center origin up to leading edge
+  const originX = w * 0.5;
+  const originY = h * 1.08;
+  ctx.strokeStyle = rgba('#40F4FF', 0.09 * alpha);
+  ctx.lineWidth = 1.0;
+  ctx.beginPath();
+  ctx.moveTo(originX, originY);
+  ctx.lineTo(beamX, h * 0.06);
+  ctx.moveTo(originX, originY);
+  ctx.lineTo(beamX, h * 0.52);
+  ctx.stroke();
+
+  // 3. Razor-thin incandescent leading laser line
+  ctx.strokeStyle = rgba('#ECFFFF', 0.72 * alpha);
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(beamX, 0);
+  ctx.lineTo(beamX, h);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * Code-drawn pure deep-space cosmos backdrop:
+ *   - Obsidian sky gradient + 5-layer Gaussian cosmic nebula veils (with Stage-2 music breathing)
+ *   - 4,200 true 3D spherical background stars rotating rigidly with camera yaw/pitch/roll/fovScale
+ *   - During Pre-Sweep 0 (`t >= 146.737s`), clips optical deep-space backdrop to `x >= beam0X` and
+ *     collapses scanned `tier >= 1` stars on `x < beam0X` into cool-cyan LiDAR point clouds.
+ */
+function drawDeepSpaceBackdrop(ctx, w, h, cam, t, beat, cosmosAlpha, earthLock, preSweep) {
   const cx = w * 0.5;
   const cy = h * 0.49;
-  const fov = Math.min(w, h) * 1.15;
+  const fov = Math.min(w, h) * 1.15 * (cam.fovScale ?? 1.0);
+  const { active: inPreSweep, beamX: beam0X, tailEndFade } = preSweep;
+  const clipLeft = inPreSweep ? Math.max(0, beam0X) : 0;
+  const hasOpticalRight = !inPreSweep || clipLeft < w;
 
-  // 1. Seamless obsidian-navy cosmic void (matches Scene 6A darkroom seamlessly at 131.35s, dips to #020308 at 147.6s)
-  const bgFade = 1 - blackoutFade;
-  if (bgFade > 0.005) {
-    const bgGrad = ctx.createRadialGradient(cx, cy, 18, cx, cy, Math.max(w, h) * 0.72);
-    bgGrad.addColorStop(0, `rgba(8, 12, 26, ${(0.96 * cosmosAlpha * bgFade).toFixed(3)})`);
-    bgGrad.addColorStop(0.58, `rgba(4, 6, 15, ${(0.98 * cosmosAlpha * bgFade).toFixed(3)})`);
-    bgGrad.addColorStop(1, `rgba(2, 3, 8, ${(1.0 * cosmosAlpha * bgFade).toFixed(3)})`);
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, w, h);
-  }
-
-  if (cosmosAlpha * bgFade <= 0.005) return;
+  if (cosmosAlpha <= 0.005) return;
 
   const rms = beat.rms ?? 0.32;
   const highDrive = beat.high ?? 0.18;
   const bassDrive = beat.bass ?? beat.pulse ?? 0;
 
-  // 2. Whisper-soft optical galactic dust veil (wide smooth Gaussian falloff — ZERO ellipse edge!)
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const veilAlpha = cosmosAlpha * bgFade * (0.82 + rms * 0.48);
-  const shiftX = -Math.sin(cam.yaw) * w * 0.22;
-  const shiftY = Math.sin(cam.pitch) * h * 0.18;
-
-  const drawVeil = (vx, vy, rx, ry, rot, rgb, a) => {
+  // 1 & 2. Optical obsidian cosmic sky + 5-layer nebula veils (strictly right of Pre-Sweep 0 laser beam)
+  if (hasOpticalRight) {
     ctx.save();
-    ctx.translate(vx, vy);
-    ctx.rotate(rot);
-    ctx.scale(rx / ry, 1);
-    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, ry);
-    g.addColorStop(0.0, `rgba(${rgb}, ${(a * veilAlpha).toFixed(4)})`);
-    g.addColorStop(0.32, `rgba(${rgb}, ${(a * 0.55 * veilAlpha).toFixed(4)})`);
-    g.addColorStop(0.65, `rgba(${rgb}, ${(a * 0.16 * veilAlpha).toFixed(4)})`);
-    g.addColorStop(1.0, `rgba(${rgb}, 0)`);
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(0, 0, ry, 0, TAU);
-    ctx.fill();
+    if (inPreSweep) {
+      ctx.beginPath();
+      ctx.rect(clipLeft, 0, w - clipLeft, h);
+      ctx.clip();
+    }
+
+    const bgGrad = ctx.createRadialGradient(cx, cy, 18, cx, cy, Math.max(w, h) * 0.72);
+    bgGrad.addColorStop(0, `rgba(8, 12, 26, ${(0.96 * cosmosAlpha).toFixed(3)})`);
+    bgGrad.addColorStop(0.58, `rgba(4, 6, 15, ${(0.98 * cosmosAlpha).toFixed(3)})`);
+    bgGrad.addColorStop(1, `rgba(2, 3, 8, ${(1.0 * cosmosAlpha).toFixed(3)})`);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(clipLeft, 0, w - clipLeft, h);
+
+    // Whisper-soft optical galactic dust veil (5 Gaussian layers, rigid-body roll & FOV synced, solo breathing 143–146.74s)
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    if (cam.roll || (cam.fovScale && cam.fovScale !== 1.0)) {
+      ctx.translate(cx, cy);
+      if (cam.roll) ctx.rotate(cam.roll);
+      if (cam.fovScale && cam.fovScale !== 1.0) ctx.scale(cam.fovScale, cam.fovScale);
+      ctx.translate(-cx, -cy);
+    }
+
+    const veilSoloBoost = smoothstep(143.0, 146.50, t);
+    const veilMusicGain = lerp(rms * 0.48, rms * 0.72 + bassDrive * 0.22, veilSoloBoost);
+    const veilAlpha = cosmosAlpha * (0.82 + veilMusicGain);
+    const shiftX = -Math.sin(cam.yaw) * w * 0.22;
+    const shiftY = Math.sin(cam.pitch) * h * 0.18;
+
+    const drawVeil = (vx, vy, rx, ry, rot, rgb, a) => {
+      ctx.save();
+      ctx.translate(vx, vy);
+      ctx.rotate(rot);
+      ctx.scale(rx / ry, 1);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, ry);
+      g.addColorStop(0.0, `rgba(${rgb}, ${(a * veilAlpha).toFixed(4)})`);
+      g.addColorStop(0.32, `rgba(${rgb}, ${(a * 0.55 * veilAlpha).toFixed(4)})`);
+      g.addColorStop(0.65, `rgba(${rgb}, ${(a * 0.16 * veilAlpha).toFixed(4)})`);
+      g.addColorStop(1.0, `rgba(${rgb}, 0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, ry, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    };
+
+    drawVeil(cx + shiftX - w * 0.12, cy + shiftY + h * 0.05, w * 0.62, h * 0.34, -0.34, '34, 66, 148', 0.11);
+    drawVeil(cx + shiftX + w * 0.16, cy + shiftY - h * 0.08, w * 0.54, h * 0.28, -0.28, '104, 42, 134', 0.072);
+    drawVeil(cx + shiftX + w * 0.02, cy + shiftY + h * 0.02, w * 0.38, h * 0.20, -0.32, '142, 48, 102', 0.052);
+    drawVeil(cx + shiftX - w * 0.22, cy + shiftY - h * 0.14, w * 0.42, h * 0.22, -0.36, '138, 96, 48', 0.045);
+    // Module A3: 5th cool-cyan/deep-blue high-altitude nebula dark-band for richer warm/cool cosmic depth
+    drawVeil(cx + shiftX + w * 0.08, cy + shiftY - h * 0.16, w * 0.58, h * 0.26, -0.30, '26, 92, 138', 0.065);
+
     ctx.restore();
-  };
+    ctx.restore();
+  }
 
-  drawVeil(cx + shiftX - w * 0.12, cy + shiftY + h * 0.05, w * 0.62, h * 0.34, -0.34, '34, 66, 148', 0.11);
-  drawVeil(cx + shiftX + w * 0.16, cy + shiftY - h * 0.08, w * 0.54, h * 0.28, -0.28, '104, 42, 134', 0.072);
-  drawVeil(cx + shiftX + w * 0.02, cy + shiftY + h * 0.02, w * 0.38, h * 0.20, -0.32, '142, 48, 102', 0.052);
-  drawVeil(cx + shiftX - w * 0.22, cy + shiftY - h * 0.14, w * 0.42, h * 0.22, -0.36, '138, 96, 48', 0.045);
-
-  // 3. 2,200 True 3D Spherical Background Stars rotating seamlessly with camera
+  // 3. 4,200 True 3D Spherical Background Stars rotating rigidly with yaw/pitch/roll/fovScale
   const cosY = Math.cos(cam.yaw);
   const sinY = Math.sin(cam.yaw);
   const cosP = Math.cos(cam.pitch);
   const sinP = Math.sin(cam.pitch);
+  const cosR = Math.cos(cam.roll || 0);
+  const sinR = Math.sin(cam.roll || 0);
 
   const exactBeat = beat.exactBeat ?? (t * 130) / 60;
-  const starMaster = cosmosAlpha * bgFade;
+  // Module C1: Dim background starfield by 30% as Earth-viewpoint Gemini formation locks
+  const bgStarDim = lerp(1.0, 0.70, earthLock);
+  const starMaster = cosmosAlpha * bgStarDim;
+  const invDecaySpan = 1 / (w * 0.85);
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
 
   for (let i = 0; i < SKY_STAR_COUNT; i++) {
     const st = SKY_STARS[i];
@@ -343,10 +549,43 @@ function drawDeepSpaceBackdrop(ctx, w, h, cam, t, beat, cosmosAlpha, blackoutFad
     const z2 = st.uy * sinP + z1 * cosP;
     if (z2 <= 0.12) continue;
 
+    const xr = cam.roll ? x1 * cosR - y2 * sinR : x1;
+    const yr = cam.roll ? x1 * sinR + y2 * cosR : y2;
+
     const s = fov / z2;
-    const sx = cx + x1 * s;
-    const sy = cy + y2 * s;
+    const sx = cx + xr * s;
+    const sy = cy + yr * s;
     if (sx < -16 || sx > w + 16 || sy < -16 || sy > h + 16) continue;
+
+    // Pre-Sweep 0 split: left of beam -> cool-cyan uncalibrated LiDAR point cloud; right -> optical star
+    if (inPreSweep && sx < beam0X) {
+      if (st.tier < 1) continue;
+      const trailAge = clamp((beam0X - sx) * invDecaySpan, 0, 1);
+      const decay = Math.pow(1 - trailAge, 1.45) * tailEndFade;
+      if (decay <= 0.015) continue;
+
+      const lx = sx + st.scDx;
+      const ly = sy + st.scDy;
+      const ptA = clamp((st.tier === 2 ? 0.92 : 0.62) * decay, 0, 1);
+
+      if (st.tier === 2) {
+        const d = st.size * 1.45;
+        ctx.fillStyle = rgba('#40F4FF', ptA * 0.78);
+        ctx.fillRect(lx - d * 0.5, ly - d * 0.5, d, d);
+        ctx.fillStyle = rgba('#B8FCFF', ptA * 0.95);
+        ctx.fillRect(lx - 0.85, ly - 0.85, 1.7, 1.7);
+      } else {
+        const d = st.size * 1.25;
+        ctx.fillStyle = rgba('#40F4FF', ptA);
+        ctx.fillRect(lx - d * 0.5, ly - d * 0.5, d, d);
+      }
+
+      if (st.tier === 2 && beam0X - sx <= 22) {
+        const hit = 1 - (beam0X - sx) / 22;
+        drawLaserHitPulse(ctx, sx, sy, hit, 7.5, false);
+      }
+      continue;
+    }
 
     // Subtle music-responsive scintillation (piano high-frequency sparkle)
     const wave = 0.5 + 0.5 * Math.sin(exactBeat * st.twinkleRate + st.phase);
@@ -364,6 +603,10 @@ function drawDeepSpaceBackdrop(ctx, w, h, cam, t, beat, cosmosAlpha, blackoutFad
       stampGlow(ctx, sx, sy, st.size * 2.1, st.col, a * 0.65, false);
       ctx.fillStyle = rgba('#FFFFFF', a * 0.92);
       ctx.fillRect(sx - 0.8, sy - 0.8, 1.6, 1.6);
+      if (inPreSweep && sx - beam0X <= 22 && sx >= beam0X) {
+        const hit = 1 - (sx - beam0X) / 22;
+        drawLaserHitPulse(ctx, sx, sy, hit, 7.5, false);
+      }
     } else if (st.tier === 1) {
       ctx.fillStyle = rgba(st.col, a);
       const d = st.size * 1.45;
@@ -379,8 +622,8 @@ function drawDeepSpaceBackdrop(ctx, w, h, cam, t, beat, cosmosAlpha, blackoutFad
 }
 
 /**
- * Main V5.0 Scene 6A-Solo renderer (`131.35s – 147.66s`):
- * Pure Deep-Space 3D Gemini Starfield (ZERO labels, ZERO lines, ZERO HUD).
+ * Main V8.0 Scene 6A-Solo renderer (`131.35s – 147.66s`):
+ * Pure Deep-Space 3D Gemini Starfield -> Pure Optical Twin Resonance -> Pre-Sweep 0 LiDAR Bridge.
  */
 export function renderGeminiCosmosScene(ctx, state) {
   const { w, h, t, beat } = state;
@@ -388,7 +631,6 @@ export function renderGeminiCosmosScene(ctx, state) {
 
   const cx = w * 0.5;
   const cy = h * 0.49;
-  const fov = Math.min(w, h) * 1.15;
 
   const exactBeat = beat.exactBeat ?? (t * 130) / 60;
   const bassDrive = beat.bass ?? beat.pulse ?? 0;
@@ -396,76 +638,49 @@ export function renderGeminiCosmosScene(ctx, state) {
   const highDrive = beat.high ?? 0.18;
   const beatPulse = beat.pulse ?? 0;
 
-  // Exact complementary linear crossfade in from `vectorLatentSpace.js` across `131.35–131.65s`
+  // Exact complementary linear crossfade in from `serverCorridorGL.js` across `131.35–131.65s`
   const openerIn = clamp((t - 131.35) / 0.30, 0, 1);
   // Deep-space cosmos & other Gemini stars bloom gently as the hold transitions into the pullback
   const cosmosReveal = smoothstep(132.20, 133.75, t);
   const othersReveal = smoothstep(132.60, 133.85, t);
-  // Final clean blackout before `147.66s` LiDAR `EXECUTION`
-  const blackoutFade = smoothstep(147.06, 147.60, t);
-  const masterVis = 1 - blackoutFade;
 
   const cam = computeCosmosCamera(t);
+  const fov = Math.min(w, h) * 1.15 * cam.fovScale;
 
-  // 1. Deep-space procedural cosmos background (fades in smoothly over Scene 6A darkroom)
-  drawDeepSpaceBackdrop(ctx, w, h, cam, t, beat, cosmosReveal, blackoutFade);
+  // Compute Earth-origin alignment factor (`0` when oblique >= 18°, smoothly reaching `1` at `142.30s`)
+  const alignAngleDeg = Math.hypot(cam.yaw, cam.pitch) / DEG;
+  const earthLock = smoothstep(18, 0, alignAngleDeg);
 
-  if (masterVis <= 0.005) {
+  // Module D1: Pre-Sweep 0 LiDAR laser transition (`146.737s – 147.660s`, exact 2-beat lockstep; ZERO blackout fade!)
+  const inPreSweep = t >= PRE_SWEEP_START_T;
+  const sweep0Frac = inPreSweep ? clamp((t - PRE_SWEEP_START_T) / PRE_SWEEP_DUR, 0, 1) : 0;
+  const scan0X = lerp(-0.15, 1.15, sweep0Frac);
+  const beam0X = inPreSweep ? scan0X * w : -9999;
+  const tailEndFade = inPreSweep ? 1 - smoothstep(0.88, 1.0, sweep0Frac) : 1.0;
+  const preSweep = { active: inPreSweep, frac: sweep0Frac, beamX: beam0X, tailEndFade };
+
+  // When Pre-Sweep 0 is active, lay down pixel-exact `#020308` LiDAR void across scanned zone first
+  if (inPreSweep) {
     ctx.save();
     ctx.fillStyle = '#020308';
     ctx.fillRect(0, 0, w, h);
     ctx.restore();
-    return;
   }
 
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
+  // 1. Deep-space procedural cosmos background (5 nebula layers + 4,200 rigid-body 3D sky stars)
+  drawDeepSpaceBackdrop(ctx, w, h, cam, t, beat, cosmosReveal, earthLock, preSweep);
 
-  // 2. Stationary magenta star hold micro-dust motes (`131.35–133.45s`, matches `vectorLatentSpace.js` seamlessly!)
-  const holdMoteAlpha = openerIn * (1 - smoothstep(132.85, 133.75, t)) * masterVis;
-  if (holdMoteAlpha > 0.01) {
-    const moteCount = 68;
-    for (let i = 0; i < moteCount; i++) {
-      const s1 = hash1D(i * 19 + 3, 1301);
-      const s2 = hash1D(i * 29 + 7, 1307);
-      const axisBias = i % 2 === 0 ? Math.floor(s1 * 4) * (Math.PI * 0.5) + (s2 - 0.5) * 0.55 : s1 * TAU;
-      const ang = axisBias + (t - 130.4) * (0.06 + (i % 4) * 0.02) * (i % 3 === 0 ? 1 : -1);
-      const baseR = 65 + s2 * 260;
-      const r = baseR * lerp(0.24, 0.52, smoothstep(131.35, 133.45, t));
-      const ex = cx + Math.cos(ang) * r;
-      const ey = cy + Math.sin(ang) * r * 0.78;
-      const col =
-        i % 4 === 0
-          ? PALETTE.eyeGold
-          : i % 4 === 1
-            ? PALETTE.eyeMagenta
-            : i % 4 === 2
-              ? PALETTE.phosphorCyan
-              : PALETTE.silverWhite;
-      const twinkle = 0.55 + 0.45 * Math.sin(t * 4.2 + i * 2.1);
-      stampGlow(ctx, ex, ey, 1.35 + (i % 3) * 0.7, col, (0.34 + 0.34 * twinkle) * holdMoteAlpha, false);
-    }
-  }
-
-  // 3. Regional 3D parallax field stars inside the Gemini cone
+  // Pre-project regional stars & 16 Gemini stars once for both optical right-side and collapsed LiDAR left-side
+  const projectedRegional = [];
   if (othersReveal > 0.01) {
     for (let i = 0; i < REGIONAL_STARS.length; i++) {
       const rs = REGIONAL_STARS[i];
       const p = projectPoint(rs.x, rs.y, rs.z, cam, cx, cy, fov);
       if (!p || p.x < -30 || p.x > w + 30 || p.y < -30 || p.y > h + 30) continue;
-      const tw = 0.65 + 0.35 * Math.sin(exactBeat * 2.0 + rs.phase) * (0.6 + highDrive * 0.9);
-      const rad = rs.r * clamp(p.s * 0.58, 0.55, 1.9);
-      stampGlow(ctx, p.x, p.y, rad * 2.5, rs.col, rs.baseAlpha * tw * othersReveal * masterVis, false);
-      stampGlow(ctx, p.x, p.y, rad * 0.9, PALETTE.silverWhite, rs.baseAlpha * 0.85 * tw * othersReveal * masterVis, false);
+      projectedRegional.push({ rs, idx: i, p });
     }
   }
 
-  // 4. The 16 Real J2000 3D Gemini Stars — ZERO labels, ZERO stick lines, musical twinkle!
-  // Compute Earth-origin alignment factor (`0` when oblique, `1` when locked on Earth viewpoint)
-  const alignAngleDeg = Math.hypot(cam.yaw, cam.pitch) / DEG;
-  const earthLock = clamp(1 - alignAngleDeg / 18, 0, 1);
-
-  // Project and sort back-to-front
   const projectedStars = [];
   for (let i = 0; i < GEMINI_STARS.length; i++) {
     const st = GEMINI_STARS[i];
@@ -475,94 +690,304 @@ export function renderGeminiCosmosScene(ctx, state) {
   }
   projectedStars.sort((a, b) => b.p.zCam - a.p.zCam);
 
-  // Hold-to-space transition factor for `μ Tejat` (exact match to 02:11.4 spark during hold -> crisp 3D red giant during flight)
-  const muHoldBlend = 1 - easeInOutCubic(smoothstep(133.15, 134.35, t));
+  // ============================================================================================
+  // RIGHT UNSCANNED OPTICAL ZONE (`x >= beam0X`, or full frame before `146.737s`)
+  // ============================================================================================
+  const clipLeft = inPreSweep ? Math.max(0, beam0X) : 0;
+  if (!inPreSweep || clipLeft < w) {
+    ctx.save();
+    if (inPreSweep) {
+      ctx.beginPath();
+      ctx.rect(clipLeft, 0, w - clipLeft, h);
+      ctx.clip();
+    }
+    ctx.globalCompositeOperation = 'lighter';
 
-  for (let i = 0; i < projectedStars.length; i++) {
-    const { st, p } = projectedStars[i];
-    if (p.x < -180 || p.x > w + 180 || p.y < -180 || p.y > h + 180) continue;
-
-    const starReveal = st.opener ? openerIn : othersReveal;
-    if (starReveal <= 0.005) continue;
-
-    // Piano-synced melodic scintillation wave dancing across individual stars!
-    const pianoWave = Math.pow(
-      0.5 + 0.5 * Math.sin(exactBeat * TAU * st.rate + st.phase),
-      2.6
-    );
-    const pianoAccent = pianoWave * (0.30 + highDrive * 1.15 + midDrive * 0.42);
-    const globalRhythm = beatPulse * 0.36 + bassDrive * 0.24;
-
-    // Special astronomical behavior for ζ Mekbuda (real Cepheid variable!)
-    const cepheidBreath = st.cepheid
-      ? 0.72 + 0.45 * (0.5 + 0.5 * Math.sin(exactBeat * Math.PI + 0.6))
-      : 1.0;
-
-    const magBoost = clamp(2.45 - st.mag * 0.34, 0.72, 2.25);
-    const depthScale = clamp(p.s * 0.46, 0.68, 2.35);
-
-    if (st.opener && muHoldBlend > 0.01) {
-      // Exact pixel-matched hold halo & cross-diffraction flare from `02:11.4` (`vectorLatentSpace.js`)
-      const holdSwell = 1 + smoothstep(132.25, 132.65, t) * (1 - smoothstep(132.70, 133.18, t)) * 0.22;
-      const bloomScale = (0.62 + bassDrive * 0.14) * holdSwell;
-      const holdA = muHoldBlend * starReveal * masterVis;
-      stampGlow(ctx, p.x, p.y, 195 * bloomScale, PALETTE.eyeMagenta, 0.22 * holdA, true);
-      stampGlow(ctx, p.x, p.y, 98 * bloomScale, PALETTE.eyeGold, 0.12 * holdA, true);
-      const sparkR = (128 + bassDrive * 18 + beatPulse * 14) * holdSwell;
-      drawStarSpark(ctx, p.x, p.y, sparkR, '#FF3E9D', 0.76 * holdA, 0);
-      drawStarSpark(ctx, p.x, p.y, sparkR * 0.60, PALETTE.silverWhite, 0.90 * holdA, 0);
+    // 2A. Module A1: Exit inertia bokeh motes bleeding off Scene 6A's 3.1x rush (`131.35–133.10s`)
+    if (t < 133.15) {
+      const exitU = clamp((t - GEMINI_COSMOS_START_T) / 1.55, 0, 1);
+      const exitGlide = easeOutExpo(exitU);
+      const exitFadeIn = smoothstep(GEMINI_COSMOS_START_T, GEMINI_COSMOS_START_T + 0.14, t);
+      const exitFadeOut = 1 - smoothstep(132.45, 133.10, t);
+      const exitEnv = exitFadeIn * exitFadeOut;
+      if (exitEnv > 0.005) {
+        for (let i = 0; i < EXIT_STREAK_MOTES.length; i++) {
+          const m = EXIT_STREAK_MOTES[i];
+          const r = m.rStart + m.rTravel * exitGlide;
+          const mx = cx + Math.cos(m.angle) * r;
+          const my = cy + Math.sin(m.angle) * r * m.aspectY;
+          if (mx < -40 || mx > w + 40 || my < -40 || my > h + 40) continue;
+          const ma = m.baseAlpha * exitEnv;
+          drawSoftBokehDisc(ctx, mx, my, m.radius * 1.45, m.col, ma);
+        }
+      }
     }
 
-    // 3D deep-space optical star rendering (stays 0 during stationary hold -> smoothly blooms as pullback begins)
-    const spaceWeight = st.opener ? 1 - muHoldBlend : 1.0;
-    const twinkleScale = (1.0 + pianoAccent * 0.42 + globalRhythm * 0.24) * cepheidBreath;
-    const coreR = magBoost * depthScale * 2.15 * (0.92 + pianoAccent * 0.18 + earthLock * 0.14);
-
-    // Diffraction spike length grows gracefully on piano hits & when Earth-origin Gemini locks!
-    const baseSpike = st.hero ? 26 + magBoost * 16 : 9 + magBoost * 7;
-    const spikeLen =
-      baseSpike *
-      depthScale *
-      (0.75 + pianoAccent * 0.68 + beatPulse * 0.34 + earthLock * (st.hero ? 0.48 : 0.16)) *
-      cepheidBreath;
-
-    const starAlpha = clamp((0.80 + pianoAccent * 0.20 + earthLock * 0.12) * starReveal * spaceWeight * masterVis, 0, 1);
-
-    drawOpticalCrossStar(ctx, p.x, p.y, coreR * twinkleScale * 0.92, spikeLen, st.col, starAlpha);
-
-    // Subtle real-astronomy optical multiplicity shimmer inside α Castor (sextuple star system — zero lines!)
-    if (st.sextuple && p.s > 1.35 && starReveal > 0.25) {
-      const subVis = smoothstep(1.35, 2.4, p.s) * starReveal * masterVis;
-      const orbAng = t * 0.85;
-      const sep = 6.5 * p.s * 0.48;
-      stampGlow(
-        ctx,
-        p.x + Math.cos(orbAng) * sep,
-        p.y + Math.sin(orbAng) * sep * 0.65,
-        coreR * 0.85,
-        '#D8F6FF',
-        0.52 * subVis,
-        false
-      );
-      stampGlow(
-        ctx,
-        p.x - Math.cos(orbAng) * sep * 1.45,
-        p.y - Math.sin(orbAng) * sep * 0.95,
-        coreR * 0.55,
-        '#FF6AA8',
-        0.38 * subVis,
-        false
-      );
+    // 2B. Stationary magenta star hold micro-dust motes (`131.35–133.45s`, matches 6A handoff seamlessly)
+    const holdMoteAlpha = openerIn * (1 - smoothstep(132.85, 133.75, t));
+    if (holdMoteAlpha > 0.01) {
+      const moteCount = 68;
+      for (let i = 0; i < moteCount; i++) {
+        const s1 = hash1D(i * 19 + 3, 1301);
+        const s2 = hash1D(i * 29 + 7, 1307);
+        const axisBias = i % 2 === 0 ? Math.floor(s1 * 4) * (Math.PI * 0.5) + (s2 - 0.5) * 0.55 : s1 * TAU;
+        const ang = axisBias + (t - 130.4) * (0.06 + (i % 4) * 0.02) * (i % 3 === 0 ? 1 : -1);
+        const baseR = 65 + s2 * 260;
+        const r = baseR * lerp(0.24, 0.52, smoothstep(131.35, 133.45, t));
+        const ex = cx + Math.cos(ang) * r;
+        const ey = cy + Math.sin(ang) * r * 0.78;
+        const col =
+          i % 4 === 0
+            ? PALETTE.eyeGold
+            : i % 4 === 1
+              ? PALETTE.eyeMagenta
+              : i % 4 === 2
+                ? PALETTE.phosphorCyan
+                : PALETTE.silverWhite;
+        const twinkle = 0.55 + 0.45 * Math.sin(t * 4.2 + i * 2.1);
+        stampGlow(ctx, ex, ey, 1.35 + (i % 3) * 0.7, col, (0.34 + 0.34 * twinkle) * holdMoteAlpha, false);
+      }
     }
+
+    // 2C. Module A2: 40 Shallow-DOF 3D Foreground Bokeh Dust Motes (`133.18–146.74s`, clipped cleanly in Pre-Sweep 0)
+    const dustReveal = smoothstep(GEMINI_COSMOS_PULL_T, 134.35, t);
+    if (dustReveal > 0.005) {
+      for (let i = 0; i < FOREGROUND_DUST.length; i++) {
+        const fd = FOREGROUND_DUST[i];
+        const p = projectPoint(fd.x, fd.y, fd.z, cam, cx, cy, fov);
+        if (!p || p.x < -36 || p.x > w + 36 || p.y < -36 || p.y > h + 36) continue;
+
+        const nearBlend = smoothstep(320, 180, p.zCam);
+        const bokehRadius = clamp(p.s * lerp(1.8, 3.8, nearBlend) * fd.sizeBias, 1.8, 16);
+        const nearClipFade = smoothstep(26, 78, p.zCam);
+        const dofDim = p.zCam < 180 ? lerp(0.68, 1.0, clamp((p.zCam - 26) / 154, 0, 1)) : 1.0;
+        const breath = 0.84 + 0.16 * Math.sin(t * 1.3 + fd.phase);
+        const a = clamp(fd.baseAlpha * nearClipFade * dofDim * dustReveal * breath, 0, 0.14);
+        drawSoftBokehDisc(ctx, p.x, p.y, bokehRadius, fd.col, a);
+      }
+    }
+
+    // 3. Regional 3D parallax field stars inside the Gemini cone (dimmed 24% when Earth viewpoint locks)
+    const regStarDim = lerp(1.0, 0.76, earthLock);
+    for (let i = 0; i < projectedRegional.length; i++) {
+      const { rs, p } = projectedRegional[i];
+      const regOptFade = inPreSweep ? smoothstep(beam0X - 4, beam0X + 6, p.x) : 1.0;
+      if (regOptFade <= 0.01) continue;
+      const tw = 0.65 + 0.35 * Math.sin(exactBeat * 2.0 + rs.phase) * (0.6 + highDrive * 0.9);
+      const rad = rs.r * clamp(p.s * 0.58, 0.55, 1.9);
+      const regA = rs.baseAlpha * tw * othersReveal * regStarDim * regOptFade;
+      stampGlow(ctx, p.x, p.y, rad * 2.5, rs.col, regA, false);
+      stampGlow(ctx, p.x, p.y, rad * 0.9, PALETTE.silverWhite, regA * 0.85, false);
+    }
+
+    // 4. The 16 Real J2000 3D Gemini Stars — ZERO labels, ZERO lines, Pure Optical Twin Resonance!
+    const muHoldBlend = 1 - easeInOutCubic(smoothstep(133.15, 134.35, t));
+    // Module B2: Late solo rhythmic breathing build (`143.50–146.74s`)
+    const soloBuild = smoothstep(143.50, 146.60, t);
+    const globalRhythm = beatPulse * (0.36 + 0.24 * soloBuild) + bassDrive * (0.24 + 0.18 * soloBuild);
+    // Module C2: Pure optical synchronized resonance for α Castor (#7EEBFF) & β Pollux (#FFC857)
+    const twinResonance = smoothstep(142.00, 143.40, t) * earthLock;
+    const twinWave = 0.5 + 0.5 * Math.sin(exactBeat * Math.PI * 0.5 - 0.4);
+    const twinBreath = clamp(twinWave * 0.72 + midDrive * 0.35 + beatPulse * 0.25, 0, 1.25);
+
+    for (let i = 0; i < projectedStars.length; i++) {
+      const { st, p } = projectedStars[i];
+      if (p.x < -220 || p.x > w + 220 || p.y < -220 || p.y > h + 220) continue;
+      // Extinguish optical star & flare cleanly right at the laser plane (zero ghost tails protruding right!)
+      const optEdgeFade = inPreSweep ? smoothstep(beam0X - 6, beam0X + 8, p.x) : 1.0;
+      if (optEdgeFade <= 0.005) continue;
+
+      const starReveal = (st.opener ? openerIn : othersReveal) * optEdgeFade;
+      if (starReveal <= 0.005) continue;
+
+      // Piano-synced melodic scintillation wave dancing across individual stars
+      const pianoWave = Math.pow(
+        0.5 + 0.5 * Math.sin(exactBeat * TAU * st.rate + st.phase),
+        2.6
+      );
+      const pianoAccent = pianoWave * (0.30 + highDrive * 1.15 + midDrive * 0.42);
+
+      // Special astronomical behavior for ζ Mekbuda (real Cepheid variable!)
+      const cepheidBreath = st.cepheid
+        ? 0.72 + 0.45 * (0.5 + 0.5 * Math.sin(exactBeat * Math.PI + 0.6))
+        : 1.0;
+
+      const magBoost = clamp(2.45 - st.mag * 0.34, 0.72, 2.25);
+      const depthScale = clamp(p.s * 0.46, 0.68, 2.35);
+
+      if (st.opener && muHoldBlend > 0.01) {
+        // Exact pixel-matched hold halo & cross-diffraction flare from `02:11.4` (`serverCorridorGL.js`)
+        const holdSwell = 1 + smoothstep(132.25, 132.65, t) * (1 - smoothstep(132.70, 133.18, t)) * 0.22;
+        const bloomScale = (0.62 + bassDrive * 0.14) * holdSwell;
+        const holdA = muHoldBlend * starReveal;
+        stampGlow(ctx, p.x, p.y, 195 * bloomScale, PALETTE.eyeMagenta, 0.22 * holdA, true);
+        stampGlow(ctx, p.x, p.y, 98 * bloomScale, PALETTE.eyeGold, 0.12 * holdA, true);
+        const sparkR = (128 + bassDrive * 18 + beatPulse * 14) * holdSwell;
+        drawStarSpark(ctx, p.x, p.y, sparkR, '#FF3E9D', 0.76 * holdA, 0);
+        drawStarSpark(ctx, p.x, p.y, sparkR * 0.60, PALETTE.silverWhite, 0.90 * holdA, 0);
+      }
+
+      // 3D deep-space optical star rendering (stays 0 during stationary hold -> smoothly blooms as pullback begins)
+      const spaceWeight = st.opener ? 1 - muHoldBlend : 1.0;
+      const twinkleScale = (1.0 + pianoAccent * 0.42 + globalRhythm * 0.24) * cepheidBreath;
+
+      // Module C1: Lift 6 hero skeleton stars by +22% and 10 member stars by +12% as Earth-viewpoint locks
+      const lockCoreBoost = st.hero ? 0.34 : 0.24;
+      const lockSpikeBoost = st.hero ? 0.64 : 0.28;
+      const coreR = magBoost * depthScale * 2.15 * (0.92 + pianoAccent * 0.18 + earthLock * lockCoreBoost);
+
+      const baseSpike = st.hero ? 26 + magBoost * 16 : 9 + magBoost * 7;
+      const spikeLen =
+        baseSpike *
+        depthScale *
+        (0.75 + pianoAccent * 0.68 + beatPulse * (0.34 + 0.14 * soloBuild) + earthLock * lockSpikeBoost) *
+        cepheidBreath;
+
+      const starAlpha = clamp((0.80 + pianoAccent * 0.20 + earthLock * (st.hero ? 0.18 : 0.12)) * starReveal * spaceWeight, 0, 1);
+
+      // Module C2: Pure optical α Castor (#7EEBFF) × β Pollux (#FFC857) wide soft halo & cinema anamorphic flare
+      if ((st.id === 'alpha' || st.id === 'beta') && twinResonance > 0.01) {
+        const breathNorm = clamp(twinBreath, 0, 1.15);
+        const haloAlpha = 0.16 * twinResonance * (0.70 + 0.30 * Math.min(1, breathNorm)) * starReveal;
+        const haloR = coreR * 13.5;
+        const hg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, haloR);
+        hg.addColorStop(0.0, rgba(st.col, haloAlpha));
+        hg.addColorStop(0.38, rgba(st.col, haloAlpha * 0.50));
+        hg.addColorStop(0.72, rgba(st.col, haloAlpha * 0.15));
+        hg.addColorStop(1.0, rgba(st.col, 0));
+        ctx.fillStyle = hg;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, haloR, 0, TAU);
+        ctx.fill();
+
+        const anamorphicLen = spikeLen * (1.45 + 0.45 * twinBreath) * twinResonance;
+        const anamorphicThick = clamp(coreR * 0.24, 0.85, 2.1);
+        const anamorphicAlpha = clamp(lerp(0.38, 0.62, Math.min(1, breathNorm)) * twinResonance * starReveal, 0, 0.66);
+        drawAnamorphicFlare(ctx, p.x, p.y, anamorphicLen, anamorphicThick, st.col, anamorphicAlpha);
+      }
+
+      drawOpticalCrossStar(ctx, p.x, p.y, coreR * twinkleScale * 0.92, spikeLen, st.col, starAlpha);
+
+      // Subtle real-astronomy optical multiplicity shimmer inside α Castor (sextuple star system — zero lines!)
+      if (st.sextuple && p.s > 1.35 && starReveal > 0.25) {
+        const subVis = smoothstep(1.35, 2.4, p.s) * starReveal;
+        const orbAng = t * 0.85;
+        const sep = 6.5 * p.s * 0.48;
+        stampGlow(
+          ctx,
+          p.x + Math.cos(orbAng) * sep,
+          p.y + Math.sin(orbAng) * sep * 0.65,
+          coreR * 0.85,
+          '#D8F6FF',
+          0.52 * subVis,
+          false
+        );
+        stampGlow(
+          ctx,
+          p.x - Math.cos(orbAng) * sep * 1.45,
+          p.y - Math.sin(orbAng) * sep * 0.95,
+          coreR * 0.55,
+          '#FF6AA8',
+          0.38 * subVis,
+          false
+        );
+      }
+    }
+
+    ctx.restore();
   }
 
-  ctx.restore();
+  // ============================================================================================
+  // MODULE D2: PRE-SWEEP 0 LEFT SCANNED LIDAR POINT CLOUD + LEADING-EDGE SAMPLING PULSES (`146.737–147.660s`)
+  // ============================================================================================
+  if (inPreSweep) {
+    const invDecaySpan = 1 / (w * 0.85);
 
-  // 5. Final crisp fade into obsidian `#020308` blackout (`147.06–147.62s`) for LiDAR handoff
-  if (blackoutFade > 0.005) {
     ctx.save();
-    ctx.fillStyle = `rgba(2, 3, 8, ${blackoutFade.toFixed(3)})`;
-    ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Scanned Regional Stars -> cool-cyan uncalibrated LiDAR points
+    for (let i = 0; i < projectedRegional.length; i++) {
+      const { idx, p } = projectedRegional[i];
+      const dxBeam = p.x - beam0X;
+      if (Math.abs(dxBeam) <= 22) {
+        const hit = 1 - Math.abs(dxBeam) / 22;
+        drawLaserHitPulse(ctx, p.x, p.y, hit, 9.0, false);
+      }
+      if (p.x >= beam0X) continue;
+
+      const trailAge = clamp((beam0X - p.x) * invDecaySpan, 0, 1);
+      const decay = Math.pow(1 - trailAge, 1.45) * tailEndFade;
+      if (decay <= 0.015) continue;
+
+      const scX = (hash1D(idx * 37 + 5, 2953) - 0.5) * 2 * lerp(3.5, 11.5, hash1D(idx * 41 + 7, 2957));
+      const scY = (hash1D(idx * 43 + 11, 2963) - 0.5) * 2 * lerp(3.5, 10.0, hash1D(idx * 47 + 13, 2969));
+      const lx = p.x + scX;
+      const ly = p.y + scY;
+
+      ctx.fillStyle = rgba('#40F4FF', clamp(0.78 * decay, 0, 1));
+      ctx.fillRect(lx - 1.4, ly - 1.4, 2.8, 2.8);
+      ctx.fillStyle = rgba('#B8FCFF', clamp(0.90 * decay, 0, 1));
+      ctx.fillRect(lx - 0.75, ly - 0.75, 1.5, 1.5);
+
+      // 2 faint uncalibrated scatter micro-points
+      for (let k = 0; k < 2; k++) {
+        const ox = (hash1D(idx * 53 + k * 17, 2971) - 0.5) * 22;
+        const oy = (hash1D(idx * 59 + k * 19, 2999) - 0.5) * 18;
+        ctx.fillStyle = rgba('#40F4FF', clamp(0.42 * decay, 0, 1));
+        ctx.fillRect(lx + ox - 0.9, ly + oy - 0.9, 1.8, 1.8);
+      }
+    }
+
+    // Scanned 16 Gemini Stars -> stripped of warmth & flares, collapsed into `#40F4FF` / `#B8FCFF` 3D LiDAR point clusters
+    for (let i = 0; i < projectedStars.length; i++) {
+      const { st, p } = projectedStars[i];
+      if (p.x < -80 || p.x > w + 80 || p.y < -80 || p.y > h + 80) continue;
+
+      const dxBeam = p.x - beam0X;
+      if (Math.abs(dxBeam) <= 22) {
+        const hit = 1 - Math.abs(dxBeam) / 22;
+        drawLaserHitPulse(ctx, p.x, p.y, hit, st.hero ? 14.0 : 9.5, st.hero);
+      }
+      if (p.x >= beam0X) continue;
+
+      const trailAge = clamp((beam0X - p.x) * invDecaySpan, 0, 1);
+      const decay = Math.pow(1 - trailAge, 1.45) * tailEndFade;
+      if (decay <= 0.015) continue;
+
+      // Uncalibrated range-registration scatter (±3px ~ ±14px, matching lidarScanner.js Phase 1 CAL_UNSYNC)
+      const scMagX = lerp(3.0, 14.0, hash1D(st.idx * 23 + 3, 3001));
+      const scMagY = lerp(3.0, 12.0, hash1D(st.idx * 29 + 5, 3011));
+      const scX = (hash1D(st.idx * 31 + 7, 3019) - 0.5) * 2 * scMagX;
+      const scY = (hash1D(st.idx * 37 + 11, 3023) - 0.5) * 2 * scMagY;
+      const lx = p.x + scX;
+      const ly = p.y + scY;
+
+      // Primary LiDAR return node (compact cyan halo + sharp bright `#B8FCFF` core, ZERO diffraction spikes)
+      const coreSz = st.hero ? 3.8 : 2.6;
+      stampGlow(ctx, lx, ly, st.hero ? 11.5 : 7.5, '#40F4FF', clamp(0.62 * decay, 0, 1), false);
+      ctx.fillStyle = rgba('#40F4FF', clamp(0.88 * decay, 0, 1));
+      ctx.fillRect(lx - coreSz * 0.5, ly - coreSz * 0.5, coreSz, coreSz);
+      ctx.fillStyle = rgba('#B8FCFF', clamp(0.96 * decay, 0, 1));
+      ctx.fillRect(lx - coreSz * 0.28, ly - coreSz * 0.28, coreSz * 0.56, coreSz * 0.56);
+
+      // 4–6 deterministic cool-cyan point-cloud scatter sub-points around each sampled star
+      const subCount = st.hero ? 6 : 4;
+      for (let k = 0; k < subCount; k++) {
+        const ang = hash1D(st.idx * 67 + k * 13 + 1, 3037) * TAU;
+        const rad = lerp(5.0, st.hero ? 24.0 : 16.0, hash1D(st.idx * 71 + k * 17 + 3, 3041));
+        const sx = lx + Math.cos(ang) * rad;
+        const sy = ly + Math.sin(ang) * rad * 0.82;
+        const sz = lerp(1.5, st.hero ? 2.6 : 2.1, hash1D(st.idx * 73 + k * 19 + 5, 3049));
+        const subA = clamp(lerp(0.38, 0.82, hash1D(st.idx * 79 + k * 23 + 7, 3061)) * decay, 0, 1);
+        ctx.fillStyle = k === 0 ? rgba('#B8FCFF', subA) : rgba('#40F4FF', subA);
+        ctx.fillRect(sx - sz * 0.5, sy - sz * 0.5, sz, sz);
+      }
+    }
+
     ctx.restore();
+
+    // Pre-Sweep 0 Cool-Cyan Laser Beam Optics (strictly ZERO HUD/text until 147.66s!)
+    drawPreSweepLaserOptics(ctx, w, h, beam0X, 0.90);
   }
 }

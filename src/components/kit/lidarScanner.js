@@ -2070,7 +2070,7 @@ export function renderLidarExecutionScene(ctx, state) {
   const cloud3 = compileLidarCloud(assets?.lidar_room_3);
   const cloudKnockedEmpty = compileKnockedEmptyCloud(cloud2, cloud3);
 
-  const introAlpha = smoothstep(LIDAR_START_T, LIDAR_START_T + 0.14, t);
+  const introAlpha = smoothstep(LIDAR_START_T, LIDAR_START_T + 0.05, t);
 
   // ============================================================================================
   // PHASE 1 (147.66s – 151.352s, Sweeps 1–4): Scrambled & Unreadable Void Cloud + Flash #1
