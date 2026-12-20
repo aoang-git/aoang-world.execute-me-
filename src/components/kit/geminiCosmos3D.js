@@ -28,8 +28,13 @@ import {
 import { drawStarSpark, stampGlow } from '../opticalDarkroom.js';
 
 export const GEMINI_COSMOS_START_T = 131.35;
-export const GEMINI_COSMOS_PULL_T = 133.18;
+export const GEMINI_COSMOS_PULL_T = 133.70; // Exact 133.70s Solo bass downbeat (f=8022), after 0.55s full-cosmos hold!
 export const GEMINI_COSMOS_END_T = 147.66;
+
+function smootherstep(edge0, edge1, x) {
+  const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+  return t * t * t * (t * (t * 6 - 15) + 10);
+}
 
 const PRE_SWEEP_DUR = (60 / 130.0) * 2; // 0.923077s (exact 2-beat lockstep matching lidarScanner.js SLOW_SWEEP_DUR)
 const PRE_SWEEP_START_T = GEMINI_COSMOS_END_T - PRE_SWEEP_DUR; // 146.736923s
@@ -215,11 +220,13 @@ const SKY_STARS = Array.from({ length: SKY_STAR_COUNT }, (_, i) => {
 });
 
 /**
- * V8.1 C¹ Continuous 3-Axis Cosmic Arc & Two-Stage Push-In Camera Curve (`131.35s – 147.66s`):
- *   1. 131.35–133.18s: Stationary hold on `μ Tejat` dead-center (0px Match Cut preserved)
- *   2. 133.18–142.30s: Interstellar-style 3-axis arc (`yaw 73°→0°` u^0.78 front-loaded glide,
- *      `-18.5°` dive / `+3.2°` crest pitch arc, `-11.5°` weightless banking roll, two-stage pullback
- *      `210→~420→~695→620`, wide-to-standard focal settle `fovScale 1.0→0.88→1.0`)
+ * V8.2 C² Continuous Staggered-Inertia 3-Axis Cosmic Arc & Two-Stage Push-In Camera Curve (`131.35s – 147.66s`):
+ *   1. 131.35–133.70s: Stationary hold on `μ Tejat` dead-center (0px Match Cut preserved; cosmos & stars finish
+ *      blooming by `133.15s`, giving a serene `0.55s` still-starfield contemplation before launch)
+ *   2. 133.70–142.30s: True C² quintic (`smootherstep`, zero initial velocity AND zero initial acceleration!)
+ *      staggered-inertia launch on the `133.70s` Solo downbeat: `dist` gently initiates backward drift first,
+ *      followed smoothly by `yaw` (`73°→0°`), `-18.5°/+3.2°` pitch dive-and-crest, `-11.5°` weightless banking
+ *      roll, two-stage pullback (`210→~420→~695→620`), and wide-to-standard focal settle (`fovScale 1.0→0.88→1.0`)
  *   3. 142.30–144.00s: Classic Gemini framing hold with gentle inertial drift (`dist 620→608`, V8.0 locked)
  *   4. 144.00–147.66s: Stage-2 gravitational push-in (`dist 608→510`), `+3.2°` roll, `fovScale 1.0→1.08` (V8.0 locked)
  */
@@ -237,55 +244,59 @@ function computeCosmosCamera(t) {
     };
   }
 
-  const u = clamp((t - GEMINI_COSMOS_PULL_T) / (142.30 - GEMINI_COSMOS_PULL_T), 0, 1);
+  const lockT = 142.30;
 
-  // Smooth focus glide from μ Tejat -> constellation centroid (0, 0, 0), locked cleanly before 142.30s
-  const kFocus = smoothstep(GEMINI_COSMOS_PULL_T, 141.90, t);
+  // Staggered C² inertia launch: focus, yaw, and 3D dive/roll spool up smoothly just behind initial dist drift
+  const kFocus = smootherstep(GEMINI_COSMOS_PULL_T + 0.15, 141.95, t);
   const fx = lerp(MU_STAR.x, 0, kFocus);
   const fy = lerp(MU_STAR.y, 0, kFocus);
   const fz = lerp(MU_STAR.z, 0, kFocus);
 
-  // Module A.1: Front-loaded gliding orbital yaw (73.0° -> 0.0°, C¹ continuous at u=0 and u=1)
-  const kYaw = smoothstep(0.0, 1.0, Math.pow(u, 0.78));
+  // C² quintic yaw glide (73.0° -> 0.0°): strictly zero initial velocity AND zero initial acceleration
+  const uYaw = clamp((t - (GEMINI_COSMOS_PULL_T + 0.10)) / (lockT - (GEMINI_COSMOS_PULL_T + 0.10)), 0, 1);
+  const kYawBase = smootherstep(0.0, 1.0, uYaw);
+  const kYaw = kYawBase + 0.14 * kYawBase * (1 - kYawBase) * smootherstep(0.05, 0.55, uYaw);
   const yaw = lerp(73.0, 0.0, kYaw) * DEG;
 
-  // Module A.2: 3D dive-and-crest pitch arc (dips to ~-16.5° around 136.5s, crests gently ~140.2s, locks 0° at 142.30s)
-  const diveBell = Math.pow(Math.sin(Math.PI * Math.pow(u, 0.82)), 1.65);
-  const crestBell = Math.pow(Math.sin(Math.PI * smoothstep(0.52, 1.0, u)), 2.0);
-  const pitch = lerp(0.055, 0.0, smoothstep(0.0, 1.0, u)) - 18.5 * DEG * diveBell + 3.2 * DEG * crestBell;
+  // C² 3D dive-and-crest pitch arc (peaks ~-16.8° around 138.0s, gentle crest ~140.6s, locks 0° cleanly at 142.30s)
+  const uArc = clamp((t - (GEMINI_COSMOS_PULL_T + 0.15)) / (lockT - (GEMINI_COSMOS_PULL_T + 0.15)), 0, 1);
+  const uArcS = smootherstep(0.0, 1.0, uArc);
+  const diveBell = Math.pow(Math.sin(Math.PI * uArcS), 1.45);
+  const crestBell = Math.pow(Math.sin(Math.PI * smootherstep(0.55, 1.0, uArc)), 2.0);
+  const pitch = lerp(0.055, 0.0, uArcS) - 18.5 * DEG * diveBell + 3.2 * DEG * crestBell;
 
   // V8.0 locked Stage-2 push-in envelope (`143.80s -> 147.66s`)
   const pushPhase = smoothstep(143.80, GEMINI_COSMOS_END_T, t);
 
-  // Module A.3: Weightless banking roll (-11.5° peak during mid-arc, strictly 0 at u=0 & u=1 -> seamless V8.0 +3.2° push roll)
-  const orbitRoll = -11.5 * DEG * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.86)), 1.75);
+  // C² weightless banking roll (-11.5° peak during mid-arc, strictly 0 at ends -> seamless V8.0 +3.2° push roll)
+  const orbitRoll = -11.5 * DEG * Math.pow(Math.sin(Math.PI * uArcS), 1.55);
   const roll = orbitRoll + pushPhase * 3.2 * DEG;
 
-  // Module A.4: Two-stage distance rhythm: 210 -> ~420 (136.6s flyby) -> ~695 (140.4s open) -> 620 (142.3s) -> V8.0 locked 510
-  const nearGlide = smoothstep(GEMINI_COSMOS_PULL_T, 137.10, t) * 210;
-  const grandOpen = smoothstep(136.20, 140.45, t) * 275;
-  const settleBack = smoothstep(140.10, 142.50, t) * 75;
+  // C² two-stage distance rhythm: 210 -> ~420 (flyby) -> ~695 (140.4s open) -> 620 (142.3s) -> V8.0 locked 510
+  const nearGlide = smootherstep(GEMINI_COSMOS_PULL_T, 137.45, t) * 210;
+  const grandOpen = smootherstep(136.45, 140.55, t) * 275;
+  const settleBack = smootherstep(140.15, 142.50, t) * 75;
   const holdDrift = smoothstep(141.90, 144.30, t) * 12;
   const pushIn = pushPhase * 98;
   const dist = 210 + nearGlide + grandOpen - settleBack - holdDrift - pushIn;
 
-  // Module A.4: Wide-angle mid-arc expansion (fovScale 1.0 -> 0.88) -> focal settle back to 1.0 at 142.30s -> V8.0 1.08
-  const wideDip = Math.pow(Math.sin(Math.PI * Math.pow(u, 0.85)), 1.7);
+  // Wide-angle mid-arc expansion (fovScale 1.0 -> 0.88) -> focal settle back to 1.0 at 142.30s -> V8.0 1.08
+  const wideDip = Math.pow(Math.sin(Math.PI * uArcS), 1.5);
   const fovScale = 1.0 - 0.12 * wideDip + pushPhase * 0.08;
 
   return { fx, fy, fz, yaw, pitch, roll, dist, fovScale };
 }
 
 // Module B1: Exact one-time world-space back-projection of the foreground close-pass star (`FLYBY_PASS_STAR`, `#9BEBFF`)
-// Guarantees exact composition at t=136.45s: zCam=92, lower-right golden edge (cx + 0.30*w, cy + 0.16*h)
+// Guarantees exact composition at t=137.25s: zCam=92, lower-right golden edge (cx + 0.29*w, cy + 0.18*h)
 const FLYBY_PASS_STAR = (() => {
   const refW = 1920;
   const refH = 1080;
-  const c0 = computeCosmosCamera(136.45);
+  const c0 = computeCosmosCamera(137.25);
   const fov0 = Math.min(refW, refH) * 1.15 * c0.fovScale;
   const zCam0 = 92;
-  const xr0 = (0.30 * refW * zCam0) / fov0;
-  const yr0 = (0.16 * refH * zCam0) / fov0;
+  const xr0 = (0.29 * refW * zCam0) / fov0;
+  const yr0 = (0.18 * refH * zCam0) / fov0;
 
   const cosR = Math.cos(c0.roll);
   const sinR = Math.sin(c0.roll);
@@ -684,9 +695,10 @@ export function renderGeminiCosmosScene(ctx, state) {
 
   // Exact complementary linear crossfade in from `serverCorridorGL.js` across `131.35–131.65s`
   const openerIn = clamp((t - 131.35) / 0.30, 0, 1);
-  // Deep-space cosmos & other Gemini stars bloom gently as the hold transitions into the pullback
-  const cosmosReveal = smoothstep(132.20, 133.75, t);
-  const othersReveal = smoothstep(132.60, 133.85, t);
+  // Deep-space cosmos & other Gemini stars bloom on the 132.30s vocal/piano swell, reaching 100% by 133.15s
+  // so viewers enjoy a serene 0.55s still-starfield contemplation (`133.15–133.70s`) before C² weightless launch!
+  const cosmosReveal = smoothstep(131.95, 132.95, t);
+  const othersReveal = smoothstep(132.25, 133.15, t);
 
   const cam = computeCosmosCamera(t);
   const fov = Math.min(w, h) * 1.15 * cam.fovScale;
@@ -767,8 +779,8 @@ export function renderGeminiCosmosScene(ctx, state) {
       }
     }
 
-    // 2B. Stationary magenta star hold micro-dust motes (`131.35–133.45s`, matches 6A handoff seamlessly)
-    const holdMoteAlpha = openerIn * (1 - smoothstep(132.85, 133.75, t));
+    // 2B. Stationary magenta star hold micro-dust motes (`131.35–134.35s`, matches 6A handoff seamlessly)
+    const holdMoteAlpha = openerIn * (1 - smoothstep(133.25, 134.35, t));
     if (holdMoteAlpha > 0.01) {
       const moteCount = 68;
       for (let i = 0; i < moteCount; i++) {
@@ -793,8 +805,8 @@ export function renderGeminiCosmosScene(ctx, state) {
       }
     }
 
-    // 2C. Module A2: 40 Shallow-DOF 3D Foreground Bokeh Dust Motes (`133.18–146.74s`, clipped cleanly in Pre-Sweep 0)
-    const dustReveal = smoothstep(GEMINI_COSMOS_PULL_T, 134.35, t);
+    // 2C. Module A2: 40 Shallow-DOF 3D Foreground Bokeh Dust Motes (`133.70–146.74s`, clipped cleanly in Pre-Sweep 0)
+    const dustReveal = smoothstep(GEMINI_COSMOS_PULL_T, 135.00, t);
     if (dustReveal > 0.005) {
       for (let i = 0; i < FOREGROUND_DUST.length; i++) {
         const fd = FOREGROUND_DUST[i];
@@ -829,8 +841,8 @@ export function renderGeminiCosmosScene(ctx, state) {
       stampGlow(ctx, p.x, p.y, rad * 0.9, PALETTE.silverWhite, regA * 0.85, false);
     }
 
-    // 3B. Module B2: Soft Interstellar-Style Foreground Close-Pass Star (`FLYBY_PASS_STAR`, `#9BEBFF`, ~135.4–137.8s)
-    const flybyReveal = smoothstep(133.40, 134.80, t);
+    // 3B. Module B2: Soft Interstellar-Style Foreground Close-Pass Star (`FLYBY_PASS_STAR`, `#9BEBFF`, ~136.6–138.4s)
+    const flybyReveal = smoothstep(134.20, 135.60, t);
     if (flybyReveal > 0.005) {
       const fp = projectPoint(FLYBY_PASS_STAR.x, FLYBY_PASS_STAR.y, FLYBY_PASS_STAR.z, cam, cx, cy, fov);
       if (fp && fp.x >= -260 && fp.x <= w + 260 && fp.y >= -180 && fp.y <= h + 180) {
@@ -878,7 +890,7 @@ export function renderGeminiCosmosScene(ctx, state) {
     }
 
     // 4. The 16 Real J2000 3D Gemini Stars — ZERO labels, ZERO lines, Pure Optical Twin Resonance!
-    const muHoldBlend = 1 - easeInOutCubic(smoothstep(133.15, 134.35, t));
+    const muHoldBlend = 1 - easeInOutCubic(smoothstep(133.30, 134.85, t));
     // Module B2: Late solo rhythmic breathing build (`143.50–146.74s`)
     const soloBuild = smoothstep(143.50, 146.60, t);
     const globalRhythm = beatPulse * (0.36 + 0.24 * soloBuild) + bassDrive * (0.24 + 0.18 * soloBuild);
