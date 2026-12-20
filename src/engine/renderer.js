@@ -161,6 +161,7 @@ export class DeterministicRenderer {
       actProgress,
       lyric,
       audioWaveform: this.audioWaveform,
+      audioFeatures: this.audioFeatures,
       assets: this.extractedAssets,
     });
 
