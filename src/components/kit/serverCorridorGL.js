@@ -41,10 +41,10 @@ export const CORRIDOR_END_T = 131.68;
 const DEG = Math.PI / 180;
 const BASE_VELOCITY = 54.0;
 
-// V7.2 Monumental architectural corridor geometry (matches reference `corridorWidth ~ 9.4`, grows to `wallHalfHeight = 23.5m`!)
-const CORRIDOR_WIDTH = 9.4;
-const WALL_HALF_HEIGHT = 12.2; // Base half-height; smoothly towers to 23.5m during final spiral crush!
-const WALL_SPLAY_DEG = 0.5;
+// V7.3 Monumental architectural corridor geometry (matches reference `corridorWidth = 9.8m`, `wallHalfHeight -> 23.5m`, `splay -> 0.0°`)
+const CORRIDOR_WIDTH = 9.8;
+const WALL_HALF_HEIGHT = 12.2; // Base half-height; smoothly towers to exact 23.5m during final spiral dive!
+const WALL_SPLAY_DEG = 1.0;
 const BASE_FOV = 62.0;
 
 const CORRIDOR_DEPTH = 264.0;
@@ -223,15 +223,20 @@ function computeWallMatrices(halfWidth, splayDeg, centerZ) {
 // ============================================================================
 
 /**
- * V7.2 Strictly monotonic accelerating velocity curve (`dv/dt > 0` EVERYWHERE, ZERO deceleration!):
- *   - Act 1 Wall-Skim (`0.00–5.20s`): readable `0.55×` entry -> `1.05×` close skim -> `1.42×` smooth whip-to-center
- *   - Act 2 Dolly Zoom (`5.20–8.20s`): visibly accelerates `1.42× -> 1.95×` (NEVER feels like slowing down!)
- *   - Act 3 Single-Turn Spiral Crush (`8.20–12.45s`): relentless acceleration `1.95× -> 3.35×` right through `uExitZ`!
+ * V7.3 Strictly monotonic accelerating velocity curve (`dv/dt > 0` EVERYWHERE, ZERO perceived slowdown!):
+ *   - Act 1 Wall-Skim (`0.00–4.50s`): calm `0.55×` entry -> `1.05×` skim -> strong `1.85×` return-to-center boost
+ *     (actively compensates for leaving the close wall so perceived optical flow NEVER dips!)
+ *   - Act 2 Earlier Dolly Zoom (`4.50–7.60s`): surges `1.85× -> 2.85×`
+ *   - Act 3 Single-Turn Spiral (`7.60–12.45s`): climbs `2.85× -> 3.85×` right through `uExitZ`!
  */
 function evaluateCorridorVelocityMul(lt) {
-  const u = clamp(lt, 0, 14.0) / 12.45;
-  // Analytic C∞ strictly increasing polynomial: 0.55 @ 0s, 1.42 @ 5.2s, 1.95 @ 8.2s, 3.35 @ 12.45s
-  return 0.55 + 1.80 * u + 0.10 * u * u + 0.90 * u * u * u * u;
+  const t = clamp(lt, 0, 14.0);
+  const v0 = 0.55;
+  const p1 = smoothstep(0.0, 2.80, t) * 0.50;              // 0.55 -> 1.05 readable wall-skim
+  const p2 = smoothstep(2.40, 5.20, t) * 0.95;             // strong boost through return-to-center & zoom start!
+  const p3 = smoothstep(4.50, 8.20, t) * 0.95;             // exhilarated Dolly Zoom acceleration
+  const p4 = smoothstep(7.60, 12.45, t) * 0.90;            // relentless spiral dive -> 3.85x exit!
+  return v0 + p1 + p2 + p3 + p4;
 }
 
 /**
@@ -253,16 +258,16 @@ const CORRIDOR_EXIT_LT = 12.45;
 const HALL_EXIT_COORD = -integrateTravelDistance(CORRIDOR_EXIT_LT) + NEAR_WRAP_Z;
 
 /**
- * Pure deterministic V7.2 Balanced 3-Act Choreography (`lt = t - 118.36`):
- *   - Act 1 (`0.00–5.20s`): Calm entry -> generous close left-wall skim -> signature reference `wallSkim` return-to-center!
- *   - Act 2 (`5.20–8.20s`): Cleanly separated Hitchcock Dolly Zoom surge (`62° -> 50° -> 84°`) with continuous acceleration!
- *   - Act 3 (`8.20–12.45s`): Cleanly separated Single-Turn 360° Spiral Dive (`barrelRoll`) + monotonic crush
- *     (`wallHalfHeight: 12.2m -> 23.5m`, `corridorHalfW: 9.4m -> 4.6m`, `wallSplay: +0.5° -> -2.0°`) held to `uExitZ`!
+ * Pure deterministic V7.3 Balanced 3-Act Choreography (`lt = t - 118.36`):
+ *   - Act 1 (`0.00–4.50s`): Calm entry -> generous close left-wall skim -> reference `wallSkim` return-to-center with strong velocity boost!
+ *   - Act 2 (`4.50–7.60s`): Earlier independent Hitchcock Dolly Zoom (`62° -> 52° -> 86°`) with zero slowdown!
+ *   - Act 3 (`7.60–12.45s`): Independent Single-Turn 360° Spiral Dive (`barrelRoll`) rising smoothly to exact reference
+ *     `wallHalfHeight = 23.5m` with natural `corridorHalfW: 9.8m -> 7.8m` & `wallSplay: +1.0° -> 0.0°` (NOT over-pinched!)
  */
 function evaluateCorridorChoreography(lt, beat) {
   const bassDrive = beat?.bass ?? beat?.pulse ?? 0;
   const beatPulse = beat?.pulse ?? 0;
-  const safeMaxX = CORRIDOR_WIDTH - 2.2; // 7.2
+  const safeMaxX = CORRIDOR_WIDTH - 2.2; // 7.6
 
   let posX = 0;
   let posY = 0;
@@ -272,17 +277,14 @@ function evaluateCorridorChoreography(lt, beat) {
   let fov = BASE_FOV;
   let fovRateNorm = 0;
 
-  if (lt < 5.20) {
-    // --- ACT 1 (`0.00–5.20s`): Calm Entry -> Generous Left Wall-Skim -> Reference-Style Comfortable Return-to-Center ---
-    const p = clamp(lt / 5.20, 0, 1);
-    // Smooth entry from `-0.90m` (matching 5C handoff) into close left-wall hug (`0.00–0.24`),
-    // generous readable wall-skim (`0.24–0.60`), then reference `wallSkim` smooth return with gentle right overshoot (`0.60–1.00`)!
+  if (lt < 4.50) {
+    // --- ACT 1 (`0.00–4.50s`): Calm Entry -> Generous Left Wall-Skim -> Reference-Style Comfortable Return-to-Center ---
+    const p = clamp(lt / 4.50, 0, 1);
     const enterWall = smoothstep(0.0, 0.28, p);
     const leaveWall = 1.0 - smoothstep(0.52, 0.84, p);
     const hugFactor = enterWall * leaveWall;
     const entryCarry = (1.0 - enterWall);
 
-    // Signature comfortable return-to-center overshoot & counter-bank roll from reference `choreography.ts`!
     const overshoot = Math.sin(smoothstep(0.62, 1.0, p) * Math.PI) * 0.14;
     posX = -0.90 * entryCarry - safeMaxX * 0.84 * hugFactor + safeMaxX * overshoot;
     posY = Math.sin(p * Math.PI * 2.0) * 0.85 * Math.sin(p * Math.PI);
@@ -292,61 +294,60 @@ function evaluateCorridorChoreography(lt, beat) {
     roll =
       (-1.5 * entryCarry - 14.5 * hugFactor + 7.5 * Math.sin(smoothstep(0.62, 1.0, p) * Math.PI)) * DEG;
 
-    const whipEnv = Math.sin(smoothstep(0.52, 0.94, p) * Math.PI);
-    fov = BASE_FOV + 4.5 * whipEnv;
-    fovRateNorm = whipEnv * 0.30;
-  } else if (lt < 8.20) {
-    // --- ACT 2 (`5.20–8.20s`): Independent Hitchcock Dolly Zoom Surge (NO overlap with spiral, moderate contrast!) ---
-    const p = clamp((lt - 5.20) / 3.00, 0, 1);
-    if (p < 0.36) {
-      // Unhurried telephoto compression (`62° -> 50°`) while velocity keeps climbing!
-      const u = easeInOutCubic(p / 0.36);
-      fov = lerp(BASE_FOV, 50.0, u);
-      fovRateNorm = Math.sin((p / 0.36) * Math.PI) * 0.35;
+    const whipEnv = Math.sin(smoothstep(0.52, 0.96, p) * Math.PI);
+    fov = BASE_FOV + 4.0 * whipEnv;
+    fovRateNorm = whipEnv * 0.35;
+  } else if (lt < 7.60) {
+    // --- ACT 2 (`4.50–7.60s`): Earlier Independent Hitchcock Dolly Zoom Surge (crisp 0.75s draw -> 2.35s wide slingshot!) ---
+    const p = clamp((lt - 4.50) / 3.10, 0, 1);
+    if (p < 0.24) {
+      // Crisp 0.75s telephoto tension (`62° -> 52°`) while velocity surges strongly!
+      const u = easeInOutCubic(p / 0.24);
+      fov = lerp(BASE_FOV, 52.0, u);
+      fovRateNorm = Math.sin((p / 0.24) * Math.PI) * 0.40;
     } else {
-      // Smooth wide-angle Hitchcock release (`50° -> 84°`) visibly amplifying the forward acceleration!
-      const u = easeInOutCubic((p - 0.36) / 0.64);
-      fov = lerp(50.0, 84.0, u);
-      fovRateNorm = Math.sin(((p - 0.36) / 0.64) * Math.PI) * 0.72;
+      // Smooth wide-angle Hitchcock acceleration (`52° -> 86°`) amplifying the forward rush!
+      const u = easeInOutCubic((p - 0.24) / 0.76);
+      fov = lerp(52.0, 86.0, u);
+      fovRateNorm = Math.sin(((p - 0.24) / 0.76) * Math.PI) * 0.78;
     }
     roll = 2.4 * DEG * Math.sin(p * Math.PI * 2.0) * Math.sin(p * Math.PI);
   } else {
-    // --- ACT 3 (`8.20–13.15s`): Independent Single-Turn 360° Spiral Dive (`barrelRoll`) + Monotonic 23.5m Crush! ---
-    const pRoll = clamp((lt - 8.20) / 4.05, 0, 1);
-    // Exact single full-turn `0° -> 360°` zero-gravity spiral dive (`choreography.ts:barrelRoll`)!
+    // --- ACT 3 (`7.60–13.15s`): Independent Single-Turn 360° Spiral Dive (`barrelRoll`) + 23.5m Towering Walls! ---
+    const pRoll = clamp((lt - 7.60) / 4.65, 0, 1);
     roll = easeInOutCubic(pRoll) * Math.PI * 2.0;
 
     const exitRelease = 1.0 - smoothstep(12.25, 12.60, lt);
     const orbitEnv = Math.sin(pRoll * Math.PI) * exitRelease;
-    const orbitRadius = 1.25;
+    const orbitRadius = 1.35;
     posX = Math.sin(roll) * orbitRadius * orbitEnv;
     posY = (Math.cos(roll) - 1.0) * orbitRadius * 0.55 * orbitEnv;
 
     const exitSettle = smoothstep(12.45, 13.10, lt);
-    const diveFov = lerp(84.0, 92.0, Math.sin(pRoll * Math.PI) * 0.6 + pRoll * 0.4);
+    const diveFov = lerp(86.0, 74.0, easeInOutCubic(pRoll)); // settles closer to reference 62°–74° majestic perspective!
     fov = lerp(diveFov, 58.0, exitSettle);
-    fovRateNorm = smoothstep(8.20, 11.80, lt) * (1 - exitSettle) * 0.55;
+    fovRateNorm = smoothstep(7.60, 11.80, lt) * (1 - exitSettle) * 0.55;
     pitch = 0.0; // Analytical star lock -> 0.0px alignment at any roll!
   }
 
-  // Monotonic Continuous Crush during Act 3 (`8.20s -> 12.10s`, NEVER rebounds until physical `uExitZ` breakout!):
-  //   - `wallHalfHeight`: smoothly rises from `12.2m` -> exact `23.5m` (matches user's reference screenshot!)
-  //   - `corridorHalfW`: narrows steadily `9.4m -> 4.6m` (intense closing-in pressure!)
-  //   - `wallSplayDeg`: presses inward `+0.5° -> -2.0°`
-  const crushP = easeInOutCubic(smoothstep(8.20, 12.10, lt));
+  // Monotonic Towering & Gentle Narrowing during Act 3 (`7.60s -> 12.10s`, matches reference `23.5m` cathedral scale!):
+  //   - `wallHalfHeight`: smoothly rises from `12.2m` -> exact `23.5m`
+  //   - `corridorHalfW`: gently tightens `9.8m -> 7.8m` (preserves epic cathedral width, NEVER over-pinched!)
+  //   - `wallSplayDeg`: eases `+1.0° -> 0.0°` (matches reference `0.0°` clean perspective!)
+  const crushP = easeInOutCubic(smoothstep(7.60, 12.10, lt));
   const wallHalfHeight = lerp(WALL_HALF_HEIGHT, 23.5, crushP);
-  const corridorHalfW = lerp(CORRIDOR_WIDTH, 4.6, crushP);
-  const wallSplayDeg = lerp(WALL_SPLAY_DEG, -2.0, crushP);
+  const corridorHalfW = lerp(CORRIDOR_WIDTH, 7.8, crushP);
+  const wallSplayDeg = lerp(WALL_SPLAY_DEG, 0.0, crushP);
 
   // Strictly monotonic accelerating velocity & coupled streaks/aberration
   const velMul = evaluateCorridorVelocityMul(lt);
-  const speedNorm = clamp((velMul - 0.55) / 2.6, 0, 1.45);
-  const boost = clamp((velMul - 1.50) / 1.85, 0, 1.0);
+  const speedNorm = clamp((velMul - 0.55) / 3.0, 0, 1.5);
+  const boost = clamp((velMul - 1.85) / 2.0, 0, 1.0);
   const inCorridor = 1 - smoothstep(12.35, 12.65, lt);
 
-  const streakBoost = (0.18 + speedNorm * 0.85 + fovRateNorm * 0.42) * inCorridor;
+  const streakBoost = (0.18 + speedNorm * 0.88 + fovRateNorm * 0.45) * inCorridor;
   const aberration = lerp(0.0003, 0.0014 + speedNorm * 0.0026 + fovRateNorm * 0.0022, inCorridor);
-  const shake = (0.005 + speedNorm * 0.014 + crushP * 0.008) * inCorridor;
+  const shake = (0.005 + speedNorm * 0.014 + crushP * 0.006) * inCorridor;
 
   // Beacon Cross-Star Arc (Dim early -> Physical Approach -> Blaze -> Serene Match-Cut Lock):
   const earlyStage = smoothstep(0.0, 4.20, lt);
