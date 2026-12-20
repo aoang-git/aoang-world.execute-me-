@@ -73,10 +73,10 @@ const POWER_ON_START_T = 117.35;        // Stage 1 near-field 42U server wall ba
 const ISOLATION_PUNCH_START_T = 118.85; // V7.0: 0.75s earlier punch-through!
 const ISOLATION_PUNCH_END_T = 119.45;
 
-// Scene 6A exact V7.0 entry pose at t = 118.36s (shared invariant -> 0.0px handoff jump!)
-const ENTRY_6A_POS_X = -6.80;
-const ENTRY_6A_YAW_DEG = 12.5;
-const ENTRY_6A_ROLL_DEG = -10.0;
+// Scene 6A exact V7.1 C² entry pose at t = 118.36s (gentle near-center entry -> ZERO hard sideways drag!)
+const ENTRY_6A_POS_X = -1.20;
+const ENTRY_6A_YAW_DEG = 2.2;
+const ENTRY_6A_ROLL_DEG = -1.8;
 const ENTRY_6A_FOV_DEG = 62.0;
 
 // 6 Monumental Hong Kong Cantilevered Bent-Glass Neon Signs staggered deep along `-Z` (`-15.5m .. -81.5m`)
@@ -195,15 +195,14 @@ const CAMERA_BEATS = Object.freeze([
   { t: 116.62, posX: 0.00,  posY: -0.35, posZ: -84.2, yawDeg: 0.0,  pitchDeg: 1.4, rollDeg: 0.0,  fovDeg: 66.0 },
 ]);
 
-function whipSpringEase(u) {
+// V7.1 Pure monotonic easeOutQuart (ZERO underdamped overshoot -> completely eliminates sign rebound jitter!)
+function smoothApproachEase(u) {
   const x = clamp(u, 0, 1);
-  const base = 1 - Math.pow(1 - x, 4.2);
-  const overshoot = Math.sin(x * Math.PI * 1.45) * Math.exp(-x * 4.5) * 0.09;
-  return base + overshoot;
+  return 1 - Math.pow(1 - x, 4.0);
 }
 
 /**
- * Evaluate Scene 5C low-angle cantilevered canyon camera -> converges pixel-exact onto Scene 6A V7.0 entry at 118.36s!
+ * Evaluate Scene 5C low-angle cantilevered canyon camera -> converges smoothly onto Scene 6A V7.1 entry at 118.36s!
  */
 function computeIsolationCameraPose(t, lt) {
   let posX = 0;
@@ -224,10 +223,10 @@ function computeIsolationCameraPose(t, lt) {
     const dt = Math.max(0, t - cur.t);
     const nextT = idx < CAMERA_BEATS.length - 1 ? CAMERA_BEATS[idx + 1].t : ISOLATION_HIT_T;
     const segDur = Math.max(0.18, nextT - cur.t);
-    const transDur = idx === 7 ? 0.18 : 0.34;
+    const transDur = idx === 7 ? 0.22 : 0.42;
 
-    // Chase-light yaw/roll/lateral spring with slight underdamped overshoot
-    const wAngles = idx === 0 ? 1 : whipSpringEase(dt / transDur);
+    // Pure monotonic easeOutQuart arrival: zero reverse rebound jitter on Sign 3 (blue) or any other sign!
+    const wAngles = idx === 0 ? 1 : smoothApproachEase(dt / transDur);
     // Forward Z plunge uses easeOutExpo beat surge + continuous forward cruise so passed signs whip past lens!
     const zFrac = clamp(dt / segDur, 0, 1);
     const zPulse = idx === 0 ? 0 : easeOutExpo(clamp(dt / (idx === 7 ? 0.28 : 0.48), 0, 1)) * 0.68 + zFrac * 0.32;
@@ -240,34 +239,27 @@ function computeIsolationCameraPose(t, lt) {
     rollDeg = lerp(prev.rollDeg, cur.rollDeg, wAngles);
     fovDeg = lerp(prev.fovDeg, cur.fovDeg, wAngles);
 
-    // Subtle living camera breath (never dead-static!)
-    posY += Math.sin(lt * 1.6) * 0.055;
-    rollDeg += Math.sin(lt * 1.2) * 0.16;
-
-    // Final canyon acceleration & micro-voltage tremor just before Sign 6 clears at 116.92s
-    if (t >= 116.20 && t < ALL_TRIP_T) {
-      const stutterP = smoothstep(116.20, 116.85, t);
-      const jitter = (hash1D(Math.floor(t * 48), 811) - 0.5) * 0.55 * stutterP;
-      rollDeg += jitter;
-      fovDeg += stutterP * 1.5;
-    }
+    // Subtle slow living camera breath (low-frequency, zero high-freq jitter)
+    posY += Math.sin(lt * 1.1) * 0.04;
+    rollDeg += Math.sin(lt * 0.85) * 0.08;
   } else {
     // 117.15s – 118.36s:
-    // 117.15–117.50s (~0.35s): Damped recoil hold as ISOLATION explodes ON at z = -98.0m
-    // 117.50–118.36s: Smooth banking glide onto Scene 6A exact V7.0 left-wall skim entry pose!
+    // Smooth monotonic recoil settle on ISOLATION, then gentle near-center forward entry into Scene 6A!
     const dtIso = t - ISOLATION_HIT_T;
-    const isoBurst = whipSpringEase(dtIso / 0.22);
-    const isoFov = lerp(66.0, 71.5, isoBurst);
-    const isoPosZ = lerp(-84.2, -83.4, isoBurst); // crisp 0.8m recoil kickback
-    const isoRoll = Math.exp(-dtIso * 8.5) * Math.sin(dtIso * 22.0) * 1.1;
+    const isoBurst = smoothApproachEase(dtIso / 0.28);
+    const isoFov = lerp(66.0, 69.5, isoBurst);
+    const isoPosZ = lerp(-84.2, -83.6, isoBurst);
 
-    const glideTo6A = easeInOutCubic(smoothstep(117.48, ISOLATION_END_T, t));
-    posX = lerp(0.0, ENTRY_6A_POS_X, glideTo6A);
+    // Gentle quadratic-in entry into Scene 6A's subtle left-arc start (`posX: 0 -> -1.20m`, ZERO hard sideways drag!)
+    const uGlide = smoothstep(117.45, ISOLATION_END_T, t);
+    const glideTo6A = uGlide * uGlide * (3 - 2 * uGlide);
+    const arcIn = Math.pow(uGlide, 1.55); // smooth accelerating slope matching 6A lt=0!
+    posX = lerp(0.0, ENTRY_6A_POS_X, arcIn);
     posY = lerp(-0.35, 0.0, glideTo6A);
-    posZ = lerp(isoPosZ, -84.2, glideTo6A);
-    yawDeg = lerp(0.0, ENTRY_6A_YAW_DEG, glideTo6A);
+    posZ = lerp(isoPosZ, -84.6, glideTo6A);
+    yawDeg = lerp(0.0, ENTRY_6A_YAW_DEG, arcIn);
     pitchDeg = lerp(1.4, 0.0, glideTo6A);
-    rollDeg = lerp(isoRoll, ENTRY_6A_ROLL_DEG, glideTo6A);
+    rollDeg = lerp(0.0, ENTRY_6A_ROLL_DEG, arcIn);
     fovDeg = lerp(isoFov, ENTRY_6A_FOV_DEG, glideTo6A);
   }
 
@@ -492,7 +484,7 @@ export function renderNeonIsolationCorridorScene(ctx, state) {
   // 2b. REAL WebGL2 42U Server Walls Stage-1 Near-Field Ignition Wrap (`117.35s – 118.36s`)
   if (powerOnProgress > 0.004) {
     const dtPre = t - CORRIDOR_START_T;
-    const preTravel = dtPre * (0.38 * 54.0) * 0.55;
+    const preTravel = dtPre * (0.45 * 54.0) * 0.65;
     renderServerCorridorPreIgnition(ctx, state, {
       powerOnProgress,
       travelOverride: preTravel,
@@ -590,10 +582,10 @@ export function renderNeonIsolationCorridorScene(ctx, state) {
       const relDepth = camPose.posZ - sp.z; // positive when sign is ahead of camera
       if (relDepth < 0.65 || relDepth > 95.0) continue;
 
-      // Upcoming unlit signs wait as restrained low-contrast silhouettes (`0.42–0.56`);
-      // Passed decaying signs stay crisp dark glass (`0.78`) so they physically occlude signs behind them as they whip past!
+      // V7.1 Pure Darkroom Discipline: suppress grey unlit clutter behind lit signs (`<= 0.04` upcoming,
+      // smooth afterglow exit on passed signs instead of bright grey glass outlines!)
       const isUpcoming = t < STUTTER_TIMES[k];
-      const unlitVis = isUpcoming ? 0.44 : 0.78;
+      const unlitVis = isUpcoming ? 0.04 : 0.06 + st.lit * 0.32;
       // Smooth edge fade only in the final 1.2m right before passing behind lens plane
       const nearExitFade = smoothstep(0.65, 1.9, relDepth);
 

@@ -223,23 +223,12 @@ function computeWallMatrices(halfWidth, splayDeg, centerZ) {
 // ============================================================================
 
 /**
- * Strictly monotonic velocity multiplier coupled directly to the 3 camera shots:
- *   - Shot 1 (`0.00–3.10s`): steady `0.38× -> 0.50×` close left-wall skim
- *   - Whip (`3.10–4.20s`): crisp step-up `0.50× -> 0.80×` on whip-to-center
- *   - Shot 2a (`4.20–6.10s` Draw Bow): taut tension ramp `0.80× -> 0.92×`
- *   - Shot 2b (`6.10–8.00s` Release Arrow): explosive surge `0.92× -> 1.75×`
- *   - Shot 3 (`8.00–12.45s` 90° Trench Compression): overdrive sprint `1.75× -> 3.20×`
+ * V7.1 Strictly C∞ analytic velocity curve (`dv/dt > 0`, ZERO step jumps or jerky discontinuities!):
+ *   - `0.0s`: `0.45×` -> `4.0s`: `0.82×` -> `8.0s`: `1.43×` -> `12.45s` (exit): `3.10×`
  */
 function evaluateCorridorVelocityMul(lt) {
-  const t = Math.max(0, lt);
-  const v0 = 0.38;
-  const p1a = smoothstep(0.0, 3.10, t) * 0.12;                      // 0.38 -> 0.50
-  const p1b = easeOutExpo(clamp((t - 3.10) / 1.10, 0, 1)) * 0.30;   // 0.50 -> 0.80 crisp whip step
-  const p2a = smoothstep(4.20, 6.10, t) * 0.12;                     // 0.80 -> 0.92 taut telephoto tension
-  const p2b = Math.pow(smoothstep(6.10, 7.80, t), 0.85) * 0.83;     // 0.92 -> 1.75 arrow release blast
-  const p3a = smoothstep(8.00, 9.60, t) * 0.35;                     // 1.75 -> 2.10 roll entry
-  const p3b = Math.pow(smoothstep(9.50, 12.25, t), 1.25) * 1.10;    // 2.10 -> 3.20 90° trench overdrive
-  return v0 + p1a + p1b + p2a + p2b + p3a + p3b;
+  const u = clamp(lt, 0, 14.0) / 12.45;
+  return 0.45 + 1.06 * u + 0.12 * u * u + 1.47 * u * u * u * u;
 }
 
 /**
@@ -261,7 +250,8 @@ const CORRIDOR_EXIT_LT = 12.45;
 const HALL_EXIT_COORD = -integrateTravelDistance(CORRIDOR_EXIT_LT) + NEAR_WRAP_Z;
 
 /**
- * Pure deterministic V7.0 camera pose, dynamic trench compression, beacon star & optical parameters at `lt = t - 118.36`.
+ * Pure deterministic V7.1 one-take C² camera pose, monotonic continuous crush (`wallHalfHeight: 11.8 -> 19.5m`,
+ * `corridorHalfW: 8.6 -> 4.5m`, `wallSplayDeg: +2.0° -> -1.8°`), beacon star & optical parameters at `lt = t - 118.36`.
  */
 function evaluateCorridorChoreography(lt, beat) {
   const bassDrive = beat?.bass ?? beat?.pulse ?? 0;
@@ -273,103 +263,79 @@ function evaluateCorridorChoreography(lt, beat) {
   let yaw = 0;
   let roll = 0;
   let fov = BASE_FOV;
-  let streakBoost = 0.0;
-  let aberration = 0.0014;
-  let shake = 0.0;
-  let corridorHalfW = CORRIDOR_WIDTH;
-  let wallSplayDeg = WALL_SPLAY_DEG;
 
+  // 1. Continuous One-Take Lateral/Banking Trajectory (ZERO fixed wall pinning, ZERO hard whip!)
   if (lt < 4.20) {
-    // Shot 1 (`0.00–4.20s`): Ultra-Close Left-Wall Skim (`1.8m` clearance) -> Crisp Beat-Locked Whip-to-Center!
-    if (lt < 3.10) {
-      const p = clamp(lt / 3.10, 0, 1);
-      // Enters at exact 5C handoff (`posX = -6.80, yaw = +12.5°, roll = -10.0°, fov = 62°`) and banks to `-14.0°`
-      posX = -6.80 + Math.sin(p * Math.PI) * -0.18; // ~1.62–1.80m clearance from left wall!
-      posY = Math.sin(p * Math.PI) * 0.55;
-      yaw = 12.5 * DEG;
-      pitch = 1.6 * DEG * Math.sin(p * Math.PI);
-      roll = lerp(-10.0, -14.0, smoothstep(0.0, 0.45, lt)) * DEG;
-      fov = BASE_FOV + Math.sin(p * Math.PI) * 2.2;
-      streakBoost = 0.18 + 0.16 * p;
-      aberration = 0.0020 + 0.0012 * p;
-      shake = 0.007;
-    } else {
-      // Crisp Whip-to-Center (`3.10–4.20s`) with underdamped overshoot!
-      const wp = clamp((lt - 3.10) / 1.10, 0, 1);
-      const whip = easeOutExpo(wp) + Math.sin(wp * Math.PI * 1.5) * Math.exp(-wp * 5.0) * 0.055;
-      const whipBell = Math.sin(wp * Math.PI);
-      posX = lerp(-6.80, 0.0, whip);
-      posY = 0.0;
-      yaw = lerp(12.5 * DEG, 0.0, whip);
-      pitch = 0.0;
-      roll = lerp(-14.0 * DEG, 0.0, whip);
-      fov = BASE_FOV + 5.5 * whipBell;
-      streakBoost = 0.34 + 0.38 * whipBell;
-      aberration = 0.0022 + 0.0032 * whipBell;
-      shake = 0.015 * whipBell;
-    }
+    // Seamless continuation from 5C's gentle near-center entry (`posX=-1.20, yaw=+2.2°, roll=-1.8°`):
+    // Punches cleanly through ISOLATION near center -> arcs gracefully close to left wall (~-3.9m) -> curves smoothly back to 0!
+    const u = clamp(lt / 4.20, 0, 1);
+    const carry = 1.0 - smoothstep(0.0, 0.72, u);
+    const skimArc = Math.pow(Math.sin(u * Math.PI), 1.45);
+
+    posX = -1.20 * carry - 3.60 * skimArc;
+    posY = 0.42 * skimArc;
+    yaw = (2.2 * carry + 5.6 * skimArc) * DEG;
+    pitch = 1.2 * DEG * skimArc;
+    roll = (-1.8 * carry - 5.8 * skimArc) * DEG;
   } else if (lt < 8.00) {
-    // Shot 2 (`4.20–8.00s`): Draw-Bow Telephoto Compression (`62° -> 45°`) -> Release-Arrow Blast (`45° -> 102° -> 88°`)!
-    if (lt < 6.10) {
-      // Draw Bow (`4.20–6.10s`): Telephoto compression squeezes walls tight while star looms closer
-      const p = clamp((lt - 4.20) / 1.90, 0, 1);
-      const draw = easeInOutCubic(p);
-      fov = lerp(BASE_FOV, 45.0, draw);
-      roll = 1.8 * DEG * Math.sin(p * Math.PI);
-      streakBoost = lerp(0.36, 0.45, draw);
-      aberration = lerp(0.0016, 0.0022, draw);
-      shake = 0.008 + 0.006 * draw;
-    } else {
-      // Release Arrow (`6.10–8.00s`): 0.85s explosive blast `45° -> 102°`, then settle to `88°`
-      const dtR = lt - 6.10;
-      if (dtR < 0.85) {
-        const bp = easeOutExpo(clamp(dtR / 0.85, 0, 1));
-        fov = lerp(45.0, 102.0, bp);
-        streakBoost = lerp(0.45, 1.35, bp);
-        aberration = lerp(0.0022, 0.0062, bp);
-        shake = 0.026 * Math.sin(clamp(dtR / 0.85, 0, 1) * Math.PI);
-      } else {
-        const sp = easeInOutCubic(clamp((dtR - 0.85) / 1.05, 0, 1));
-        fov = lerp(102.0, 88.0, sp);
-        streakBoost = lerp(1.35, 0.92, sp);
-        aberration = lerp(0.0062, 0.0034, sp);
-        shake = lerp(0.014, 0.010, sp);
-      }
-      roll = -2.0 * DEG * Math.sin(clamp(dtR / 1.90, 0, 1) * Math.PI);
-    }
+    // Smooth centered breathing cruise during telephoto draw & cinema wide release
+    const u = clamp((lt - 4.20) / 3.80, 0, 1);
+    roll = 1.6 * DEG * Math.sin(u * Math.PI * 2.0) * Math.sin(u * Math.PI);
   } else {
-    // Shot 3 (`8.00–13.15s`): Single `0° -> 180°` Axial Roll + Dynamic Hydraulic Trench Compression around `90°`!
-    const pRoll = clamp((lt - 8.00) / 4.45, 0, 1);
+    // Single smooth 0° -> 180° axial roll (`8.00 – 12.30s`) with gentle orbital float settling dead-center at exit
+    const pRoll = clamp((lt - 8.00) / 4.30, 0, 1);
     roll = easeInOutCubic(pRoll) * Math.PI;
-    const rollDeg = roll / DEG;
-
-    // Hydraulic trench squeeze peaks right around `roll = 90°` (`45° -> 135°`), then releases cleanly on exit!
-    const squeezeBell = Math.sin(smoothstep(35.0, 145.0, rollDeg) * Math.PI);
-    const exitRelease = 1 - smoothstep(12.20, 12.55, lt);
-    const squeeze = squeezeBell * exitRelease;
-    corridorHalfW = lerp(CORRIDOR_WIDTH, 5.2, squeeze);
-    wallSplayDeg = lerp(WALL_SPLAY_DEG, -1.5, squeeze);
-
-    const surge90 = smoothstep(9.20, 11.95, lt) * (1 - smoothstep(12.35, 12.85, lt));
-    const orbitEnv = Math.sin(pRoll * Math.PI) * exitRelease;
-    posX = Math.sin(roll) * 0.42 * orbitEnv;
-    posY = (Math.cos(roll) - 1.0) * 0.22 * orbitEnv;
-
-    const exitSettle = smoothstep(12.45, 13.10, lt);
-    fov = lerp(lerp(88.0, 98.0, surge90), 58.0, exitSettle);
-    streakBoost = lerp(0.92 + 0.95 * surge90, 0.0, exitSettle);
-    aberration = lerp(lerp(0.0034, 0.0064, surge90), 0.0003, exitSettle);
-    shake = 0.024 * surge90 * (1 - exitSettle);
-    pitch = 0.0; // ZERO hardcoded pitch offset -> star alignment solved analytically in world space!
+    const exitSettle = 1 - smoothstep(12.25, 12.60, lt);
+    const orbitEnv = Math.sin(pRoll * Math.PI) * exitSettle;
+    posX = Math.sin(roll) * 0.36 * orbitEnv;
+    posY = (Math.cos(roll) - 1.0) * 0.18 * orbitEnv;
+    pitch = 0.0; // Analytical star lock in world space -> 0.0px roll=π alignment!
   }
 
-  // V7.0 Beacon Cross-Star Arc (Dim early -> Physical Approach -> Blaze -> Serene Match-Cut Lock):
+  // 2. Smooth Cinematic FOV Curve (NO violent 0.85s +57° jump!):
+  //    `0–4.0s`: 62° -> 64° | `4.0–6.2s` (Draw Bow): 64° -> 48° | `6.2–8.8s` (Smooth Release): 48° -> 90°
+  //    `8.8–12.45s`: 90° -> 94° | `12.45–13.10s` (Void Settle): 94° -> 58°
+  let fovRateNorm = 0;
+  if (lt < 4.00) {
+    fov = lerp(BASE_FOV, 64.0, easeInOutCubic(lt / 4.00));
+  } else if (lt < 6.20) {
+    const p = clamp((lt - 4.00) / 2.20, 0, 1);
+    fov = lerp(64.0, 48.0, easeInOutCubic(p));
+    fovRateNorm = Math.sin(p * Math.PI) * 0.35;
+  } else if (lt < 8.80) {
+    const p = clamp((lt - 6.20) / 2.60, 0, 1);
+    fov = lerp(48.0, 90.0, easeInOutCubic(p));
+    fovRateNorm = Math.sin(p * Math.PI) * 0.85;
+  } else {
+    const exitSettle = smoothstep(12.45, 13.10, lt);
+    const holdFov = lerp(90.0, 94.0, smoothstep(8.80, 12.20, lt));
+    fov = lerp(holdFov, 58.0, exitSettle);
+    fovRateNorm = smoothstep(8.80, 11.80, lt) * (1 - exitSettle) * 0.55;
+  }
+
+  // 3. Monotonic Continuous Hydraulic Crush (`7.8s -> 11.4s`, NEVER rebounds until physical `uExitZ` breakout!):
+  //    Walls continuously tower to 39m tall (`wallHalfHeight: 11.8 -> 19.5m`), narrow to `4.5m`, and splay inward `-1.8°`!
+  const crushP = easeInOutCubic(smoothstep(7.80, 11.40, lt));
+  const wallHalfHeight = lerp(11.8, 19.5, crushP);
+  const corridorHalfW = lerp(CORRIDOR_WIDTH, 4.5, crushP);
+  const wallSplayDeg = lerp(WALL_SPLAY_DEG, -1.8, crushP);
+
+  // 4. Velocity & Smoothly Coupled Optical Streaks / Aberration
+  const velMul = evaluateCorridorVelocityMul(lt);
+  const speedNorm = clamp((velMul - 0.45) / 2.4, 0, 1.45);
+  const boost = clamp((velMul - 1.30) / 1.80, 0, 1.0);
+  const inCorridor = 1 - smoothstep(12.35, 12.65, lt);
+
+  const streakBoost = (0.20 + speedNorm * 0.85 + fovRateNorm * 0.45) * inCorridor;
+  const aberration = lerp(0.0003, 0.0014 + speedNorm * 0.0028 + fovRateNorm * 0.0022, inCorridor);
+  const shake = (0.005 + speedNorm * 0.014 + crushP * 0.008) * inCorridor;
+
+  // 5. V7.0/V7.1 Beacon Cross-Star Arc (Dim early -> Physical Approach -> Blaze -> Serene Match-Cut Lock):
   const earlyStage = smoothstep(0.0, 3.80, lt);
   const midApproach = smoothstep(3.80, 8.20, lt);
   const lateBlaze = smoothstep(8.20, 12.20, lt) * (1 - smoothstep(12.45, 13.10, lt));
   const exitSettle = smoothstep(12.45, 13.10, lt);
 
-  // Early (`0–3.8s`): `0.06 -> 0.16` | Mid (`3.8–8.2s`): `0.16 -> 0.78` | Late (`8.2–12.2s`): `0.78 -> 2.10` | Settle: `1.05`
   const baseIntensity =
     lerp(0.06, 0.16, earlyStage) +
     lerp(0.0, 0.62, midApproach) +
@@ -377,7 +343,6 @@ function evaluateCorridorChoreography(lt, beat) {
     exitSettle * 0.25;
   const flareIntensity = baseIntensity * (1.0 + beatPulse * 0.55);
 
-  // Physical star Z approaches from `-244m` to `-138m` during `4.2–12.4s`, plus progressive exponential scale (`0.18 -> 2.35`)
   const approachP = smoothstep(4.20, 12.35, lt);
   const starZ = lerp(VANISHING_Z + 6.0, -138.0, Math.pow(approachP, 1.35));
   const flareScale =
@@ -386,13 +351,8 @@ function evaluateCorridorChoreography(lt, beat) {
       lateBlaze * 1.60) *
     (1 - exitSettle * 0.42);
 
-  const velMul = evaluateCorridorVelocityMul(lt);
-  const speedNorm = clamp((velMul - 0.38) / 2.4, 0, 1.5);
-  const boost = clamp((velMul - 1.35) / 1.85, 0, 1.0);
-
   // Deterministic micro-shake (silences cleanly to 0 after exiting physical corridor)
-  const inCorridor = 1 - smoothstep(12.35, 12.65, lt);
-  const shakeAmt = (shake + bassDrive * 0.005) * inCorridor;
+  const shakeAmt = (shake + bassDrive * 0.004) * inCorridor;
   posX += Math.sin(lt * 41.3) * shakeAmt;
   posY += Math.cos(lt * 37.1) * shakeAmt;
 
@@ -402,7 +362,8 @@ function evaluateCorridorChoreography(lt, beat) {
     pitch,
     yaw,
     roll,
-    fov: fov + bassDrive * 0.9 * inCorridor,
+    fov: fov + bassDrive * 0.8 * inCorridor,
+    wallHalfHeight,
     corridorHalfW,
     wallSplayDeg,
     starZ,
@@ -415,8 +376,8 @@ function evaluateCorridorChoreography(lt, beat) {
     boost,
     flickerRate: 0.78 + speedNorm * 1.15 + boost * 0.85,
     loadActivity: 0.78 + bassDrive * 0.22,
-    lengthScale: 0.76 + speedNorm * 1.25 + streakBoost * 0.65,
-    streakOpacity: 0.56 + speedNorm * 0.34 + streakBoost * 0.30,
+    lengthScale: 0.76 + speedNorm * 1.25 + streakBoost * 0.55,
+    streakOpacity: 0.56 + speedNorm * 0.34 + streakBoost * 0.25,
   };
 }
 
@@ -434,15 +395,17 @@ uniform mat4 uView;
 uniform mat4 uProj;
 uniform float uWallSide;
 uniform float uCenterZ;
+uniform float uWallHeightScale;
 
 out vec2 vWallPos;
 out vec2 vUv;
 
 void main() {
   vUv = aUv;
+  float scaledY = aPos.y * uWallHeightScale;
   float corridorZ = uCenterZ + aPos.x * uWallSide;
-  vWallPos = vec2(corridorZ, aPos.y);
-  gl_Position = uProj * uView * uModel * vec4(aPos, 1.0);
+  vWallPos = vec2(corridorZ, scaledY);
+  gl_Position = uProj * uView * uModel * vec4(aPos.x, scaledY, aPos.z, 1.0);
 }
 `;
 
@@ -701,6 +664,7 @@ in vec3 aColor;
 uniform mat4 uModel;
 uniform mat4 uView;
 uniform mat4 uProj;
+uniform float uWallHeightScale;
 
 out float vZ;
 out vec3 vColor;
@@ -708,7 +672,7 @@ out vec3 vColor;
 void main() {
   vZ = aPos.z;
   vColor = aColor;
-  gl_Position = uProj * uView * uModel * vec4(aPos, 1.0);
+  gl_Position = uProj * uView * uModel * vec4(aPos.x, aPos.y * uWallHeightScale, aPos.z, 1.0);
 }
 `;
 
@@ -754,6 +718,7 @@ uniform float uNearWrapZ;
 uniform float uCorridorDepth;
 uniform float uLengthScale;
 uniform float uFlickerRate;
+uniform float uWallHeightScale;
 
 out vec2 vUv;
 out vec3 vColorA;
@@ -778,7 +743,7 @@ void main() {
   float ribbonHalfHeight = (aParams.y * 0.38 + distFromCam * 0.0012) * 2.0;
 
   float localZ = wrappedZ + aQuadPos.x * lengthZ;
-  float localY = aAnchor.y + aQuadPos.y * ribbonHalfHeight * 2.0;
+  float localY = aAnchor.y * uWallHeightScale + aQuadPos.y * ribbonHalfHeight * 2.0;
   float localX = aAnchor.x;
 
   float t = uTime * aFlags.y * uFlickerRate + aParams.w;
@@ -856,6 +821,7 @@ uniform float uExitZ;
 uniform float uNearWrapZ;
 uniform float uCorridorDepth;
 uniform float uFlickerRate;
+uniform float uWallHeightScale;
 
 out vec3 vColor;
 out float vAlpha;
@@ -875,7 +841,7 @@ void main() {
   vAlpha = farFade * nearFade * exitMask * blink * 0.72;
 
   float localZ = wrappedZ + aQuadPos.x * aParams.x;
-  float localY = aAnchor.y + aQuadPos.y * 0.082;
+  float localY = aAnchor.y * uWallHeightScale + aQuadPos.y * 0.082;
   gl_Position = uProj * uView * uModel * vec4(aAnchor.x, localY, localZ, 1.0);
 }
 `;
@@ -1423,7 +1389,10 @@ function renderWebGL2Frame(st, lt, beat, opts = {}) {
   gl.blendFunc(gl.ONE, gl.ONE);
 
   if (exitZ < NEAR_WRAP_Z) {
-    // 1a. Left & Right 24.4m 42U Procedural Server Rack Walls
+    const wallHalfHeight = ch.wallHalfHeight || WALL_HALF_HEIGHT;
+    const wallHeightScale = wallHalfHeight / WALL_HALF_HEIGHT;
+
+    // 1a. Left & Right Monolith 42U Procedural Server Rack Walls (dynamically towers to 39m during crush!)
     gl.useProgram(st.wallProg);
     gl.uniformMatrix4fv(gl.getUniformLocation(st.wallProg, 'uView'), false, view);
     gl.uniformMatrix4fv(gl.getUniformLocation(st.wallProg, 'uProj'), false, proj);
@@ -1437,7 +1406,8 @@ function renderWebGL2Frame(st, lt, beat, opts = {}) {
     gl.uniform1f(gl.getUniformLocation(st.wallProg, 'uBayLength'), RACK_BAY_LENGTH);
     gl.uniform1f(gl.getUniformLocation(st.wallProg, 'uFarZ'), VANISHING_Z);
     gl.uniform1f(gl.getUniformLocation(st.wallProg, 'uNearZ'), NEAR_WRAP_Z);
-    gl.uniform1f(gl.getUniformLocation(st.wallProg, 'uWallHalfHeight'), WALL_HALF_HEIGHT);
+    gl.uniform1f(gl.getUniformLocation(st.wallProg, 'uWallHalfHeight'), wallHalfHeight);
+    gl.uniform1f(gl.getUniformLocation(st.wallProg, 'uWallHeightScale'), wallHeightScale);
     gl.uniform1f(gl.getUniformLocation(st.wallProg, 'uPowerOn'), powerOn);
     gl.uniform1f(gl.getUniformLocation(st.wallProg, 'uCenterZ'), st.centerZ);
 
@@ -1458,6 +1428,7 @@ function renderWebGL2Frame(st, lt, beat, opts = {}) {
     gl.uniform1f(gl.getUniformLocation(st.railProg, 'uNearZ'), NEAR_WRAP_Z);
     gl.uniform1f(gl.getUniformLocation(st.railProg, 'uExitZ'), exitZ);
     gl.uniform1f(gl.getUniformLocation(st.railProg, 'uTime'), lt);
+    gl.uniform1f(gl.getUniformLocation(st.railProg, 'uWallHeightScale'), wallHeightScale);
 
     gl.uniformMatrix4fv(gl.getUniformLocation(st.railProg, 'uModel'), false, leftGroupModel);
     gl.bindVertexArray(st.leftRails.vao);
@@ -1478,6 +1449,7 @@ function renderWebGL2Frame(st, lt, beat, opts = {}) {
       gl.uniform1f(gl.getUniformLocation(st.bladeProg, 'uNearWrapZ'), NEAR_WRAP_Z);
       gl.uniform1f(gl.getUniformLocation(st.bladeProg, 'uCorridorDepth'), CORRIDOR_DEPTH);
       gl.uniform1f(gl.getUniformLocation(st.bladeProg, 'uFlickerRate'), ch.flickerRate);
+      gl.uniform1f(gl.getUniformLocation(st.bladeProg, 'uWallHeightScale'), wallHeightScale);
 
       gl.uniformMatrix4fv(gl.getUniformLocation(st.bladeProg, 'uModel'), false, leftGroupModel);
       gl.bindVertexArray(st.leftBlades.vao);
@@ -1501,6 +1473,7 @@ function renderWebGL2Frame(st, lt, beat, opts = {}) {
       gl.uniform1f(gl.getUniformLocation(st.streakProg, 'uCorridorDepth'), CORRIDOR_DEPTH);
       gl.uniform1f(gl.getUniformLocation(st.streakProg, 'uLengthScale'), ch.lengthScale);
       gl.uniform1f(gl.getUniformLocation(st.streakProg, 'uFlickerRate'), ch.flickerRate);
+      gl.uniform1f(gl.getUniformLocation(st.streakProg, 'uWallHeightScale'), wallHeightScale);
       gl.uniform1f(gl.getUniformLocation(st.streakProg, 'uGlowBoost'), streakOp);
 
       gl.uniformMatrix4fv(gl.getUniformLocation(st.streakProg, 'uModel'), false, leftGroupModel);

@@ -1568,31 +1568,8 @@ export function renderNeonAnamorphicCatScene(ctx, state, options = {}) {
     !isOverlay
   );
 
-  // 3b. Subtle Unlit Smoked-Glass 3D Chandelier Depth Tubes during interior flight (`closeBoost > 0.06`)
-  //     1 single batched stroke pass (<0.4ms): makes the viewer unmistakably fly INSIDE a dense 3D neon forest!
-  if (!isOverlay && closeBoost > 0.06 && totalGlow > 0.02) {
-    const glassVis = clamp(closeBoost * (0.35 + totalGlow * 0.22), 0, 1.0);
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    // Draw every 2nd unlit tube as subtle dark smoked glass catching ambient colored rim from active lightning!
-    for (let i = 0; i < tubes.length; i += 2) {
-      if (tubeStates[i].glow > 0.04) continue;
-      const clipped = cam.projectClippedPolyline(tubes[i].pts3D, 1.0);
-      if (clipped.runs.length === 0) continue;
-      appendClippedRunsToPath(ctx, clipped.runs);
-    }
-    ctx.strokeStyle = `rgba(38, 48, 76, ${(0.24 * glassVis).toFixed(3)})`;
-    ctx.lineWidth = 3.2;
-    ctx.stroke();
-
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = `rgba(${domR}, ${domG}, ${domB}, ${(0.088 * glassVis).toFixed(3)})`;
-    ctx.lineWidth = 1.25;
-    ctx.stroke();
-    ctx.restore();
-  }
+  // 3b. V7.1 Pure Darkroom Void: Unlit 3D tubes stay 100% hidden in `#04040A` darkness so ONLY energized
+  //     neon lightning bolts & their floor reflections cut cleanly across the darkroom!
 
   // 4. Project active lit tubes with exact 3D near-plane clipping
   const activeProjected = [];
