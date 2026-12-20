@@ -80,8 +80,9 @@ Get-ChildItem -Path src,scripts -Recurse -Include *.js,*.mjs | ForEach-Object { 
 # 2. Dense static frame audit ONLY for the active segment (0.5s or 1.0s spacing)
 node scripts/snapshot.mjs --times 177.5,178.5,180,182,184,186,188,190,192 --w 1280 --h 720 --out output/audit_scene7
 
-# 3. ONLY after static frames are approved: short local motion preview (NEVER full 212s!)
-npm run render:preview -- --start 177.5 --duration 15 --out output/renders/preview_scene7.mp4
+# 3. ONLY after static frames are approved: short local motion previews (<= 10s per clip; overlap 1-3.5s across transitions as needed; NEVER full 212s!)
+npm run render:preview -- --start 177.5 --duration 10 --out output/renders/preview_scene7_p1.mp4
+npm run render:preview -- --start 184.5 --duration 8 --out output/renders/preview_scene7_p2.mp4
 ```
 
 **Hard Gate**: Full-length 1080p60/4K60 master export is **strictly prohibited** until Scenes 7 & 8 are redesigned, audited, and explicitly approved by the user.

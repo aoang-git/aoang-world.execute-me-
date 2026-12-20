@@ -46,14 +46,14 @@
 - **STRICTLY FORBIDDEN**: Do **NOT** declare the whole MV finished and do **NOT** run full-length 212-second MP4 exports (`npm run render:1080p` / `npm run render:4k`) on your own initiative.
 - Until the user explicitly inspects and signs off on **all** segments (including redesigned Scenes 7 & 8) and explicitly instructs *"export the full video"*, **ONLY** generate:
   1. Fast targeted still-frame audits (`scripts/snapshot.mjs` at `0.5s` or `1.0s` intervals for the active segment only), and
-  2. Short segment previews (`5s–15s` at 720p30 via `npm run render:preview -- --start X --duration Y`) **only after** static frames for that segment are reviewed and approved.
+  2. Short segment previews at 720p30 via `npm run render:preview -- --start X --duration Y` **only after** static frames for that segment are reviewed and approved. **Strict 10-Second Slice & Overlap Rule**: every preview clip MUST be **at most `10.0s` long** (`--duration <= 10`). When a modified range exceeds `10s` or spans a cross-scene transition that cannot fit cleanly inside one `10s` clip, split it into multiple `<= 10s` clips and **allow `1–3.5s` of overlapping footage** between adjacent clips so every transition can be inspected intact.
 
 ### 2.2 Strict One-Segment-at-a-Time Rule (绝不一次改全篇)
 - Focus exclusively on **one scene / 10–15 second segment at a time**:
   1. **Second-by-Second Creative Spec**: Design every second's visual hook, audio lock, motion detail, and metaphor in `docs/STORYBOARD_MASTER.md` and align with the user.
   2. **Asset Extraction & Prototype**: Extract deterministic particle clouds / vector paths / optical layers needed for that segment only.
   3. **Fine-Grained Visual Inspection**: Capture dense stills (`0.5s–1.0s` spacing) of ONLY that segment, inspect every frame, ruthlessly critique and refine every detail.
-  4. **Dynamic Motion Preview & User Review Gate (动态预览门禁)**: Present audited static frames first; before marking any segment `LOCKED`, run a short `5s–15s` motion preview (`npm run render:preview -- --start X --duration Y`) to verify real-time motion curves, flicker/noise comfort, and WebGL frame-time stability (stills alone cannot catch temporal jitter or frame-time spikes).
+  4. **Dynamic Motion Preview & User Review Gate (动态预览门禁)**: Present audited static frames first; before marking any segment `LOCKED`, run short `<= 10s` motion preview slice(s) (`npm run render:preview -- --start X --duration Y`, `Y <= 10`, with `1–3.5s` overlap permitted across transition boundaries) to verify real-time motion curves, flicker/noise comfort, and WebGL frame-time stability (stills alone cannot catch temporal jitter or frame-time spikes).
 
 ### 2.3 Mandatory Milestone Git Commit Rule (阶段性成果必提交铁律)
 - **ALWAYS Commit Verified Milestones**: Every time a segment, visual overhaul, or meaningful engineering milestone passes syntax (`node --check`), zero-error Playwright runtime checks, and visual frame audit, record a clean, descriptive `git commit` locally.
