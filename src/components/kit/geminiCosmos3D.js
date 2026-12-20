@@ -1,21 +1,18 @@
 /**
- * V8.0 Act VI Scene 6A-Solo (`131.35s – 147.66s`) — Pure 3D Gemini Deep-Space Cosmos & LiDAR Point-Cloud Bridge
+ * V8.1 Act VI Scene 6A-Solo (`131.35s – 147.66s`) — Pure 3D Gemini Deep-Space Cosmos, 3D Arc Flyby & LiDAR Bridge
  *
  * PURE CINEMA EDITION (Strictly ZERO labels, ZERO constellation lines, ZERO HUD, ZERO `rig3d`):
  *   - 100% Pure Function f(t, beat): ZERO Math.random(), ZERO mutable cross-frame drift.
  *   - Seamless Match Cut from `02:11.4` (`131.35s`): holds the stationary central magenta optical star
  *     (`μ Tejat`, 232 ly red giant) with 0px mismatch while 22 exponential-decay bokeh exit motes bleed off
  *     Scene 6A corridor momentum (`131.35–133.10s`).
- *   - Orbital Pullback + Shallow-DOF Foreground Dust (`133.18–142.30s`): glides through 40 near-field 3D bokeh
- *     motes, 28 regional parallax stars, 16 real J2000 Gemini stars (`34 → 1,168 ly`), and 4,200 spherical
- *     background stars + 5-layer cosmic nebula, locking cleanly onto Earth's viewpoint at `~142.30s`.
- *   - Pure Optical Twin Resonance & Stage-2 Push-In (`142.30–146.74s`): dims background starfield 30% on
- *     `earthLock`, lifts Gemini hero stars, and blooms horizontal cinema anamorphic flares + soft overlapping
- *     halos between `α Castor` (`#7EEBFF`) and `β Pollux` (`#FFC857`) while executing a slow push-in (`608→510`),
- *     `+3.2°` axial roll, and `1.0→1.08` FOV tightening synced to 130 BPM rhythm.
- *   - Pre-Sweep 0 LiDAR Bridge (`146.737–147.660s`, exact 2-beat `SLOW_SWEEP_DUR`): replaces blackout cut with a
- *     cool-cyan LiDAR laser beam stripping nebula/warmth and collapsing scanned stars into `#40F4FF` 3D point
- *     clouds, handing off at 0-frame lag into `lidarScanner.js` Sweep 1 at `147.66s`.
+ *   - Interstellar-Scale 3D Arc & Soft Close-Pass Flyby (`133.18–142.30s`): coupled 3-axis C¹ orbital arc
+ *     (`yaw 73°→0°` front-loaded glide, `-18.5°/+3.2°` pitch dive-and-crest, `-11.5°` weightless banking roll,
+ *     two-stage distance `210→420→695→620`, wide-to-standard focal settle `fovScale 1.0→0.88→1.0`) with one
+ *     deterministically back-projected foreground pass star (`FLYBY_PASS_STAR`, `#9BEBFF`) gliding softly past
+ *     the lower-right lens edge (`~135.4–137.8s`) in shallow-DOF bokeh + silk anamorphic streak.
+ *   - Pure Optical Twin Resonance & Stage-2 Push-In (`142.30–146.74s`): V8.0 zero-regression locked section.
+ *   - Pre-Sweep 0 LiDAR Bridge (`146.737–147.660s`): V8.0 zero-regression locked laser collapse into Sweep 1.
  */
 
 import { PALETTE, rgba } from '../../engine/theme.js';
@@ -218,11 +215,13 @@ const SKY_STARS = Array.from({ length: SKY_STAR_COUNT }, (_, i) => {
 });
 
 /**
- * V8.0 C¹ Continuous Two-Stage 3D Orbital & Push-In Camera Curve (`131.35s – 147.66s`):
+ * V8.1 C¹ Continuous 3-Axis Cosmic Arc & Two-Stage Push-In Camera Curve (`131.35s – 147.66s`):
  *   1. 131.35–133.18s: Stationary hold on `μ Tejat` dead-center (0px Match Cut preserved)
- *   2. 133.18–142.30s: Primary orbital pullback (`yaw 73°→0°`, `pitch 0.055→0`, `dist 210→675→620`)
- *   3. 142.30–144.00s: Classic Gemini framing hold with gentle inertial drift (`dist 620→608`)
- *   4. 144.00–147.66s: Stage-2 gravitational push-in (`dist 608→510`), `+3.2°` axial roll, `fovScale 1.0→1.08`
+ *   2. 133.18–142.30s: Interstellar-style 3-axis arc (`yaw 73°→0°` u^0.78 front-loaded glide,
+ *      `-18.5°` dive / `+3.2°` crest pitch arc, `-11.5°` weightless banking roll, two-stage pullback
+ *      `210→~420→~695→620`, wide-to-standard focal settle `fovScale 1.0→0.88→1.0`)
+ *   3. 142.30–144.00s: Classic Gemini framing hold with gentle inertial drift (`dist 620→608`, V8.0 locked)
+ *   4. 144.00–147.66s: Stage-2 gravitational push-in (`dist 608→510`), `+3.2°` roll, `fovScale 1.0→1.08` (V8.0 locked)
  */
 function computeCosmosCamera(t) {
   if (t <= GEMINI_COSMOS_PULL_T) {
@@ -238,35 +237,80 @@ function computeCosmosCamera(t) {
     };
   }
 
-  // Smooth focus glide from μ Tejat -> constellation centroid (0, 0, 0), locked cleanly by 142.30s
+  const u = clamp((t - GEMINI_COSMOS_PULL_T) / (142.30 - GEMINI_COSMOS_PULL_T), 0, 1);
+
+  // Smooth focus glide from μ Tejat -> constellation centroid (0, 0, 0), locked cleanly before 142.30s
   const kFocus = smoothstep(GEMINI_COSMOS_PULL_T, 141.90, t);
   const fx = lerp(MU_STAR.x, 0, kFocus);
   const fy = lerp(MU_STAR.y, 0, kFocus);
   const fz = lerp(MU_STAR.z, 0, kFocus);
 
-  // Monotonic orbital yaw sweep 73.0° -> 0.0° completing cleanly at 142.30s
-  const yawPhase = clamp((t - GEMINI_COSMOS_PULL_T) / (142.30 - GEMINI_COSMOS_PULL_T), 0, 1);
-  const kYaw = smoothstep(0.0, 1.0, Math.pow(yawPhase, 1.04));
+  // Module A.1: Front-loaded gliding orbital yaw (73.0° -> 0.0°, C¹ continuous at u=0 and u=1)
+  const kYaw = smoothstep(0.0, 1.0, Math.pow(u, 0.78));
   const yaw = lerp(73.0, 0.0, kYaw) * DEG;
 
-  // Smooth pitch leveling 0.055 -> 0.0 completing cleanly at 142.30s
-  const kPitch = smoothstep(GEMINI_COSMOS_PULL_T, 142.30, t);
-  const pitch = lerp(0.055, 0.0, kPitch);
+  // Module A.2: 3D dive-and-crest pitch arc (dips to ~-16.5° around 136.5s, crests gently ~140.2s, locks 0° at 142.30s)
+  const diveBell = Math.pow(Math.sin(Math.PI * Math.pow(u, 0.82)), 1.65);
+  const crestBell = Math.pow(Math.sin(Math.PI * smoothstep(0.52, 1.0, u)), 2.0);
+  const pitch = lerp(0.055, 0.0, smoothstep(0.0, 1.0, u)) - 18.5 * DEG * diveBell + 3.2 * DEG * crestBell;
 
-  // Overlapping C¹ smooth distance trajectory: 210 -> ~675 (139.8s) -> ~620 (142.3s) -> ~608 (144.0s) -> 510 (147.66s)
-  const pullOut = smoothstep(GEMINI_COSMOS_PULL_T, 139.95, t) * 465;
-  const settleBack = smoothstep(139.60, 142.50, t) * 55;
-  const holdDrift = smoothstep(141.90, 144.30, t) * 12;
+  // V8.0 locked Stage-2 push-in envelope (`143.80s -> 147.66s`)
   const pushPhase = smoothstep(143.80, GEMINI_COSMOS_END_T, t);
-  const pushIn = pushPhase * 98;
-  const dist = 210 + pullOut - settleBack - holdDrift - pushIn;
 
-  // Restrained axial roll (0° -> +3.2°) and slight focal tightening (1.0 -> 1.08) during Stage-2 push-in
-  const roll = pushPhase * 3.2 * DEG;
-  const fovScale = 1.0 + pushPhase * 0.08;
+  // Module A.3: Weightless banking roll (-11.5° peak during mid-arc, strictly 0 at u=0 & u=1 -> seamless V8.0 +3.2° push roll)
+  const orbitRoll = -11.5 * DEG * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.86)), 1.75);
+  const roll = orbitRoll + pushPhase * 3.2 * DEG;
+
+  // Module A.4: Two-stage distance rhythm: 210 -> ~420 (136.6s flyby) -> ~695 (140.4s open) -> 620 (142.3s) -> V8.0 locked 510
+  const nearGlide = smoothstep(GEMINI_COSMOS_PULL_T, 137.10, t) * 210;
+  const grandOpen = smoothstep(136.20, 140.45, t) * 275;
+  const settleBack = smoothstep(140.10, 142.50, t) * 75;
+  const holdDrift = smoothstep(141.90, 144.30, t) * 12;
+  const pushIn = pushPhase * 98;
+  const dist = 210 + nearGlide + grandOpen - settleBack - holdDrift - pushIn;
+
+  // Module A.4: Wide-angle mid-arc expansion (fovScale 1.0 -> 0.88) -> focal settle back to 1.0 at 142.30s -> V8.0 1.08
+  const wideDip = Math.pow(Math.sin(Math.PI * Math.pow(u, 0.85)), 1.7);
+  const fovScale = 1.0 - 0.12 * wideDip + pushPhase * 0.08;
 
   return { fx, fy, fz, yaw, pitch, roll, dist, fovScale };
 }
+
+// Module B1: Exact one-time world-space back-projection of the foreground close-pass star (`FLYBY_PASS_STAR`, `#9BEBFF`)
+// Guarantees exact composition at t=136.45s: zCam=92, lower-right golden edge (cx + 0.30*w, cy + 0.16*h)
+const FLYBY_PASS_STAR = (() => {
+  const refW = 1920;
+  const refH = 1080;
+  const c0 = computeCosmosCamera(136.45);
+  const fov0 = Math.min(refW, refH) * 1.15 * c0.fovScale;
+  const zCam0 = 92;
+  const xr0 = (0.30 * refW * zCam0) / fov0;
+  const yr0 = (0.16 * refH * zCam0) / fov0;
+
+  const cosR = Math.cos(c0.roll);
+  const sinR = Math.sin(c0.roll);
+  const x1 = xr0 * cosR + yr0 * sinR;
+  const y2 = -xr0 * sinR + yr0 * cosR;
+  const z2 = zCam0 - c0.dist;
+
+  const cosP = Math.cos(c0.pitch);
+  const sinP = Math.sin(c0.pitch);
+  const ry0 = y2 * cosP + z2 * sinP;
+  const z1 = -y2 * sinP + z2 * cosP;
+
+  const cosY = Math.cos(c0.yaw);
+  const sinY = Math.sin(c0.yaw);
+  const rx0 = x1 * cosY + z1 * sinY;
+  const rz0 = -x1 * sinY + z1 * cosY;
+
+  return {
+    x: c0.fx + rx0,
+    y: c0.fy + ry0,
+    z: c0.fz + rz0,
+    col: '#9BEBFF',
+    phase: hash1D(409, 2801) * TAU,
+  };
+})();
 
 function projectPoint(wx, wy, wz, cam, cx, cy, fov) {
   const rx0 = wx - cam.fx;
@@ -494,7 +538,7 @@ function drawDeepSpaceBackdrop(ctx, w, h, cam, t, beat, cosmosAlpha, earthLock, 
     const veilMusicGain = lerp(rms * 0.48, rms * 0.72 + bassDrive * 0.22, veilSoloBoost);
     const veilAlpha = cosmosAlpha * (0.82 + veilMusicGain);
     const shiftX = -Math.sin(cam.yaw) * w * 0.22;
-    const shiftY = Math.sin(cam.pitch) * h * 0.18;
+    const shiftY = -Math.sin(cam.pitch) * h * 0.42;
 
     const drawVeil = (vx, vy, rx, ry, rot, rgb, a) => {
       ctx.save();
@@ -773,11 +817,64 @@ export function renderGeminiCosmosScene(ctx, state) {
       const { rs, p } = projectedRegional[i];
       const regOptFade = inPreSweep ? smoothstep(beam0X - 4, beam0X + 6, p.x) : 1.0;
       if (regOptFade <= 0.01) continue;
+      const nearFade = smoothstep(34, 62, p.zCam);
       const tw = 0.65 + 0.35 * Math.sin(exactBeat * 2.0 + rs.phase) * (0.6 + highDrive * 0.9);
       const rad = rs.r * clamp(p.s * 0.58, 0.55, 1.9);
-      const regA = rs.baseAlpha * tw * othersReveal * regStarDim * regOptFade;
+      const regA = rs.baseAlpha * tw * othersReveal * regStarDim * regOptFade * nearFade;
+      if (t > GEMINI_COSMOS_PULL_T + 0.2 && p.zCam < 220) {
+        const regProx = smoothstep(220, 95, p.zCam);
+        drawSoftBokehDisc(ctx, p.x, p.y, lerp(8, 30, regProx), rs.col, lerp(0.03, 0.13, regProx) * nearFade * regOptFade);
+      }
       stampGlow(ctx, p.x, p.y, rad * 2.5, rs.col, regA, false);
       stampGlow(ctx, p.x, p.y, rad * 0.9, PALETTE.silverWhite, regA * 0.85, false);
+    }
+
+    // 3B. Module B2: Soft Interstellar-Style Foreground Close-Pass Star (`FLYBY_PASS_STAR`, `#9BEBFF`, ~135.4–137.8s)
+    const flybyReveal = smoothstep(133.40, 134.80, t);
+    if (flybyReveal > 0.005) {
+      const fp = projectPoint(FLYBY_PASS_STAR.x, FLYBY_PASS_STAR.y, FLYBY_PASS_STAR.z, cam, cx, cy, fov);
+      if (fp && fp.x >= -260 && fp.x <= w + 260 && fp.y >= -180 && fp.y <= h + 180) {
+        const flybyEdgeFade = inPreSweep ? smoothstep(beam0X - 4, beam0X + 6, fp.x) : 1.0;
+        const nearFade = smoothstep(34, 62, fp.zCam);
+        const vis = flybyReveal * nearFade * flybyEdgeFade;
+        if (vis > 0.005) {
+          const prox = smoothstep(230, 88, fp.zCam);
+          // Smoothly blend base field star -> shallow-DOF close-pass optics with ZERO step at zCam=230
+          const tw = 0.74 + 0.26 * Math.sin(exactBeat * 1.8 + FLYBY_PASS_STAR.phase);
+          const baseRad = 1.15 * clamp(fp.s * 0.52, 0.65, 1.6);
+          const farA = 0.36 * tw * regStarDim * (1 - prox * 0.70) * vis;
+          if (farA > 0.005) {
+            stampGlow(ctx, fp.x, fp.y, baseRad * 2.4, FLYBY_PASS_STAR.col, farA, false);
+            stampGlow(ctx, fp.x, fp.y, baseRad * 0.85, PALETTE.silverWhite, farA * 0.82, false);
+          }
+          if (prox > 0.005) {
+            // 1. Shallow-DOF large bokeh halo (12px -> 68px, creamy feathered cinema lens out-of-focus)
+            const bokehR = lerp(12, 68, prox);
+            const bokehA = lerp(0.08, 0.22, prox) * prox * vis;
+            const bg = ctx.createRadialGradient(fp.x, fp.y, 0, fp.x, fp.y, bokehR);
+            bg.addColorStop(0.0, rgba(FLYBY_PASS_STAR.col, bokehA * 0.88));
+            bg.addColorStop(0.42, rgba(FLYBY_PASS_STAR.col, bokehA * 0.56));
+            bg.addColorStop(0.74, rgba(FLYBY_PASS_STAR.col, bokehA * 0.18));
+            bg.addColorStop(1.0, rgba(FLYBY_PASS_STAR.col, 0));
+            ctx.fillStyle = bg;
+            ctx.beginPath();
+            ctx.arc(fp.x, fp.y, bokehR, 0, TAU);
+            ctx.fill();
+            // 2. Soft incandescent cyan-white core (never clipped/harsh, capped at 0.62)
+            const coreR = lerp(4.5, 16.5, prox);
+            const coreA = clamp(lerp(0.18, 0.62, prox), 0, 0.62) * smoothstep(0.0, 0.22, prox) * vis;
+            stampGlow(ctx, fp.x, fp.y, coreR * 2.4, FLYBY_PASS_STAR.col, coreA * 0.82, true);
+            stampGlow(ctx, fp.x, fp.y, coreR * 0.95, PALETTE.silverWhite, coreA * 0.92, false);
+            // 3. Restrained silk-like horizontal cinema anamorphic streak (prox > 0.25)
+            if (prox > 0.25) {
+              const streakFade = smoothstep(0.25, 0.55, prox);
+              const halfLen = lerp(40, 210, prox);
+              const streakA = 0.32 * prox * streakFade * vis;
+              drawAnamorphicFlare(ctx, fp.x, fp.y, halfLen, lerp(1.1, 2.6, prox), FLYBY_PASS_STAR.col, streakA);
+            }
+          }
+        }
+      }
     }
 
     // 4. The 16 Real J2000 3D Gemini Stars — ZERO labels, ZERO lines, Pure Optical Twin Resonance!
