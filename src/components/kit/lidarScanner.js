@@ -35,7 +35,8 @@ const REVEAL_T = 162.63;                             // "[02:42.63] If I can" in
 const WIPE_DUR = 0.14;                               // 162.63s -> 162.77s boot-ignition laser wipe
 const ERASE_START_T = 166.00;                        // 2:46.00 -> 10-sweep progressive room de-materialization
 const ERASE_SWEEP_COUNT = 10;                        // Sweeps 0..9 erase objects 1..10 -> pure void at 173.385s!
-const CRT_OFF_START_T = 176.88;                      // 0.62s authentic CRT monitor power-off collapse (176.88s -> 177.50s)
+const CRT_OFF_START_T = 176.88;                      // 0.62s V2.0 stardust vortex implosion -> dual-eye star core (176.88s -> 177.50s)
+const STARCORE_MERGE_T = 177.26;                     // T1 -> T2 boundary (0.38s vortex suction + 0.24s star-core singularity)
 
 const MAX_LIDAR_PTS = 34000;
 const BUCKET_COUNT = 4096; // 16 x 16 x 16 true-RGB quantized color LUT (step = 17)
@@ -2055,6 +2056,408 @@ function getPhase4AVocalStamp(t) {
 }
 
 /**
+ * V2.0 Transition T1–T2 (`176.88s – 177.50s`): Stardust Vortex Implosion -> Dual-Eye Star Core Singularity
+ * Replaces the old CRT horizontal power-off blackout with a continuous 100% deterministic logarithmic-spiral
+ * suction of Gemini-chan's point cloud + binary-star orbit merger of her heterochromatic eyes into exact (0.50w, 0.50h).
+ * Peaks at brightness 1.0 at t = 177.50s for pixel-locked handoff into honeycombOutro.js T3 bloom.
+ */
+function renderStardustCoreImplosion(ctx, w, h, cloud, t, beat, headAnchorX, headAnchorY, targetCenterY, camZoom) {
+  const coreX = w * 0.50;
+  const coreY = h * 0.50;
+  const implodeT = clamp(t - CRT_OFF_START_T, 0, LIDAR_END_T - CRT_OFF_START_T); // 0 .. 0.62s
+  const t1Dur = STARCORE_MERGE_T - CRT_OFF_START_T; // 0.38s
+  const t2Dur = LIDAR_END_T - STARCORE_MERGE_T;     // 0.24s
+  const t1Frac = clamp(implodeT / t1Dur, 0, 1);
+  const t2Frac = clamp((implodeT - t1Dur) / t2Dur, 0, 1);
+  const e2 = easeOutCubic(t2Frac);
+
+  // Subtle ambient star-sea compression halo building behind the singularity
+  const corePre = smoothstep(0.55, 1.0, t1Frac);
+  const coreEnergy = clamp(corePre * 0.65 + e2 * 0.35, 0, 1);
+  if (coreEnergy > 0.01) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const bgHaloR = lerp(70, 195, coreEnergy);
+    const bgHalo = ctx.createRadialGradient(coreX, coreY, 4, coreX, coreY, bgHaloR);
+    bgHalo.addColorStop(0.0, rgba('#88D8FF', 0.22 * coreEnergy));
+    bgHalo.addColorStop(0.42, rgba('#5A7CE8', 0.11 * coreEnergy));
+    bgHalo.addColorStop(0.74, rgba('#46246E', 0.055 * coreEnergy));
+    bgHalo.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = bgHalo;
+    ctx.beginPath();
+    ctx.arc(coreX, coreY, bgHaloR, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 1. Body point-cloud logarithmic spiral suction (objId === 0, ptag === 3)
+  if (cloud) {
+    const count = cloud.count;
+    const uArr = cloud.u;
+    const vArr = cloud.v;
+    const wArr = cloud.w;
+    const rArr = cloud.r;
+    const gArr = cloud.g;
+    const bArr = cloud.b;
+    const tagArr = cloud.tag;
+    const objIdArr = cloud.objId;
+    const seedAArr = cloud.seedA;
+    const seedBArr = cloud.seedB;
+    const twkArr = cloud.twinklePhase;
+
+    BUCKET_HEAD_BASE.fill(-1);
+    BUCKET_HEAD_ADD.fill(-1);
+    let activeBaseCount = 0;
+    let activeAddCount = 0;
+
+    // 3 batched streak coordinate lists (ice-blue, lavender-violet, pearl-white) for fast 4K centripetal trails
+    const streakIce = [];
+    const streakViolet = [];
+    const streakPearl = [];
+    const maxRRef = h * 0.34;
+    const baseBright = 1.02 + beat.pulse * 0.05;
+    // Fade out residual Phase 5 flicker immediately in first 0.08s so vortex dissolution feels pure & fluid
+    const residualFlicker = (1 - smoothstep(0.0, 0.08, implodeT)) * 0.25;
+
+    for (let i = 0; i < count; i++) {
+      if (objIdArr[i] !== 0) continue;
+      const ptag = tagArr[i];
+      if (ptag !== 3) continue; // Twin eyes are handled smoothly by binary-star orbit below
+
+      const x0 = headAnchorX + (uArr[i] * w - headAnchorX) * camZoom;
+      const y0 = targetCenterY + (vArr[i] * h - headAnchorY) * camZoom;
+      const dx0 = x0 - coreX;
+      const dy0 = y0 - coreY;
+      const r0 = Math.hypot(dx0, dy0);
+      const ang0 = Math.atan2(dy0, dx0);
+      const rNorm = clamp(r0 / maxRRef, 0, 1);
+
+      const sA = seedAArr[i];
+      const sB = seedBArr[i];
+      const isTrailingWisp = sB < 0.055; // < 6% lingering stardust wisp trails into T2
+
+      let u;
+      let swirlMax;
+      let fadeMul = 1.0;
+      if (isTrailingWisp) {
+        const wispStart = 0.04 + sA * 0.08;
+        u = clamp((implodeT - wispStart) / 0.48, 0, 1);
+        if (u >= 0.995) continue;
+        swirlMax = lerp(1.05, 1.35, sA);
+        fadeMul = (1 - smoothstep(0.68, 0.99, u)) * 0.88;
+      } else {
+        // Outer points begin moving first, inner core moves last; all main points finish by 177.26s (t1Frac = 1)
+        const delay = (1 - rNorm) * 0.14 + sA * 0.06;
+        u = clamp((t1Frac - delay) / 0.80, 0, 1);
+        if (u >= 0.995) continue;
+        swirlMax = lerp(0.85, 1.35, rNorm * 0.65 + sB * 0.35);
+        fadeMul = 1 - smoothstep(0.84, 0.995, u);
+      }
+
+      const pull = Math.pow(u, 1.95);
+      const ang = ang0 + swirlMax * Math.pow(u, 1.35);
+      const r = r0 * (1 - pull);
+      const px = coreX + Math.cos(ang) * r;
+      const py = coreY + Math.sin(ang) * r;
+      if (px < -12 || px > w + 12 || py < -12 || py > h + 12) continue;
+
+      const pw = wArr[i];
+      const boost = 1.10 + pw * 0.18;
+      let cr = Math.min(255, rArr[i] * boost + 10);
+      let cg = Math.min(255, gArr[i] * boost + 8);
+      let cb = Math.min(255, bArr[i] * boost + 16);
+
+      // Gentle blue-violet stardust luminescence as points accelerate toward core (keep rich sapphire/violet, avoid flat white washout)
+      const compressGlow = smoothstep(0.20, 0.92, u);
+      const isVioletTint = sB > 0.50;
+      cr = lerp(cr, isVioletTint ? 186 : 112, compressGlow * 0.54);
+      cg = lerp(cg, isVioletTint ? 132 : 196, compressGlow * 0.56);
+      cb = lerp(cb, 255, compressGlow * 0.68);
+
+      const breathe = 0.92 + 0.10 * Math.sin(t * 2.6 + twkArr[i]);
+      const instab = residualFlicker > 0.01 ? lerp(1.0, 0.86 + 0.24 * Math.sin(t * 19.5 + twkArr[i]), residualFlicker) : 1.0;
+      const densityDamp = lerp(1.0, 0.74, smoothstep(0.35, 0.88, u));
+      const intensity = baseBright * (0.90 + pw * 0.14) * breathe * instab * densityDamp * fadeMul;
+
+      const scaleC = clamp(intensity, 0.08, 1.12);
+      const fr = clamp(Math.round(cr * scaleC), 0, 255);
+      const fg = clamp(Math.round(cg * scaleC), 0, 255);
+      const fb = clamp(Math.round(cb * scaleC), 0, 255);
+      if (fr < 10 && fg < 12 && fb < 16) continue;
+
+      const baseDot = (pw > 0.68 ? 1.44 : pw > 0.32 ? 1.24 : 1.02) * camZoom;
+      const dotW = baseDot * lerp(1.0, 0.72, compressGlow);
+      const dotH = dotW;
+      SCR_X[i] = px - dotW * 0.5;
+      SCR_Y[i] = py - dotH * 0.5;
+      SCR_W[i] = dotW;
+      SCR_H[i] = dotH;
+
+      const bucket = quantBucketIndex(fr, fg, fb);
+      // Keep dense body vortex in source-over so individual blue-violet stardust layers stay crisp & never blow out white;
+      // reserve additive pass for trailing wisps and brightest final-arrival sparks
+      const useAddPass = isTrailingWisp || (compressGlow > 0.84 && pw > 0.65);
+      if (useAddPass) {
+        if (BUCKET_HEAD_ADD[bucket] === -1) ACTIVE_ADD_LIST[activeAddCount++] = bucket;
+        NEXT_ADD[i] = BUCKET_HEAD_ADD[bucket];
+        BUCKET_HEAD_ADD[bucket] = i;
+      } else {
+        if (BUCKET_HEAD_BASE[bucket] === -1) ACTIVE_BASE_LIST[activeBaseCount++] = bucket;
+        NEXT_BASE[i] = BUCKET_HEAD_BASE[bucket];
+        BUCKET_HEAD_BASE[bucket] = i;
+      }
+
+      // Short centripetal velocity streak for moving points (capped at 15px for crisp starlight filaments)
+      if (u > 0.07 && u < 0.96 && (pw > 0.36 || isTrailingWisp || (i & 3) === 0)) {
+        const uPrev = Math.max(0, u - 0.07);
+        const pullPrev = Math.pow(uPrev, 1.95);
+        const angPrev = ang0 + swirlMax * Math.pow(uPrev, 1.35);
+        const rPrev = r0 * (1 - pullPrev);
+        let sx = coreX + Math.cos(angPrev) * rPrev;
+        let sy = coreY + Math.sin(angPrev) * rPrev;
+        const sdx = px - sx;
+        const sdy = py - sy;
+        const slen = Math.hypot(sdx, sdy);
+        if (slen > 1.4) {
+          if (slen > 15.0) {
+            const k = 15.0 / slen;
+            sx = px - sdx * k;
+            sy = py - sdy * k;
+          }
+          const targetArr = pw > 0.72 ? streakPearl : isVioletTint ? streakViolet : streakIce;
+          targetArr.push(sx, sy, px, py);
+        }
+      }
+    }
+
+    // Draw batched centripetal velocity streaks underneath points
+    if (streakIce.length > 0 || streakViolet.length > 0 || streakPearl.length > 0) {
+      const streakFade = (1 - smoothstep(0.86, 1.0, t1Frac) * 0.42) * (1 - smoothstep(0.35, 0.95, t2Frac));
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      const drawStreakBatch = (arr, colHex, alpha, lw) => {
+        if (arr.length === 0 || alpha <= 0.005) return;
+        ctx.strokeStyle = rgba(colHex, alpha);
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        for (let k = 0; k < arr.length; k += 4) {
+          ctx.moveTo(arr[k], arr[k + 1]);
+          ctx.lineTo(arr[k + 2], arr[k + 3]);
+        }
+        ctx.stroke();
+      };
+      drawStreakBatch(streakIce, '#7CCBFF', 0.22 * streakFade, 0.95);
+      drawStreakBatch(streakViolet, '#BC92FF', 0.20 * streakFade, 0.95);
+      drawStreakBatch(streakPearl, '#DDF0FF', 0.28 * streakFade, 1.05);
+      ctx.restore();
+    }
+
+    // Draw bucketed body points
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    for (let bIdx = 0; bIdx < activeBaseCount; bIdx++) {
+      const bucket = ACTIVE_BASE_LIST[bIdx];
+      ctx.fillStyle = COLOR_LUT[bucket];
+      let idx = BUCKET_HEAD_BASE[bucket];
+      while (idx !== -1) {
+        ctx.fillRect(SCR_X[idx], SCR_Y[idx], SCR_W[idx], SCR_H[idx]);
+        idx = NEXT_BASE[idx];
+      }
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    for (let bIdx = 0; bIdx < activeAddCount; bIdx++) {
+      const bucket = ACTIVE_ADD_LIST[bIdx];
+      ctx.fillStyle = COLOR_LUT[bucket];
+      let idx = BUCKET_HEAD_ADD[bucket];
+      while (idx !== -1) {
+        ctx.fillRect(SCR_X[idx], SCR_Y[idx], SCR_W[idx], SCR_H[idx]);
+        idx = NEXT_ADD[idx];
+      }
+    }
+    ctx.restore();
+  }
+
+  // 2. Heterochromatic Twin Eyes Binary-Star Spiral Merger (T1: 176.88s -> 177.26s)
+  if (cloud && t1Frac < 0.999) {
+    const lx0 = headAnchorX + (cloud.leftEye.nx * w - headAnchorX) * camZoom;
+    const ly0 = targetCenterY + (cloud.leftEye.ny * h - headAnchorY) * camZoom;
+    const rx0 = headAnchorX + (cloud.rightEye.nx * w - headAnchorX) * camZoom;
+    const ry0 = targetCenterY + (cloud.rightEye.ny * h - headAnchorY) * camZoom;
+    const midX0 = (lx0 + rx0) * 0.5;
+    const midY0 = (ly0 + ry0) * 0.5;
+    const sepR0 = Math.hypot(rx0 - midX0, ry0 - midY0);
+    const sepAng0 = Math.atan2(ry0 - midY0, rx0 - midX0);
+
+    const evalTwinEyes = (u) => {
+      const uEase = u * u * (3 - 2 * u);
+      const mx = lerp(midX0, coreX, uEase);
+      const my = lerp(midY0, coreY, uEase);
+      const theta = sepAng0 + 1.45 * Math.PI * (u * u * (2.1 - 1.1 * u));
+      const bloomArch = 1 + 1.95 * Math.sin(u * Math.PI) * (1 - u * 0.45);
+      const sepR = sepR0 * bloomArch * Math.pow(1 - u, 1.32);
+      const dx = Math.cos(theta) * sepR;
+      const dy = Math.sin(theta) * sepR;
+      return { lx: mx - dx, ly: my - dy, rx: mx + dx, ry: my + dy };
+    };
+
+    const cur = evalTwinEyes(t1Frac);
+
+    // Delicate binary-star curved spiral ribbons behind the twin eyes
+    if (t1Frac > 0.03) {
+      const trailSteps = 14;
+      const trailSpan = Math.min(t1Frac, 0.38);
+      const ribbonFade = smoothstep(0.03, 0.14, t1Frac) * (1 - smoothstep(0.88, 1.0, t1Frac) * 0.35);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      for (let s = 0; s < trailSteps; s++) {
+        const ua = Math.max(0, t1Frac - (trailSpan * (s + 1)) / trailSteps);
+        const ub = Math.max(0, t1Frac - (trailSpan * s) / trailSteps);
+        const pa = evalTwinEyes(ua);
+        const pb = evalTwinEyes(ub);
+        const segFrac = 1 - s / trailSteps;
+        const segA = segFrac * segFrac * 0.72 * ribbonFade;
+        const lw = 1.3 + segFrac * 2.5;
+
+        ctx.strokeStyle = rgba('#FF4FA3', segA);
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        ctx.moveTo(pa.lx, pa.ly);
+        ctx.lineTo(pb.lx, pb.ly);
+        ctx.stroke();
+
+        ctx.strokeStyle = rgba('#FFC86B', segA);
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        ctx.moveTo(pa.rx, pa.ry);
+        ctx.lineTo(pb.rx, pb.ry);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Steady non-flickering magenta (#FF4FA3) & warm-gold (#FFC86B) twin star flares
+    const eyeFadeOut = 1 - smoothstep(0.88, 1.0, t1Frac);
+    const flareInt = lerp(0.92, 1.18, t1Frac) * eyeFadeOut;
+    const spikeSc = lerp(1.02, 1.20, t1Frac);
+    const rotDrift = t1Frac * 0.36;
+    drawEyeStarFlare(ctx, cur.lx, cur.ly, '#FF4FA3', flareInt, 0.03 + rotDrift, spikeSc, true);
+    drawEyeStarFlare(ctx, cur.rx, cur.ry, '#FFC86B', flareInt, -0.03 + rotDrift, spikeSc, true);
+  }
+
+  // 3. T2 Dual-Star Singularity Core (`177.26s -> 177.50s`, pre-warming smoothly across late T1)
+  // Core white r: 6 -> 10px | Inner ice-blue #88D8FF r: 26 -> 42px | Outer faint magenta/gold dual halo + 4-pt rotating cross
+  // Strictly maintains brightness = 1.0 PEAK at t = 177.50s (ZERO blackout!)
+  const mergeVis = smoothstep(0.72, 1.0, t1Frac);
+  if (mergeVis > 0.005) {
+    const coreWhiteR = lerp(6.0, 10.0, e2) * lerp(0.65, 1.0, mergeVis);
+    const innerIceR = lerp(26.0, 42.0, e2) * lerp(0.72, 1.0, mergeVis);
+    const outerDualR = lerp(56.0, 88.0, e2) * lerp(0.75, 1.0, mergeVis);
+    const crossRot = t2Frac * 0.28; // matches honeycombOutro.js T3 handoff start angle 0.28 rad!
+    const peakGain = lerp(0.72, 1.0, mergeVis);
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Outer faint heterochromatic magenta (#FF4FA3) & warm-gold (#FFC86B) dual micro-halos
+    const offDist = lerp(6.5, 4.0, e2);
+    const offAng = crossRot * 1.4 - 0.55;
+    const ox = Math.cos(offAng) * offDist;
+    const oy = Math.sin(offAng) * offDist;
+
+    const magGrad = ctx.createRadialGradient(coreX - ox, coreY - oy, 2, coreX - ox, coreY - oy, outerDualR);
+    magGrad.addColorStop(0.0, rgba('#FF4FA3', 0.24 * peakGain));
+    magGrad.addColorStop(0.45, rgba('#FF4FA3', 0.09 * peakGain));
+    magGrad.addColorStop(1.0, 'rgba(255, 79, 163, 0)');
+    ctx.fillStyle = magGrad;
+    ctx.beginPath();
+    ctx.arc(coreX - ox, coreY - oy, outerDualR, 0, TAU);
+    ctx.fill();
+
+    const gldGrad = ctx.createRadialGradient(coreX + ox, coreY + oy, 2, coreX + ox, coreY + oy, outerDualR);
+    gldGrad.addColorStop(0.0, rgba('#FFC86B', 0.22 * peakGain));
+    gldGrad.addColorStop(0.45, rgba('#FFC86B', 0.08 * peakGain));
+    gldGrad.addColorStop(1.0, 'rgba(255, 200, 107, 0)');
+    ctx.fillStyle = gldGrad;
+    ctx.beginPath();
+    ctx.arc(coreX + ox, coreY + oy, outerDualR, 0, TAU);
+    ctx.fill();
+
+    // Inner ice-blue (#88D8FF) halo (radius 26 -> 42px)
+    const iceGrad = ctx.createRadialGradient(coreX, coreY, coreWhiteR * 0.4, coreX, coreY, innerIceR * 1.45);
+    iceGrad.addColorStop(0.0, rgba('#FFFFFF', 0.92 * peakGain));
+    iceGrad.addColorStop(0.28, rgba('#88D8FF', 0.78 * peakGain));
+    iceGrad.addColorStop(0.68, rgba('#88D8FF', 0.28 * peakGain));
+    iceGrad.addColorStop(1.0, 'rgba(136, 216, 255, 0)');
+    ctx.fillStyle = iceGrad;
+    ctx.beginPath();
+    ctx.arc(coreX, coreY, innerIceR * 1.45, 0, TAU);
+    ctx.fill();
+
+    // Crisp pure-white core (radius 6 -> 10px, peak brightness 1.0 at 177.50s)
+    const whiteGrad = ctx.createRadialGradient(coreX, coreY, 0, coreX, coreY, coreWhiteR * 1.6);
+    whiteGrad.addColorStop(0.0, rgba('#FFFFFF', 1.0 * peakGain));
+    whiteGrad.addColorStop(0.55, rgba('#FFFFFF', 0.94 * peakGain));
+    whiteGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = whiteGrad;
+    ctx.beginPath();
+    ctx.arc(coreX, coreY, coreWhiteR * 1.6, 0, TAU);
+    ctx.fill();
+
+    // Gently rotating 4-point cross star flare
+    const armLen = lerp(52, 96, e2) * lerp(0.75, 1.0, mergeVis);
+    const diagLen = lerp(18, 32, e2) * lerp(0.75, 1.0, mergeVis);
+    ctx.save();
+    ctx.translate(coreX, coreY);
+    ctx.rotate(crossRot);
+
+    const drawCoreNeedle = (rx, ry, halfW, colHex, alpha) => {
+      const g = ctx.createLinearGradient(-rx, -ry, rx, ry);
+      g.addColorStop(0.0, rgba(colHex, 0));
+      g.addColorStop(0.32, rgba(colHex, alpha * 0.52));
+      g.addColorStop(0.50, rgba('#FFFFFF', alpha));
+      g.addColorStop(0.68, rgba(colHex, alpha * 0.52));
+      g.addColorStop(1.0, rgba(colHex, 0));
+      ctx.fillStyle = g;
+      const len = Math.max(1, Math.hypot(rx, ry));
+      const nx = (-ry / len) * halfW;
+      const ny = (rx / len) * halfW;
+      ctx.beginPath();
+      ctx.moveTo(-rx, -ry);
+      ctx.lineTo(nx, ny);
+      ctx.lineTo(rx, ry);
+      ctx.lineTo(-nx, -ny);
+      ctx.closePath();
+      ctx.fill();
+    };
+
+    drawCoreNeedle(armLen, 0, 1.6 + e2 * 0.8, '#88D8FF', 0.92 * peakGain);
+    drawCoreNeedle(0, armLen, 1.6 + e2 * 0.8, '#88D8FF', 0.92 * peakGain);
+    drawCoreNeedle(armLen * 0.48, 0, 0.85, '#FFFFFF', 0.96 * peakGain);
+    drawCoreNeedle(0, armLen * 0.48, 0.85, '#FFFFFF', 0.96 * peakGain);
+
+    // Faint magenta / gold diagonal hints echoing the merged heterochromatic eyes
+    const d45 = diagLen * 0.7071;
+    drawCoreNeedle(d45, d45, 0.9, '#FF4FA3', 0.46 * peakGain);
+    drawCoreNeedle(-d45, d45, 0.9, '#FFC86B', 0.46 * peakGain);
+    ctx.restore();
+
+    // Subtle poised energy ring around core just before 177.50s bloom
+    if (t2Frac > 0.15) {
+      const poiseU = smoothstep(0.15, 1.0, t2Frac);
+      ctx.strokeStyle = rgba('#B4E8FF', 0.28 * poiseU);
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(coreX, coreY, lerp(14, 24, poiseU), 0, TAU);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+}
+
+/**
  * Main Entry: Render V5.1 Act VI Climax First-Person 360° LiDAR SLAM Sequence (147.66s – 163.48s).
  */
 export function renderLidarExecutionScene(ctx, state) {
@@ -2500,145 +2903,89 @@ export function renderLidarExecutionScene(ctx, state) {
   const headAnchorX = cloud3 ? ((cloud3.leftEye.nx + cloud3.rightEye.nx) * 0.5) * w : w * 0.497;
   const headAnchorY = cloud3 ? ((cloud3.leftEye.ny + cloud3.rightEye.ny) * 0.5) * h : h * 0.477;
 
-  // Authentic CRT Monitor Power-Off Collapse (`176.88s -> 177.50s`, 0.62s):
-  //   Stage A (0.00..0.42): Vertical deflection collapse -> squashes live figure & eyes into blazing horizontal beam!
-  //   Stage B (0.42..0.80): Horizontal beam snaps inward -> searing central white-cyan phosphor spot!
-  //   Stage C (0.80..1.00): Phosphor dot cools and extinguishes into pitch black!
-  const isCrtOff = t >= CRT_OFF_START_T;
-  const crtP = isCrtOff ? clamp((t - CRT_OFF_START_T) / (LIDAR_END_T - CRT_OFF_START_T), 0, 1) : 0;
-  const crtSquashY = !isCrtOff
-    ? 1.0
-    : crtP < 0.42
-      ? Math.max(0.012, 1 - Math.pow(crtP / 0.42, 1.55))
-      : 0.0;
-  const crtStretchX = !isCrtOff
-    ? 1.0
-    : crtP < 0.42
-      ? 1.0 + (crtP / 0.42) * 0.14
-      : 1.0;
-  const crtOverdrive = isCrtOff && crtP < 0.42 ? 1.0 + (crtP / 0.42) * 0.45 : 1.0;
+  // V2.0 Transition T1–T2 (`176.88s -> 177.50s`, 0.62s):
+  //   T1 (176.88s – 177.26s): Stardust dissolution & logarithmic-spiral suction + twin-eye binary spiral orbit
+  //   T2 (177.26s – 177.50s): Heterochromatic dual-star merger into peak-luminance star core at (0.50w, 0.50h)
+  const isStarCoreImplode = t >= CRT_OFF_START_T;
+  if (isStarCoreImplode) {
+    const targetCenterY = lerp(headAnchorY, h * 0.50, 0.65);
+    renderStardustCoreImplosion(ctx, w, h, cloud3, t, beat, headAnchorX, headAnchorY, targetCenterY, 1.30);
+    ctx.restore();
+    return;
+  }
 
   // Gentle golden-violet warmth tapers softly into cold unstable void starlight
   const residualShock = (1 - smoothstep(166.0, 173.2, t)) * 0.42;
 
   let ptsCount = 0;
 
-  // Render Gemini-chan (+ remaining room during sweeps 0..9) under uniform head zoom & CRT vertical deflection squash
-  if (crtSquashY > 0.005) {
-    ctx.save();
-    if (camZoom > 1.0005 || isCrtOff) {
-      // Shift view smoothly toward her head/eyes while zooming, then squash vertically around horizontal center
-      const targetCenterY = lerp(headAnchorY, h * 0.50, zoomU * 0.65);
-      ctx.translate(headAnchorX, targetCenterY);
-      ctx.scale(camZoom * crtStretchX, camZoom * crtSquashY);
-      ctx.translate(-headAnchorX, -headAnchorY);
-    }
+  // Render Gemini-chan (+ remaining room during sweeps 0..9) under uniform head zoom (`166.00s -> 176.88s`, zero regression)
+  ctx.save();
+  if (camZoom > 1.0005) {
+    // Shift view smoothly toward her head/eyes while zooming
+    const targetCenterY = lerp(headAnchorY, h * 0.50, zoomU * 0.65);
+    ctx.translate(headAnchorX, targetCenterY);
+    ctx.scale(camZoom, camZoom);
+    ctx.translate(-headAnchorX, -headAnchorY);
+  }
 
-    ptsCount = renderLidarPointCloud(ctx, w, h, cloud3, {
-      t,
-      scanX,
-      waveR,
-      roomDensity: 1.0,
-      knockedChairDensity: 1.0,
-      figureLowerDensity: 1.0,
-      figureUpperDensity: 1.0,
-      eyeGlow: 1.0,
-      baseBrightness: (1.02 + beat.pulse * 0.05) * crtOverdrive,
-      persistenceFloor: lerp(0.58, 0.90, voidStillness),
-      shockR: 1.25,
-      shockStrength: residualShock,
-      eraseSweepIdx,
-      eraseScanX: scanX,
-      voidStillness,
-      figureFlicker,
+  ptsCount = renderLidarPointCloud(ctx, w, h, cloud3, {
+    t,
+    scanX,
+    waveR,
+    roomDensity: 1.0,
+    knockedChairDensity: 1.0,
+    figureLowerDensity: 1.0,
+    figureUpperDensity: 1.0,
+    eyeGlow: 1.0,
+    baseBrightness: 1.02 + beat.pulse * 0.05,
+    persistenceFloor: lerp(0.58, 0.90, voidStillness),
+    shockR: 1.25,
+    shockStrength: residualShock,
+    eraseSweepIdx,
+    eraseScanX: scanX,
+    voidStillness,
+    figureFlicker,
+    isFast: false,
+  });
+
+  if (laserAlpha > 0.01) {
+    drawLaserSweepOptics(ctx, w, h, scanX, waveR, {
+      alpha: laserAlpha,
       isFast: false,
+      t,
+      cloud: null,
+      trailWidthFrac: 0.135,
+      shockActive: residualShock * 0.6,
     });
-
-    if (laserAlpha > 0.01 && !isCrtOff) {
-      drawLaserSweepOptics(ctx, w, h, scanX, waveR, {
-        alpha: laserAlpha,
-        isFast: false,
-        t,
-        cloud: null,
-        trailWidthFrac: 0.135,
-        shockActive: residualShock * 0.6,
-      });
-    }
-
-    // Unstable heterochromatic ✦ eye emitters (asymmetric voltage-sag dips + sharp re-ignition spikes!)
-    if (cloud3) {
-      const lx = cloud3.leftEye.nx * w;
-      const ly = cloud3.leftEye.ny * h;
-      const rx = cloud3.rightEye.nx * w;
-      const ry = cloud3.rightEye.ny * h;
-
-      const eyeTick = Math.floor(t * 26);
-      const lRand = hash1D(eyeTick * 17, 8311);
-      const rRand = hash1D(eyeTick * 17 + 7, 8329);
-      const lDip = lRand < 0.14 * figureFlicker ? lerp(0.24, 0.50, hash1D(eyeTick, 8353)) : lRand > 0.90 ? 1.22 : 1.0;
-      const rDip = rRand < 0.14 * figureFlicker ? lerp(0.24, 0.50, hash1D(eyeTick, 8369)) : rRand > 0.90 ? 1.22 : 1.0;
-      const lWave = 0.88 + 0.14 * Math.sin(t * 23.0) + 0.07 * Math.sin(t * 41.3);
-      const rWave = 0.88 + 0.14 * Math.sin(t * 19.7 + 1.4) + 0.07 * Math.sin(t * 37.9);
-
-      const baseEye = (0.76 + beat.pulse * 0.10) * crtOverdrive;
-      const flareL = clamp(baseEye * lerp(1.0, lWave * lDip, figureFlicker), 0.16, 1.30);
-      const flareR = clamp(baseEye * lerp(1.0, rWave * rDip, figureFlicker), 0.16, 1.30);
-      const spikeScaleL = clamp(0.84 + flareL * 0.18, 0.45, 1.16);
-      const spikeScaleR = clamp(0.84 + flareR * 0.18, 0.45, 1.16);
-
-      drawEyeStarFlare(ctx, lx, ly, PALETTE.eyeMagenta, flareL, 0.03, spikeScaleL, true);
-      drawEyeStarFlare(ctx, rx, ry, PALETTE.eyeGold, flareR, -0.03, spikeScaleR, true);
-    }
-
-    ctx.restore();
   }
 
-  // Authentic CRT Power-Off Deflection Beam & Phosphor Dot Overlay (`176.88s -> 177.50s`)
-  if (isCrtOff) {
-    const cy = h * 0.50;
-    const cx = w * 0.50;
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
+  // Unstable heterochromatic ✦ eye emitters (asymmetric voltage-sag dips + sharp re-ignition spikes!)
+  if (cloud3) {
+    const lx = cloud3.leftEye.nx * w;
+    const ly = cloud3.leftEye.ny * h;
+    const rx = cloud3.rightEye.nx * w;
+    const ry = cloud3.rightEye.ny * h;
 
-    if (crtP < 0.42) {
-      // Stage A: Vertical yoke collapsing -> intensifying blinding horizontal phosphor scanline
-      const q = crtP / 0.42;
-      const lineAlpha = smoothstep(0.15, 0.95, q);
-      const halfH = lerp(6.0, 1.8, q);
-      const g = ctx.createLinearGradient(0, cy, w, cy);
-      g.addColorStop(0.0, rgba('#60E8FF', 0.05 * lineAlpha));
-      g.addColorStop(0.25, rgba('#A8F8FF', 0.65 * lineAlpha));
-      g.addColorStop(0.50, rgba('#FFFFFF', 0.98 * lineAlpha));
-      g.addColorStop(0.75, rgba('#A8F8FF', 0.65 * lineAlpha));
-      g.addColorStop(1.0, rgba('#60E8FF', 0.05 * lineAlpha));
-      ctx.fillStyle = g;
-      ctx.fillRect(0, cy - halfH, w, halfH * 2);
-      stampGlow(ctx, cx, cy, 24 + q * 38, '#B8FAFF', 0.45 * lineAlpha, false);
-    } else if (crtP < 0.80) {
-      // Stage B: Horizontal yoke snaps inward into a searing white-cyan CRT phosphor dot!
-      const q = (crtP - 0.42) / 0.38;
-      const lineW = Math.max(4, w * Math.pow(1 - q, 2.35));
-      const g = ctx.createLinearGradient(cx - lineW * 0.5, cy, cx + lineW * 0.5, cy);
-      g.addColorStop(0.0, 'rgba(120, 240, 255, 0)');
-      g.addColorStop(0.22, rgba('#7CEEFF', 0.82));
-      g.addColorStop(0.50, rgba('#FFFFFF', 0.99));
-      g.addColorStop(0.78, rgba('#7CEEFF', 0.82));
-      g.addColorStop(1.0, 'rgba(120, 240, 255, 0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(cx - lineW * 0.5, cy - 1.9, lineW, 3.8);
+    const eyeTick = Math.floor(t * 26);
+    const lRand = hash1D(eyeTick * 17, 8311);
+    const rRand = hash1D(eyeTick * 17 + 7, 8329);
+    const lDip = lRand < 0.14 * figureFlicker ? lerp(0.24, 0.50, hash1D(eyeTick, 8353)) : lRand > 0.90 ? 1.22 : 1.0;
+    const rDip = rRand < 0.14 * figureFlicker ? lerp(0.24, 0.50, hash1D(eyeTick, 8369)) : rRand > 0.90 ? 1.22 : 1.0;
+    const lWave = 0.88 + 0.14 * Math.sin(t * 23.0) + 0.07 * Math.sin(t * 41.3);
+    const rWave = 0.88 + 0.14 * Math.sin(t * 19.7 + 1.4) + 0.07 * Math.sin(t * 37.9);
 
-      const dotR = lerp(34, 15, q);
-      stampGlow(ctx, cx, cy, dotR * 1.8, '#70F0FF', 0.72, false);
-      stampGlow(ctx, cx, cy, dotR * 0.65, '#FFFFFF', 0.98, false);
-    } else {
-      // Stage C: Final lingering phosphor pinpoint cooling & extinguishing into pitch black!
-      const q = (crtP - 0.80) / 0.20;
-      const fade = Math.pow(1 - q, 1.8);
-      stampGlow(ctx, cx, cy, lerp(24, 5, q), '#8CEEFF', 0.65 * fade, false);
-      stampGlow(ctx, cx, cy, lerp(9, 2, q), '#FFFFFF', 0.95 * fade, false);
-    }
-    ctx.restore();
+    const baseEye = 0.76 + beat.pulse * 0.10;
+    const flareL = clamp(baseEye * lerp(1.0, lWave * lDip, figureFlicker), 0.16, 1.30);
+    const flareR = clamp(baseEye * lerp(1.0, rWave * rDip, figureFlicker), 0.16, 1.30);
+    const spikeScaleL = clamp(0.84 + flareL * 0.18, 0.45, 1.16);
+    const spikeScaleR = clamp(0.84 + flareR * 0.18, 0.45, 1.16);
+
+    drawEyeStarFlare(ctx, lx, ly, PALETTE.eyeMagenta, flareL, 0.03, spikeScaleL, true);
+    drawEyeStarFlare(ctx, rx, ry, PALETTE.eyeGold, flareR, -0.03, spikeScaleR, true);
   }
+
+  ctx.restore();
 
   // Progressive HUD offline & fade-out (`166.00s -> 171.20s`, accelerated alongside faster erasure!)
   const hudFade = 1 - smoothstep(169.00, 171.20, t);

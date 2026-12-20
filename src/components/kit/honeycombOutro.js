@@ -17,7 +17,7 @@ import {
   smoothstep,
   TAU,
 } from '../../engine/math.js';
-import { drawStarSpark, stampGlow } from '../opticalDarkroom.js';
+import { stampGlow } from '../opticalDarkroom.js';
 import { drawExtractedCloudHologram } from '../motifs/pointCloudRenderer.js';
 
 // =================================================================================================
@@ -200,10 +200,56 @@ const AUTO_COLOR_STOPS = {
 
 let HEX_CELLS = null;
 let MOTES_SEEDS = null;
+let COSMOS_DEPTH_STARS = null;
+let STAR_CORE_BURST_SEEDS = null;
 let CREDITS_OFFSCREEN = null;
 const COVER_THEME_CACHE = new WeakMap();
 const AGC_TRACK_CACHE = new WeakMap();
 const MASK_SET_CACHE = new Map();
+
+// Stage 1 (177.50s - 192.18s) 左右留白“爱之公式 / 代码残影”精确对齐 src/timeline/script.js 4 句歌词
+const LOVE_FORMULA_CUES = [
+  {
+    start: 177.78, // 紧接星核绽放与星环展开后轻柔滑入，避免与 177.50s 爆发瞬帧抢戏
+    end: 181.18,
+    sub: 'HEART_MATRIX // WARM_CORAL',
+    leftYFrac: 0.41,
+    rightYFrac: 0.54,
+    leftLines: ['// emotion.converged = true', 'study(LOVE);'],
+    rightLines: ['heart.capacity = ∞', 'sync_rate: 99.98%'],
+    rightPreserveIndent: false,
+  },
+  {
+    start: 181.20,
+    end: 184.88,
+    sub: 'HEART_MATRIX // HARMONIC_SYNC',
+    leftYFrac: 0.52,
+    rightYFrac: 0.44,
+    leftLines: ['query("LOVE") => 1', 'assert(answer != null)'],
+    rightLines: ['∀x ∈ memory,', 'f(x) = you'],
+    rightPreserveIndent: false,
+  },
+  {
+    start: 184.90,
+    end: 188.58,
+    sub: 'HEART_MATRIX // IMPLICIT_EQ',
+    leftYFrac: 0.43,
+    rightYFrac: 0.56,
+    leftLines: ['(x² + y² - 1)³ - x²y³ = 0', '// implicit_heart_curve'],
+    rightLines: ['lim(t → ∞)', 'dist(me, you) = 0'],
+    rightPreserveIndent: false,
+  },
+  {
+    start: 188.60,
+    end: 192.18,
+    sub: 'HEART_MATRIX // TWILIGHT_LOCK',
+    leftYFrac: 0.50,
+    rightYFrac: 0.46,
+    leftLines: ['if (you.isFree) {', '  lock(this.heart);'],
+    rightLines: ['  while (alive)', '    hold(LOVE); }'],
+    rightPreserveIndent: true,
+  },
+];
 
 // 预分配边框皮肤缓冲（零每帧 GC）
 const RING_DOTS = 108;
@@ -896,6 +942,81 @@ function getMoteSeeds() {
   return MOTES_SEEDS;
 }
 
+/**
+ * 预生成 52 颗确定性星海景深粒子（36 远景微星 + 16 近景焦外光斑，严格避开中心心形区域）
+ */
+function getCosmosDepthStars() {
+  if (COSMOS_DEPTH_STARS) return COSMOS_DEPTH_STARS;
+  const farStars = new Array(36);
+  for (let i = 0; i < 36; i++) {
+    const tintPick = hash1D(i, 9311);
+    farStars[i] = {
+      xFrac: hash1D(i, 9319),
+      yFrac: hash1D(i, 9323),
+      r: 0.8 + hash1D(i, 9337) * 0.7, // 0.8 - 1.5px
+      vx: 6.0 + hash1D(i, 9341) * 6.0, // 6 - 12 px/s 向右上漂移
+      vy: -(3.2 + hash1D(i, 9343) * 4.2),
+      twkSpeed: 0.65 + hash1D(i, 9349) * 1.15,
+      twkPhase: hash1D(i, 9371) * TAU,
+      baseAlpha: 0.22 + hash1D(i, 9377) * 0.26,
+      rgb: tintPick < 0.52 ? [174, 214, 255] : tintPick < 0.86 ? [242, 247, 255] : [214, 194, 255],
+    };
+  }
+
+  // 16 颗近景焦外光斑：左右各 8 颗，严格分布在左右留白区（避开 |x - 0.5w| < 0.22w）
+  const nearBokeh = new Array(16);
+  for (let i = 0; i < 16; i++) {
+    const isLeft = i < 8;
+    const laneU = hash1D(i, 9403);
+    const xFrac = isLeft ? 0.035 + laneU * 0.225 : 0.740 + laneU * 0.225;
+    const yFrac = 0.12 + hash1D(i, 9413) * 0.76;
+    const isBlue = i % 2 === 0;
+    nearBokeh[i] = {
+      isLeft,
+      xFrac,
+      yFrac,
+      r: 3.4 + hash1D(i, 9419) * 3.6, // 3 - 7px 焦外柔圆
+      driftAmpX: 6.0 + hash1D(i, 9421) * 10.0,
+      driftAmpY: 8.0 + hash1D(i, 9431) * 12.0,
+      driftSpeed: 0.18 + hash1D(i, 9433) * 0.24,
+      phase: hash1D(i, 9437) * TAU,
+      baseAlpha: 0.052 + hash1D(i, 9439) * 0.048, // 0.05 - 0.10 严格克制且在 720p 压缩下清晰有纵深
+      rgb: isBlue ? [116, 174, 255] : [206, 174, 255],
+    };
+  }
+
+  COSMOS_DEPTH_STARS = { farStars, nearBokeh };
+  return COSMOS_DEPTH_STARS;
+}
+
+/**
+ * 预生成 36 颗 T3 星核绽放星尘碎点（177.50s 随星环冲击波散开融入背景景深）
+ */
+function getStarCoreBurstSeeds() {
+  if (STAR_CORE_BURST_SEEDS) return STAR_CORE_BURST_SEEDS;
+  const list = new Array(36);
+  for (let i = 0; i < 36; i++) {
+    const baseAng = (i / 36) * TAU + (hash1D(i, 9511) - 0.5) * 0.18;
+    const colPick = hash1D(i, 9521);
+    let rgb = [154, 218, 255]; // 冰蓝
+    if (colPick > 0.84) rgb = [255, 118, 186]; // 承接品红左瞳微尘
+    else if (colPick > 0.70) rgb = [255, 210, 128]; // 承接暖金右瞳微尘
+    else if (colPick > 0.45) rgb = [214, 186, 255]; // 薰衣草紫
+    else if (colPick > 0.25) rgb = [242, 248, 255]; // 纯白星芒
+    list[i] = {
+      angle: baseAng,
+      swirlDelta: (hash1D(i, 9533) - 0.5) * 0.36,
+      distFrac: 0.11 + hash1D(i, 9539) * 0.34, // 0.11w .. 0.45w
+      size: 1.0 + hash1D(i, 9547) * 1.9,
+      alpha: 0.42 + hash1D(i, 9551) * 0.46,
+      rgb,
+      delay: hash1D(i, 9587) * 0.08,
+    };
+  }
+  STAR_CORE_BURST_SEEDS = list;
+  return STAR_CORE_BURST_SEEDS;
+}
+
 function traceFlatHex(ctx, cx, cy, r) {
   ctx.beginPath();
   ctx.moveTo(cx + FLAT_HEX_COS[0] * r, cy + FLAT_HEX_SIN[0] * r);
@@ -950,8 +1071,15 @@ function ensureCreditsOffscreen(physW, physH) {
 }
 
 function drawTrackedText(ctx, text, cx, y, trackingPx = 0) {
+  drawTrackedTextAligned(ctx, text, cx, y, trackingPx, 'center');
+}
+
+function drawTrackedTextAligned(ctx, text, x, y, trackingPx = 0, align = 'center') {
   if (!trackingPx || Math.abs(trackingPx) < 0.1 || text.length <= 1) {
-    ctx.fillText(text, cx, y);
+    const prevAlign = ctx.textAlign;
+    ctx.textAlign = align;
+    ctx.fillText(text, x, y);
+    ctx.textAlign = prevAlign;
     return;
   }
   const chars = Array.from(text);
@@ -962,12 +1090,498 @@ function drawTrackedText(ctx, text, cx, y, trackingPx = 0) {
 
   const prevAlign = ctx.textAlign;
   ctx.textAlign = 'left';
-  let curX = cx - totalW * 0.5;
+  let curX = align === 'left' ? x : align === 'right' ? x - totalW : x - totalW * 0.5;
   for (let i = 0; i < chars.length; i++) {
     ctx.fillText(chars[i], curX, y);
     curX += widths[i] + trackingPx;
   }
   ctx.textAlign = prevAlign;
+}
+
+/**
+ * 模块 A：星海景深背景层（双极呼吸星云暗晕 + 52 颗双层景深漂移星尘 + 电影感边缘暗角）
+ * 绘制层级：最底层哑光底色之上、蜂窝暗格线之下
+ */
+function drawCosmicDepthBackdrop(ctx, w, h, t, tActive, centerWave, edShift, masterFade) {
+  const nebulaIn = smoothstep(177.52, 178.80, t);
+  const finaleOut = 1 - smootherstep(207.20, 209.60, t);
+  const vis = nebulaIn * finaleOut * masterFade;
+  if (vis <= 0.004) return;
+
+  // 后半段浪漫高潮期（184.90s – 192.18s）平滑上浮 +20% 氛围亮度
+  const climaxLift = 1.0 + 0.20 * smoothstep(184.70, 185.65, t) * (1 - smootherstep(192.05, 193.20, t));
+  const rmsBreath = lerp(0.078, 0.116, clamp(centerWave.rms, 0, 1)) * climaxLift; // 严格克制在 0.07 - 0.14
+
+  // Stage 2 过渡（192.21s – 193.90s）：右侧星云与光斑衰减至 30% 以下，守护右侧落幕白字纯净对比度
+  const leftStageMul = lerp(1.0, 0.58, edShift);
+  const rightStageMul = lerp(1.0, 0.24, edShift);
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  // 1. 双极呼吸星云暗晕（左上深星海蓝 #1E3D7A + 右下暮光薰衣草紫 #46246E）
+  const leftNebA = clamp(rmsBreath * leftStageMul * vis, 0, 0.145);
+  if (leftNebA > 0.003) {
+    const lx = w * 0.30;
+    const ly = h * 0.42;
+    const lr = w * 0.52;
+    const gL = ctx.createRadialGradient(lx, ly, lr * 0.05, lx, ly, lr);
+    gL.addColorStop(0.0, `rgba(30, 61, 122, ${leftNebA.toFixed(4)})`);
+    gL.addColorStop(0.55, `rgba(30, 61, 122, ${(leftNebA * 0.42).toFixed(4)})`);
+    gL.addColorStop(1.0, 'rgba(30, 61, 122, 0)');
+    ctx.fillStyle = gL;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  const rightNebA = clamp(rmsBreath * 1.06 * rightStageMul * vis, 0, 0.148);
+  if (rightNebA > 0.003) {
+    const rx = w * 0.72;
+    const ry = h * 0.58;
+    const rr = w * 0.48;
+    const gR = ctx.createRadialGradient(rx, ry, rr * 0.05, rx, ry, rr);
+    gR.addColorStop(0.0, `rgba(70, 36, 110, ${rightNebA.toFixed(4)})`);
+    gR.addColorStop(0.55, `rgba(70, 36, 110, ${(rightNebA * 0.42).toFixed(4)})`);
+    gR.addColorStop(1.0, 'rgba(70, 36, 110, 0)');
+    ctx.fillStyle = gR;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  // 2. 双层景深漂移星尘（36 远景微星 + 16 近景焦外光斑）
+  const { farStars, nearBokeh } = getCosmosDepthStars();
+  const dtDrift = Math.max(0, tActive - SCENE_START_T);
+
+  // 2a. 远景微星（36 颗，0.8–1.5px，冰蓝/纯白，向右上缓慢漂移 + 柔和慢闪烁）
+  for (let i = 0; i < farStars.length; i++) {
+    const st = farStars[i];
+    const sx = ((st.xFrac * w + st.vx * dtDrift) % w + w) % w;
+    const sy = ((st.yFrac * h + st.vy * dtDrift) % h + h) % h;
+    const rightAtten = lerp(1.0, 0.24, smoothstep(w * 0.44, w * 0.54, sx) * edShift);
+    const twk = 0.48 + 0.52 * (0.5 + 0.5 * Math.sin(tActive * st.twkSpeed + st.twkPhase));
+    const a = st.baseAlpha * twk * climaxLift * rightAtten * vis;
+    if (a <= 0.008) continue;
+    ctx.fillStyle = rgbStr(st.rgb, a);
+    ctx.beginPath();
+    ctx.arc(sx, sy, st.r, 0, TAU);
+    ctx.fill();
+  }
+
+  // 2b. 近景焦外光斑（16 颗，3–7px，alpha 0.04–0.10，分布在左右留白区避开中心 |x - 0.5w| < 0.22w）
+  for (let i = 0; i < nearBokeh.length; i++) {
+    const bk = nearBokeh[i];
+    const stageMul = bk.isLeft ? lerp(1.0, 0.48, edShift) : rightStageMul;
+    const rawX = bk.xFrac * w + Math.sin(tActive * bk.driftSpeed + bk.phase) * bk.driftAmpX;
+    // 严格保护中心心形区 |x - 0.5w| >= 0.22w
+    const bx = bk.isLeft ? Math.min(w * 0.27, rawX) : Math.max(w * 0.73, rawX);
+    const by = bk.yFrac * h + Math.cos(tActive * bk.driftSpeed * 0.85 + bk.phase) * bk.driftAmpY;
+    const breathe = 0.80 + 0.20 * Math.sin(tActive * 0.9 + bk.phase);
+    const a = clamp(bk.baseAlpha * breathe * climaxLift * stageMul * vis, 0, 0.115);
+    if (a <= 0.004) continue;
+    const outerR = bk.r * 2.4;
+    const bg = ctx.createRadialGradient(bx, by, 0, bx, by, outerR);
+    bg.addColorStop(0.0, rgbStr(bk.rgb, a));
+    bg.addColorStop(0.55, rgbStr(bk.rgb, a * 0.42));
+    bg.addColorStop(1.0, rgbStr(bk.rgb, 0));
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.arc(bx, by, outerR, 0, TAU);
+    ctx.fill();
+  }
+
+  ctx.restore();
+
+  // 3. 电影感边缘暗角（微压四周，将视线自然收束向中心星海心形）
+  ctx.save();
+  const vigR0 = Math.min(w, h) * 0.36;
+  const vigR1 = Math.hypot(w * 0.5, h * 0.5) * 1.06;
+  const vig = ctx.createRadialGradient(w * 0.5, h * 0.49, vigR0, w * 0.5, h * 0.49, vigR1);
+  vig.addColorStop(0.0, 'rgba(2, 3, 9, 0)');
+  vig.addColorStop(0.66, `rgba(2, 3, 9, ${(0.12 * vis).toFixed(3)})`);
+  vig.addColorStop(1.0, `rgba(2, 3, 9, ${(0.34 * vis).toFixed(3)})`);
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+}
+
+/**
+ * 模块 C：左右留白“爱之公式 / 代码残影”（精确卡 4 句歌词，177.50s – 192.18s）
+ * 绘制层级：蜂窝暗格层之上、高亮蜂窝色块之下（192.18s 后彻底清零，绝不污染 Stage 2）
+ */
+function drawLoveFormulaEtchings(ctx, w, h, t, centerWave, masterFade) {
+  if (t < SCENE_START_T || t > 192.18 || masterFade <= 0.004) return;
+
+  let activeCue = null;
+  for (let i = 0; i < LOVE_FORMULA_CUES.length; i++) {
+    const c = LOVE_FORMULA_CUES[i];
+    if (t >= c.start && t <= c.end) {
+      activeCue = c;
+      break;
+    }
+  }
+  if (!activeCue) return;
+
+  const elapsed = t - activeCue.start;
+  const remaining = activeCue.end - t;
+  const sweepIn = easeOutCubic(clamp(elapsed / 0.35, 0, 1));
+  const fadeOut = 1 - smootherstep(0.0, 0.45, Math.max(0, 0.45 - remaining));
+  const env = sweepIn * fadeOut * masterFade;
+  if (env <= 0.005) return;
+
+  // 峰值透明度严格克制在 0.18 - 0.28（随 centerWave.rms 微弱 ±0.05 呼吸）
+  const breathPeak = clamp(0.24 + (centerWave.rms - 0.35) * 0.13, 0.20, 0.28);
+  const alpha = breathPeak * env;
+
+  const iceBlue = [148, 190, 255];      // #94BEFF
+  const paleLavender = [210, 184, 255]; // #D2B8FF
+  const fontPx = 14.5;
+  const lineH = 25;
+
+  ctx.save();
+  ctx.font = `500 ${fontPx}px ${FONTS.mono}`;
+  ctx.textBaseline = 'middle';
+
+  // --- 左侧留白区：x ∈ [0.065w, 0.23w]，左对齐，0.38h – 0.56h 错落 ---
+  const leftX = w * 0.065;
+  let leftBlockW = 0;
+  for (let i = 0; i < activeCue.leftLines.length; i++) {
+    leftBlockW = Math.max(leftBlockW, ctx.measureText(activeCue.leftLines[i]).width);
+  }
+  const leftY = h * activeCue.leftYFrac;
+  const glideL = (1 - sweepIn) * 6.0;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(leftX - 10, leftY - lineH * 1.4, (leftBlockW + 24) * sweepIn, lineH * 3.2);
+  ctx.clip();
+
+  // 极淡蚀刻引导细丝
+  ctx.strokeStyle = rgbStr(iceBlue, alpha * 0.44);
+  ctx.lineWidth = 1.0;
+  ctx.beginPath();
+  ctx.moveTo(leftX, leftY - lineH * 0.92);
+  ctx.lineTo(leftX + 34 * sweepIn, leftY - lineH * 0.92);
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  for (let i = 0; i < activeCue.leftLines.length; i++) {
+    const col = i % 2 === 0 ? iceBlue : paleLavender;
+    const lineAlpha = i === 0 ? alpha : alpha * 0.93;
+    ctx.fillStyle = rgbStr(col, lineAlpha);
+    ctx.fillText(activeCue.leftLines[i], leftX - glideL, leftY + i * lineH);
+  }
+  ctx.restore();
+
+  // --- 右侧留白区：x ∈ [0.77w, 0.935w]，右对齐（Cue 4 保留代码缩进锚定右边界），0.42h – 0.60h 错落 ---
+  const rightX = w * 0.935;
+  let rightBlockW = 0;
+  for (let i = 0; i < activeCue.rightLines.length; i++) {
+    rightBlockW = Math.max(rightBlockW, ctx.measureText(activeCue.rightLines[i]).width);
+  }
+  const rightStartX = rightX - rightBlockW;
+  const rightY = h * activeCue.rightYFrac;
+  const glideR = (1 - sweepIn) * 6.0;
+
+  ctx.save();
+  // 紧贴右侧文字实际宽度左→右柔和扫入，杜绝提前截断半个单词
+  ctx.beginPath();
+  ctx.rect(rightStartX - 10, rightY - lineH * 1.4, (rightBlockW + 24) * sweepIn, lineH * 3.2);
+  ctx.clip();
+
+  ctx.strokeStyle = rgbStr(paleLavender, alpha * 0.44);
+  ctx.lineWidth = 1.0;
+  ctx.beginPath();
+  ctx.moveTo(rightX - 34 * sweepIn, rightY - lineH * 0.92);
+  ctx.lineTo(rightX, rightY - lineH * 0.92);
+  ctx.stroke();
+
+  if (activeCue.rightPreserveIndent) {
+    ctx.textAlign = 'left';
+    for (let i = 0; i < activeCue.rightLines.length; i++) {
+      const col = i % 2 === 0 ? paleLavender : iceBlue;
+      ctx.fillStyle = rgbStr(col, i === 0 ? alpha : alpha * 0.93);
+      ctx.fillText(activeCue.rightLines[i], rightStartX + glideR, rightY + i * lineH);
+    }
+  } else {
+    ctx.textAlign = 'right';
+    for (let i = 0; i < activeCue.rightLines.length; i++) {
+      const col = i % 2 === 0 ? paleLavender : iceBlue;
+      ctx.fillStyle = rgbStr(col, i === 0 ? alpha : alpha * 0.93);
+      ctx.fillText(activeCue.rightLines[i], rightX + glideR, rightY + i * lineH);
+    }
+  }
+  ctx.restore();
+
+  ctx.restore();
+}
+
+/**
+ * 模块 B：世界观延续·极克制微 HUD（顶栏单行遥测微印 + 右端 56px 实时微型脉冲线 + 四角 12×12 取景角标）
+ * 入场：177.90s – 178.70s；退场：191.50s – 192.20s 完整归零，保证 192.21s Stage 2 零污染！
+ */
+function drawLoveBridgeMicroHud(ctx, w, h, t, tActive, centerWave, lyric, masterFade) {
+  if (t < 177.88 || t >= 192.21 || masterFade <= 0.004) return;
+
+  const hudIn = smootherstep(177.90, 178.70, t);
+  const hudOut = 1 - smootherstep(191.50, 192.20, t);
+  const hudVis = hudIn * hudOut * masterFade;
+  if (hudVis <= 0.004) return;
+
+  // 同步当前歌词 cue 的 sub 状态标签（兼容相邻句 0.02s 间隙不闪断）
+  let subLabel = lyric?.sub || '';
+  if (!subLabel) {
+    for (let i = LOVE_FORMULA_CUES.length - 1; i >= 0; i--) {
+      if (t >= LOVE_FORMULA_CUES[i].start) {
+        subLabel = LOVE_FORMULA_CUES[i].sub;
+        break;
+      }
+    }
+  }
+  if (!subLabel) subLabel = 'HEART_MATRIX // WARM_CORAL';
+
+  const textAlpha = lerp(0.22, 0.28, clamp(centerWave.rms * 0.75 + centerWave.beatSmooth * 0.35, 0, 1)) * hudVis;
+  const cornerAlpha = 0.16 * hudVis;
+  const topY = 26;
+  const textInsetX = 46; // 避开 24px+12px 角标尖端，保持清爽呼吸感
+  const trackingPx = 11 * 0.14; // 0.14em
+
+  ctx.save();
+
+  // 1. 四角极细取景角标（内缩 24px，12×12px L 型，线宽 1px，rgba(168, 198, 255, 0.16)）
+  const pad = 24;
+  const arm = 12;
+  ctx.strokeStyle = `rgba(168, 198, 255, ${cornerAlpha.toFixed(4)})`;
+  ctx.lineWidth = 1.0;
+  ctx.beginPath();
+  // 左上
+  ctx.moveTo(pad, pad + arm);
+  ctx.lineTo(pad, pad);
+  ctx.lineTo(pad + arm, pad);
+  // 右上
+  ctx.moveTo(w - pad - arm, pad);
+  ctx.lineTo(w - pad, pad);
+  ctx.lineTo(w - pad, pad + arm);
+  // 左下
+  ctx.moveTo(pad, h - pad - arm);
+  ctx.lineTo(pad, h - pad);
+  ctx.lineTo(pad + arm, h - pad);
+  // 右下
+  ctx.moveTo(w - pad - arm, h - pad);
+  ctx.lineTo(w - pad, h - pad);
+  ctx.lineTo(w - pad, h - pad - arm);
+  ctx.stroke();
+
+  // 2. 顶部单行终端遥测微印（11px 等宽字体，0.14em 字距，0.22–0.28 透明度）
+  ctx.font = `500 11px ${FONTS.mono}`;
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = `rgba(182, 210, 255, ${textAlpha.toFixed(4)})`;
+
+  // 左侧：world.execute(me);  //  0x07 LOVE_BRIDGE
+  drawTrackedTextAligned(ctx, 'world.execute(me);  //  0x07 LOVE_BRIDGE', textInsetX, topY, trackingPx, 'left');
+
+  // 右侧：56px 实时微型脉冲线 + sub 状态标签
+  const pulseW = 56;
+  const pulseX1 = w - textInsetX;
+  const pulseX0 = pulseX1 - pulseW;
+  drawTrackedTextAligned(ctx, subLabel, pulseX0 - 16, topY, trackingPx, 'right');
+
+  // 56px 极细实时微型脉冲线（随 centerWave.beatSmooth 轻跳）
+  const beatAmp = 1.2 + centerWave.beatSmooth * 4.8 + centerWave.rms * 1.4;
+  ctx.strokeStyle = `rgba(168, 206, 255, ${(textAlpha * 1.15).toFixed(4)})`;
+  ctx.lineWidth = 1.0;
+  ctx.beginPath();
+  const segs = 28;
+  for (let i = 0; i <= segs; i++) {
+    const u = i / segs;
+    const x = pulseX0 + u * pulseW;
+    const envWin = Math.sin(u * Math.PI);
+    const wave =
+      Math.sin(u * Math.PI * 4 - tActive * 6.2) * 0.55 +
+      Math.sin(u * Math.PI * 8 + tActive * 9.8) * 0.45;
+    const spike = Math.exp(-Math.pow((u - 0.52) / 0.11, 2)) * centerWave.beatSmooth * 1.25;
+    const y = topY - (wave * 0.55 + spike) * beatAmp * envWin;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * T3 星核绽放：承接 lidarScanner.js 177.50s 中心星核（核心 10px、冰蓝内晕 42px、4 芒十字 rot=0.28）
+ * 1. 轻盈冰蓝-薰衣草星环冲击波（r: 0 -> 0.46w，0.78s easeOutCubic）
+ * 2. 36 颗承接前幕的星尘碎点向外散开融入背景景深
+ * 3. 星核光晕在 177.50s – 178.28s 柔和化开，让位于中心结晶旋转的 music_image.png 封面
+ */
+function drawStarCoreBloomT3(ctx, w, h, t, masterFade) {
+  if (t < SCENE_START_T || t > 179.25 || masterFade <= 0.004) return;
+  const elapsed = t - SCENE_START_T;
+  const coreX = w * 0.50;
+  const coreY = h * 0.50;
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  // 1. 冰蓝-薰衣草细星环冲击波（0.78s，r: 0 -> 0.46w）
+  if (elapsed <= 0.85) {
+    const ringU = clamp(elapsed / 0.78, 0, 1);
+    const ringR = lerp(18, w * 0.46, easeOutCubic(ringU));
+    const ringAlpha = Math.pow(1 - ringU, 1.48) * smoothstep(0.0, 0.035, ringU) * masterFade;
+    if (ringAlpha > 0.004) {
+      const ringCol = lerpRgb([136, 216, 255], [206, 174, 255], ringU * 0.82);
+
+      // 轻柔外光带
+      ctx.strokeStyle = rgbStr(ringCol, ringAlpha * 0.30);
+      ctx.lineWidth = lerp(8.5, 2.5, ringU);
+      ctx.beginPath();
+      ctx.arc(coreX, coreY, ringR, 0, TAU);
+      ctx.stroke();
+
+      // 精致核心细环
+      ctx.strokeStyle = rgbStr(lerpRgb([240, 250, 255], ringCol, 0.55), ringAlpha * 0.78);
+      ctx.lineWidth = lerp(2.2, 0.9, ringU);
+      ctx.beginPath();
+      ctx.arc(coreX, coreY, ringR, 0, TAU);
+      ctx.stroke();
+
+      // 极淡内随行副环（增加光学衍射层次）
+      if (ringR > 42) {
+        ctx.strokeStyle = rgbStr([180, 216, 255], ringAlpha * 0.24);
+        ctx.lineWidth = 0.85;
+        ctx.beginPath();
+        ctx.arc(coreX, coreY, ringR * 0.86, 0, TAU);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // 2. 36 颗承接前幕的星尘碎点向外散开融入背景景深（177.50s – 179.18s）
+  const burstSeeds = getStarCoreBurstSeeds();
+  for (let i = 0; i < burstSeeds.length; i++) {
+    const b = burstSeeds[i];
+    const bu = clamp((elapsed - b.delay) / 1.55, 0, 1);
+    if (bu <= 0 || bu >= 1) continue;
+    const easeB = easeOutCubic(bu);
+    const dist = lerp(8, w * b.distFrac, easeB);
+    const ang = b.angle + b.swirlDelta * easeB;
+    const px = coreX + Math.cos(ang) * dist;
+    const py = coreY + Math.sin(ang) * dist;
+    const fade = smoothstep(0.0, 0.05, bu) * (1 - smootherstep(0.42, 1.0, bu)) * masterFade;
+    const a = b.alpha * fade;
+    if (a <= 0.008) continue;
+
+    // 初期极短放射星芒微痕
+    if (bu < 0.35) {
+      const prevDist = lerp(8, w * b.distFrac, easeOutCubic(Math.max(0, bu - 0.045)));
+      const prevAng = b.angle + b.swirlDelta * easeOutCubic(Math.max(0, bu - 0.045));
+      ctx.strokeStyle = rgbStr(b.rgb, a * 0.42 * (1 - bu / 0.35));
+      ctx.lineWidth = Math.max(0.8, b.size * 0.55);
+      ctx.beginPath();
+      ctx.moveTo(coreX + Math.cos(prevAng) * prevDist, coreY + Math.sin(prevAng) * prevDist);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = rgbStr(b.rgb, a);
+    ctx.beginPath();
+    ctx.arc(px, py, b.size * (1 - bu * 0.32), 0, TAU);
+    ctx.fill();
+  }
+
+  // 3. 中心星核无缝接力与柔和化开（177.50s 像素级对齐 lidarScanner.js T2 峰值，178.28s 优雅化开）
+  if (elapsed <= 0.88) {
+    const coreFade = (1 - smootherstep(0.0, 0.78, elapsed)) * masterFade;
+    const expandU = easeOutCubic(clamp(elapsed / 0.78, 0, 1));
+    if (coreFade > 0.005) {
+      const coreWhiteR = lerp(10.0, 26.0, expandU);
+      const innerIceR = lerp(42.0, 138.0, expandU);
+      const outerDualR = lerp(88.0, 185.0, expandU);
+      const crossRot = 0.28 + elapsed * 0.42;
+
+      // 外缘淡品红/暖金双色微晕延续
+      const offDist = lerp(4.0, 12.0, expandU);
+      const offAng = crossRot * 1.4 - 0.55;
+      const ox = Math.cos(offAng) * offDist;
+      const oy = Math.sin(offAng) * offDist;
+
+      const magG = ctx.createRadialGradient(coreX - ox, coreY - oy, 2, coreX - ox, coreY - oy, outerDualR);
+      magG.addColorStop(0.0, rgba('#FF4FA3', 0.24 * coreFade));
+      magG.addColorStop(0.45, rgba('#FF4FA3', 0.09 * coreFade));
+      magG.addColorStop(1.0, 'rgba(255, 79, 163, 0)');
+      ctx.fillStyle = magG;
+      ctx.beginPath();
+      ctx.arc(coreX - ox, coreY - oy, outerDualR, 0, TAU);
+      ctx.fill();
+
+      const gldG = ctx.createRadialGradient(coreX + ox, coreY + oy, 2, coreX + ox, coreY + oy, outerDualR);
+      gldG.addColorStop(0.0, rgba('#FFC86B', 0.22 * coreFade));
+      gldG.addColorStop(0.45, rgba('#FFC86B', 0.08 * coreFade));
+      gldG.addColorStop(1.0, 'rgba(255, 200, 107, 0)');
+      ctx.fillStyle = gldG;
+      ctx.beginPath();
+      ctx.arc(coreX + ox, coreY + oy, outerDualR, 0, TAU);
+      ctx.fill();
+
+      // 内晕冰蓝 #88D8FF 柔和化开
+      const iceG = ctx.createRadialGradient(coreX, coreY, coreWhiteR * 0.35, coreX, coreY, innerIceR * 1.45);
+      iceG.addColorStop(0.0, rgba('#FFFFFF', 0.92 * coreFade));
+      iceG.addColorStop(0.28, rgba('#88D8FF', 0.78 * coreFade));
+      iceG.addColorStop(0.68, rgba('#88D8FF', 0.28 * coreFade));
+      iceG.addColorStop(1.0, 'rgba(136, 216, 255, 0)');
+      ctx.fillStyle = iceG;
+      ctx.beginPath();
+      ctx.arc(coreX, coreY, innerIceR * 1.45, 0, TAU);
+      ctx.fill();
+
+      // 纯白核心平滑散开
+      const whiteG = ctx.createRadialGradient(coreX, coreY, 0, coreX, coreY, coreWhiteR * 1.6);
+      whiteG.addColorStop(0.0, rgba('#FFFFFF', 1.0 * coreFade));
+      whiteG.addColorStop(0.55, rgba('#FFFFFF', 0.90 * coreFade));
+      whiteG.addColorStop(1.0, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = whiteG;
+      ctx.beginPath();
+      ctx.arc(coreX, coreY, coreWhiteR * 1.6, 0, TAU);
+      ctx.fill();
+
+      // 接力旋转的 4 芒十字星辉优雅拉长淡散
+      const armLen = lerp(96, 172, expandU);
+      const diagLen = lerp(32, 54, expandU);
+      const crossFade = Math.pow(coreFade, 1.15);
+      ctx.save();
+      ctx.translate(coreX, coreY);
+      ctx.rotate(crossRot);
+
+      const drawNeedle = (rx, ry, halfW, colHex, alpha) => {
+        const g = ctx.createLinearGradient(-rx, -ry, rx, ry);
+        g.addColorStop(0.0, rgba(colHex, 0));
+        g.addColorStop(0.32, rgba(colHex, alpha * 0.52));
+        g.addColorStop(0.50, rgba('#FFFFFF', alpha));
+        g.addColorStop(0.68, rgba(colHex, alpha * 0.52));
+        g.addColorStop(1.0, rgba(colHex, 0));
+        ctx.fillStyle = g;
+        const len = Math.max(1, Math.hypot(rx, ry));
+        const nx = (-ry / len) * halfW;
+        const ny = (rx / len) * halfW;
+        ctx.beginPath();
+        ctx.moveTo(-rx, -ry);
+        ctx.lineTo(nx, ny);
+        ctx.lineTo(rx, ry);
+        ctx.lineTo(-nx, -ny);
+        ctx.closePath();
+        ctx.fill();
+      };
+
+      drawNeedle(armLen, 0, 2.4 * (1 - expandU * 0.35), '#88D8FF', 0.92 * crossFade);
+      drawNeedle(0, armLen, 2.4 * (1 - expandU * 0.35), '#88D8FF', 0.92 * crossFade);
+      drawNeedle(armLen * 0.48, 0, 0.85, '#FFFFFF', 0.96 * crossFade);
+      drawNeedle(0, armLen * 0.48, 0.85, '#FFFFFF', 0.96 * crossFade);
+      const d45 = diagLen * 0.7071;
+      drawNeedle(d45, d45, 0.9, '#FF4FA3', 0.46 * crossFade);
+      drawNeedle(-d45, d45, 0.9, '#FFC86B', 0.46 * crossFade);
+      ctx.restore();
+    }
+  }
+
+  ctx.restore();
 }
 
 /**
@@ -1168,7 +1782,7 @@ function drawCenterAvatarHub(ctx, opts) {
     }
     ctx.restore();
   } else {
-    // 默认：原版 Demo「particleRing（粒子）」皮肤（降速匹配 0.6x 慢自转与平滑呼吸感）
+    // 默认：原版 Demo「particleRing（粒子）」皮肤 — V2.0 收敛修正（严格落在圆盘与第一圈六边形间隙内，绝不压盖内圈六边形）
     const ringRot = (tActive - SCENE_START_T) * 0.08;
     for (let i = 0; i < RING_DOTS; i++) {
       const theta = (i / RING_DOTS) * TAU;
@@ -1177,13 +1791,13 @@ function drawCenterAvatarHub(ctx, opts) {
       const hLobe = Math.pow(0.5 + 0.5 * Math.cos(theta * 5 - tActive * 0.85), 1.6);
       const fineRipple = 0.5 + 0.5 * Math.sin(theta * 8 + tActive * 1.1);
       const val =
-        (afNow.rms * 0.24 +
+        (afNow.rms * 0.06 +
           afNow.bass * 0.62 * bLobe +
           afLag1.mid * 0.52 * mLobe +
           afLag2.high * 0.46 * hLobe +
           pulse * 0.38 * (bLobe * 0.6 + mLobe * 0.4) * fineRipple) *
         motionGain;
-      RING_RAW[i] = clamp(Math.pow(Math.max(0, val - 0.03), 1.05) * 1.48, 0, 1);
+      RING_RAW[i] = clamp(Math.pow(Math.max(0, val - 0.06), 1.05) * 1.14, 0, 1);
     }
     for (let i = 0; i < RING_DOTS; i++) {
       RING_TMP_A[i] =
@@ -1200,21 +1814,21 @@ function drawCenterAvatarHub(ctx, opts) {
 
     const innerLineBaseR = discR * 1.09;
     const dotBaseR = discR * 1.15;
-    const baseDotR = Math.max(1.6, discR * 0.020);
+    const baseDotR = Math.max(1.35, discR * 0.0165);
     const ringCoolBlue = [122, 174, 252];
     const ringPearlPink = [238, 196, 252];
 
     for (let i = 0; i < RING_DOTS; i++) {
       const ang = ringRot + (i / RING_DOTS) * TAU;
       const v = RING_TMP_B[i];
-      const rLine = innerLineBaseR + v * discR * 0.16;
+      const rLine = innerLineBaseR + v * discR * 0.075;
       RING_CURVE_X[i] = hubX + Math.cos(ang) * rLine;
       RING_CURVE_Y[i] = hubY + Math.sin(ang) * rLine;
     }
     ctx.save();
     traceSmoothClosedCurve(ctx, RING_CURVE_X, RING_CURVE_Y, RING_DOTS);
-    ctx.strokeStyle = rgbStr(lerpRgb(glowRgb, ringCoolBlue, 0.35), 0.48 + overall * 0.30);
-    ctx.lineWidth = 1.25;
+    ctx.strokeStyle = rgbStr(lerpRgb(glowRgb, ringCoolBlue, 0.35), 0.44 + overall * 0.26);
+    ctx.lineWidth = 1.15;
     ctx.stroke();
 
     for (let i = 0; i < RING_DOTS; i++) {
@@ -1222,20 +1836,20 @@ function drawCenterAvatarHub(ctx, opts) {
       const cosA = Math.cos(ang);
       const sinA = Math.sin(ang);
       const v = RING_TMP_B[i];
-      const lift = v * discR * 0.58;
+      const lift = v * discR * 0.26;
       const ringBaseRgb = lerpRgb(lerpRgb(glowRgb, ringCoolBlue, 0.42), secondaryRgb, (Math.sin(ang * 2) + 1) * 0.38);
       const dotRgb =
         v > 0.48
           ? lerpRgb(ringBaseRgb, ringPearlPink, clamp((v - 0.48) / 0.52, 0, 1) * 0.72)
           : ringBaseRgb;
 
-      if (lift > 2.8) {
-        const trailSteps = Math.min(7, Math.max(2, Math.floor(lift / 4.8)));
+      if (lift > 2.0) {
+        const trailSteps = Math.min(4, Math.max(1, Math.floor(lift / 4.2)));
         for (let s = 1; s <= trailSteps; s++) {
           const frac = s / (trailSteps + 1);
           const tr = dotBaseR + lift * frac;
-          const tAlpha = (0.11 + frac * frac * 0.44) * clamp(v * 1.9, 0, 1);
-          const tRadius = baseDotR * (0.62 + frac * 0.38);
+          const tAlpha = (0.08 + frac * frac * 0.30) * clamp(v * 1.75, 0, 1);
+          const tRadius = baseDotR * (0.60 + frac * 0.36);
           ctx.fillStyle = rgbStr(dotRgb, tAlpha);
           ctx.beginPath();
           ctx.arc(hubX + cosA * tr, hubY + sinA * tr, tRadius, 0, TAU);
@@ -1244,9 +1858,9 @@ function drawCenterAvatarHub(ctx, opts) {
       }
 
       const peakR = dotBaseR + lift;
-      ctx.fillStyle = rgbStr(dotRgb, 0.76 + v * 0.24);
+      ctx.fillStyle = rgbStr(dotRgb, 0.74 + v * 0.24);
       ctx.beginPath();
-      ctx.arc(hubX + cosA * peakR, hubY + sinA * peakR, baseDotR * (0.98 + v * 0.48), 0, TAU);
+      ctx.arc(hubX + cosA * peakR, hubY + sinA * peakR, baseDotR * (0.96 + v * 0.42), 0, TAU);
       ctx.fill();
     }
     ctx.restore();
@@ -1606,7 +2220,7 @@ function drawExecutionFinale(ctx, w, h, t, masterFade) {
  * 主渲染入口：Act VII–VIII 心形蜂窝矩阵与电影落幕片尾（177.50s – 211.91s）
  */
 export function renderHoneycombOutroScene(ctx, state) {
-  const { w, h, t, beat, assets, audioFeatures } = state;
+  const { w, h, t, beat, assets, audioFeatures, lyric } = state;
 
   const s1 = DEMO_STAGE_PRESETS.stage1;
   const s2 = DEMO_STAGE_PRESETS.stage2;
@@ -1655,21 +2269,22 @@ export function renderHoneycombOutroScene(ctx, state) {
   const effectMode = edShift < 0.5 ? s1.effectMode : s2.effectMode;
   const coverBorderStyle = edShift < 0.5 ? s1.coverBorderStyle : s2.coverBorderStyle;
 
-  // 开场波前与拉远（177.50–181.50s: 1.15x -> 1.00x）
-  const revealFrac = clamp(tSinceStart / 1.65, 0, 1);
-  const revealRadius = easeOutCubic(revealFrac) * 20.5;
-  const openZoom = lerp(1.15, 1.0, easeOutExpo(clamp(tSinceStart / 4.0, 0, 1)));
+  // 开场星环波前与拉远（T3: 177.50s 精确为 0 像素级无缝承接前幕圆形星核，177.52–178.55s 顺着冰蓝星环由内向外逐圈唤醒）
+  const revealFrac = clamp(tSinceStart / 1.05, 0, 1);
+  const revealRadius = lerp(-2.2, 23.0, easeOutCubic(revealFrac));
+  const wakeOn = smoothstep(0.0, 0.08, tSinceStart);
+  const openZoom = lerp(1.12, 1.0, easeOutExpo(clamp(tSinceStart / 3.8, 0, 1)));
 
   // 终局逐圈熄灭（205.40–207.95s：随 EXECUTION. 由外向内优雅逐圈暗灭，绝不瞬间断电）
   const isExtinguishing = t >= EXEC_HIT_T;
   const extProgress = isExtinguishing ? smootherstep(EXEC_HIT_T, 207.95, t) : 0;
   const extRadius = lerp(9.5, -2.5, extProgress);
 
-  // 封面与蜂窝原点（177.50s 精确重合 0.50w/0.50h 承接 CRT 白点 -> 缓移至 s1.coverOffset -> C² 移至 s2.coverOffset）
-  const aliveDriftGain = (1 - smootherstep(205.10, 206.00, t)) * smoothstep(177.70, 179.50, t);
+  // 封面与蜂窝原点（177.50s 精确重合 0.50w/0.50h 承接星核 -> 缓移至 s1.coverOffset -> C² 移至 s2.coverOffset）
+  const aliveDriftGain = (1 - smootherstep(205.10, 206.00, t)) * smoothstep(177.75, 179.50, t);
   const driftX = Math.sin(t * 0.37) * 2.8 * aliveDriftGain;
   const driftY = Math.cos(t * 0.29) * 1.8 * aliveDriftGain;
-  const startSettle = smoothstep(177.60, 179.60, t);
+  const startSettle = smoothstep(177.70, 179.60, t);
   const curOffsetX = lerp(s1.coverOffsetX * startSettle, s2.coverOffsetX, edShift);
   const curOffsetY = lerp(s1.coverOffsetY * startSettle, s2.coverOffsetY, edShift);
   const hubX = w * (0.50 + curOffsetX) + driftX;
@@ -1686,17 +2301,20 @@ export function renderHoneycombOutroScene(ctx, state) {
   const centerWave = waveTable[0];
 
   const beatCoverScale = 1 + centerWave.beatPulse * 0.022;
-  const uDisc = clamp((t - 177.58) / 1.15, 0, 1);
-  const discSpring =
-    uDisc >= 1 ? 1.0 : 1.0 - Math.exp(-uDisc * 5.2) * Math.cos(uDisc * Math.PI * 1.65) * 0.30;
-  const hubApothem = HUB_POINTY_APOTHEM_UNITS * baseUnitSize * coverScale * discSpring * openZoom;
+  // V2.0 T3 封面结晶展开（177.52s – 178.28s：0.78 -> 1.00 平滑 easeOutCubic 光圈展开，无生硬过冲弹簧回弹）
+  const uDisc = clamp((t - 177.52) / 0.76, 0, 1);
+  const discRevealScale = lerp(0.78, 1.00, easeOutCubic(uDisc));
+  const hubApothem = HUB_POINTY_APOTHEM_UNITS * baseUnitSize * coverScale * discRevealScale * openZoom;
   const hubHexR = (hubApothem * 2) / SQRT3;
   const discR = hubApothem * 0.85 * beatCoverScale;
   const discUnits = discR / Math.max(1, hexUnitSize);
   const maxReachPx = baseUnitSize * 18.0;
 
+  // 2b. 模块 A：星海景深背景层（哑光底色之上、蜂窝暗格线之下）
+  drawCosmicDepthBackdrop(ctx, w, h, t, tActive, centerWave, edShift, masterFade);
+
   // 3. 柔和封面协调环境光晕（直接受 glowIntensity 控制）
-  const auraReveal = smoothstep(177.52, 178.75, t) * (1 - smootherstep(205.60, 208.40, t));
+  const auraReveal = smoothstep(177.52, 178.65, t) * (1 - smootherstep(205.60, 208.40, t));
   if (glowIntensity > 0.02 && auraReveal > 0.005) {
     const auraR = hubHexR * (2.8 + centerWave.bass * 0.85);
     const aura = ctx.createRadialGradient(hubX, hubY, hubHexR * 0.4, hubX, hubY, auraR);
@@ -1747,11 +2365,13 @@ export function renderHoneycombOutroScene(ctx, state) {
       continue;
     }
 
-    // 右侧落幕文字区哑光底纹渐弱保护排版对比度
+    // 右侧落幕文字区哑光底纹渐弱保护排版对比度；T3 顺着星环冲击波由内而外逐圈唤醒暗格（177.50s 首帧为 0，杜绝中心六边形跳变）
+    const gridWake = tSinceStart < 1.30 ? smoothstep(c.dist - 2.4, c.dist + 0.85, revealRadius * 1.18) * wakeOn : 1.0;
     const rightDamp = smoothstep(w * 0.45, w * 0.53, x) * edShift;
     const bgLineAlpha =
       lerp(borderOpacity, Math.min(0.022, borderOpacity * 0.4), rightDamp) *
       gridOverallReveal *
+      gridWake *
       gridExtinguishFade;
 
     if (bgLineAlpha > 0.004) {
@@ -1762,19 +2382,21 @@ export function renderHoneycombOutroScene(ctx, state) {
     }
 
     // 动态区域遮罩（在 stage1.maskPreset 与 stage2.maskPreset 之间丝滑过渡，阶段二叠加右侧字幕安全隔离墙）
-    // 阶段一/二保留圆盘紧邻 Ring 2 完整饱满度（与 Demo 参考图完全一致），仅在终局圆盘淡出阶段(207.2–208.2s)屏蔽圆盘正后方内圈防透底
+    // 阶段一/二保留圆盘紧邻 Ring 2 完整饱满度（与 Demo 参考图完全一致），开场 0.35s 内屏蔽圆盘正后方内圈避免未成形时出现白六边形跳变，终局圆盘淡出阶段(207.2–208.2s)同理防透底
     const m1 = isCellInMaskPreset(c, s1.maskPreset, customSet1) ? 1.0 : 0.0;
     const m2 = isCellInMaskPreset(c, s2.maskPreset, customSet2) ? 1.0 : 0.0;
     const rightGuard = 1 - smoothstep(guardStartPx, guardEndPx, x) * edShift;
+    const introInnerHide = 1 - smoothstep(177.78, 178.22, t);
     const finaleInnerHide = smoothstep(207.2, 208.2, t);
-    const hubClearance = lerp(1.0, smoothstep(discUnits * 0.96, discUnits * 1.24, c.dist), finaleInnerHide);
+    const innerHide = Math.max(introInnerHide, finaleInnerHide);
+    const hubClearance = lerp(1.0, smoothstep(discUnits * 0.92, discUnits * 1.18, c.dist), innerHide);
     const regionAllowance = lerp(m1, m2 * rightGuard, edShift) * hubClearance;
 
     const wakeMask =
-      tSinceStart < 1.85 ? smoothstep(c.dist - 2.1, c.dist + 0.55, revealRadius) : 1.0;
+      tSinceStart < 1.35 ? smoothstep(c.dist - 2.1, c.dist + 0.55, revealRadius) * wakeOn : 1.0;
     const wakeWaveFlare =
-      tSinceStart < 1.90
-        ? Math.exp(-Math.pow((c.dist - revealRadius) / 1.35, 2)) * (1 - revealFrac * 0.35)
+      tSinceStart < 1.35
+        ? Math.exp(-Math.pow((c.dist - revealRadius) / 1.45, 2)) * (1 - revealFrac * 0.35) * wakeOn
         : 0;
     const extMask = isExtinguishing
       ? smoothstep(c.dist - 1.5, c.dist + 1.35, extRadius)
@@ -1880,6 +2502,9 @@ export function renderHoneycombOutroScene(ctx, state) {
     });
   }
   ctx.restore();
+
+  // 4a. 模块 C：左右留白“爱之公式 / 代码残影”（蜂窝暗格层之上、高亮蜂窝色块之下，192.18s 后彻底清零）
+  drawLoveFormulaEtchings(ctx, w, h, t, centerWave, masterFade);
 
   // 4b. Pass 1: 4K 极速预烘焙加色霓虹辉光层（受 glowIntensity 直接控制）
   if (glowIntensity > 0.04) {
@@ -2050,8 +2675,8 @@ export function renderHoneycombOutroScene(ctx, state) {
     ctx.restore();
   }
 
-  // 6. 中心旋转封面圆盘 + Demo 4 皮肤
-  const discIn = smootherstep(177.58, 178.68, t);
+  // 6. 中心旋转封面圆盘 + Demo 4 皮肤（177.52s – 178.28s 随中心星核化开结晶浮现）
+  const discIn = smootherstep(177.52, 178.24, t);
   const discOut = 1 - smootherstep(207.80, 209.60, t);
   const discAlpha = discIn * discOut * masterFade;
 
@@ -2073,35 +2698,15 @@ export function renderHoneycombOutroScene(ctx, state) {
     avatarImg,
   });
 
-  // 7. `177.50s` CRT 熄屏中心白点无缝接力与首圈星芒（177.50s – 178.35s）
-  if (t < 178.45) {
-    const dotFade = 1 - smootherstep(177.50, 178.28, t);
-    const waveBurst = smoothstep(177.50, 177.62, t) * (1 - smootherstep(177.68, 178.38, t));
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    if (dotFade > 0.005) {
-      const tintMix = clamp((t - 177.50) / 0.45, 0, 1);
-      const dotHex = quantHexForAtlas(lerpRgb([140, 238, 255], theme.glowRgb, tintMix));
-      stampGlow(ctx, w * 0.50, h * 0.50, lerp(12, 34, tintMix), dotHex, 0.72 * dotFade, false);
-      stampGlow(ctx, w * 0.50, h * 0.50, lerp(4, 10, tintMix), '#FFFFFF', 0.96 * dotFade, false);
-    }
-    if (waveBurst > 0.005) {
-      drawStarSpark(
-        ctx,
-        w * 0.50,
-        h * 0.50,
-        22 + waveBurst * 46,
-        PALETTE.warmDawnGold,
-        0.78 * waveBurst,
-        (t - 177.50) * 0.4
-      );
-    }
-    ctx.restore();
-  }
+  // 7. V2.0 T3 星核绽放：冰蓝-薰衣草星环冲击波 + 36 颗星尘碎点 + 星核光晕柔和化开（177.50s – 179.20s）
+  drawStarCoreBloomT3(ctx, w, h, t, masterFade);
 
   // 8. 阶段二 A：右侧电影落幕竖向滚动（193.40s – 205.20s，占位名单 + gemini_fullbody 星尘全息）
   drawRightCreditsRoll(ctx, w, h, t, beat, assets);
 
   // 9. 阶段二 B：终局 `EXECUTION.` 定格落款 + 暖金 ECG 双跳归平（205.40s – 211.91s）
   drawExecutionFinale(ctx, w, h, t, masterFade);
+
+  // 10. 模块 B：世界观延续·极克制微 HUD（最顶层，177.90s 入场，192.20s 彻底归零，零污染 Stage 2）
+  drawLoveBridgeMicroHud(ctx, w, h, t, tActive, centerWave, lyric, masterFade);
 }
