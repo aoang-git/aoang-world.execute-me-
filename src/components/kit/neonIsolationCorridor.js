@@ -73,10 +73,10 @@ const POWER_ON_START_T = 117.35;        // Stage 1 near-field 42U server wall ba
 const ISOLATION_PUNCH_START_T = 118.85; // V7.0: 0.75s earlier punch-through!
 const ISOLATION_PUNCH_END_T = 119.45;
 
-// Scene 6A exact V7.1 C² entry pose at t = 118.36s (gentle near-center entry -> ZERO hard sideways drag!)
-const ENTRY_6A_POS_X = -1.20;
-const ENTRY_6A_YAW_DEG = 2.2;
-const ENTRY_6A_ROLL_DEG = -1.8;
+// Scene 6A exact V7.2 C² entry pose at t = 118.36s (calm near-center entry -> glides smoothly into left wall-skim!)
+const ENTRY_6A_POS_X = -0.90;
+const ENTRY_6A_YAW_DEG = 1.8;
+const ENTRY_6A_ROLL_DEG = -1.5;
 const ENTRY_6A_FOV_DEG = 62.0;
 
 // 6 Monumental Hong Kong Cantilevered Bent-Glass Neon Signs staggered deep along `-Z` (`-15.5m .. -81.5m`)
