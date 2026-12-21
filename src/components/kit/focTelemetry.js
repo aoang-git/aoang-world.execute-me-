@@ -53,6 +53,8 @@ function drawLeftFocRail(ctx, h, t, beat, cfg) {
     stateLabel = 'HOLD_CLAMP',
     stateColor = PALETTE.phosphorCyan,
     redirectMode = false,
+    visibleKvRows = 8,
+    showPwm = true,
   } = cfg;
 
   if (alpha <= 0.008) return;
@@ -116,49 +118,57 @@ function drawLeftFocRail(ctx, h, t, beat, cfg) {
     y += 18;
   };
 
-  drawKvRow('VBUS_DC', `${vbus.toFixed(2)} V`, PALETTE.phosphorCyan);
-  drawKvRow('ID_REF / ACT', `${fmtSigned(idRef, 5, 2)} / ${fmtSigned(idMeas, 5, 2)} A`);
-  drawKvRow(
-    'IQ_REF / ACT',
-    `${fmtSigned(iqRef, 5, 2)} / ${fmtSigned(iqMeas, 5, 2)} A`,
-    Math.abs(iqRef) > 10 ? PALETTE.eyeGold : brightInk
-  );
-  drawKvRow('VD / VQ', `${fmtSigned(vd, 5, 2)} / ${fmtSigned(vq, 5, 2)} V`);
-  drawKvRow('THETA_E', `${thetaDeg.toFixed(1).padStart(5, ' ')} deg`);
-  drawKvRow('ERR_Q_RMS', `${errQ.toFixed(3)} rad`, errQ < 0.04 ? PALETTE.ledGreen : PALETTE.eyeGold);
-  drawKvRow('IMPED KP/KD', `${kp.toFixed(1)} / ${kd.toFixed(2)}`);
-  drawKvRow('TEMP_MOS', `${mosTemp.toFixed(1)} C`);
-
-  y += 6;
-  ctx.textAlign = 'left';
-  ctx.fillStyle = rgba(dimInk, a * 0.72);
-  ctx.fillText('SVM_PWM  DUTY [U / V / W]', px, y);
-  y += 16;
-
-  // 3 相空间矢量 PWM 极细占空比条
-  const modDepth = clamp(0.08 + Math.abs(vq) / 36.0, 0.08, 0.46);
-  const duties = [
-    { ch: 'U', val: clamp(0.5 + modDepth * Math.sin(thetaRad), 0.04, 0.96), col: PALETTE.phosphorCyan },
-    { ch: 'V', val: clamp(0.5 + modDepth * Math.sin(thetaRad - TAU / 3), 0.04, 0.96), col: PALETTE.auroraViolet },
-    { ch: 'W', val: clamp(0.5 + modDepth * Math.sin(thetaRad + TAU / 3), 0.04, 0.96), col: PALETTE.eyeGold },
+  const kvRows = [
+    ['VBUS_DC', `${vbus.toFixed(2)} V`, PALETTE.phosphorCyan],
+    ['ID_REF / ACT', `${fmtSigned(idRef, 5, 2)} / ${fmtSigned(idMeas, 5, 2)} A`, brightInk],
+    [
+      'IQ_REF / ACT',
+      `${fmtSigned(iqRef, 5, 2)} / ${fmtSigned(iqMeas, 5, 2)} A`,
+      Math.abs(iqRef) > 10 ? PALETTE.eyeGold : brightInk,
+    ],
+    ['VD / VQ', `${fmtSigned(vd, 5, 2)} / ${fmtSigned(vq, 5, 2)} V`, brightInk],
+    ['THETA_E', `${thetaDeg.toFixed(1).padStart(5, ' ')} deg`, brightInk],
+    ['ERR_Q_RMS', `${errQ.toFixed(3)} rad`, errQ < 0.04 ? PALETTE.ledGreen : PALETTE.eyeGold],
+    ['IMPED KP/KD', `${kp.toFixed(1)} / ${kd.toFixed(2)}`, brightInk],
+    ['TEMP_MOS', `${mosTemp.toFixed(1)} C`, brightInk],
   ];
+  const rowCap = clamp(Math.floor(visibleKvRows), 0, kvRows.length);
+  for (let r = 0; r < rowCap; r++) {
+    drawKvRow(kvRows[r][0], kvRows[r][1], kvRows[r][2]);
+  }
 
-  const barX = px + 22;
-  const barW = railW - 86;
-  for (const d of duties) {
+  if (showPwm) {
+    y += 6;
     ctx.textAlign = 'left';
-    ctx.fillStyle = rgba(d.col, a * 0.88);
-    ctx.fillText(d.ch, px, y);
+    ctx.fillStyle = rgba(dimInk, a * 0.72);
+    ctx.fillText('SVM_PWM  DUTY [U / V / W]', px, y);
+    y += 16;
 
-    ctx.fillStyle = rgba(dimInk, a * 0.18);
-    ctx.fillRect(barX, y + 4, barW, 2.2);
-    ctx.fillStyle = rgba(d.col, a * 0.92);
-    ctx.fillRect(barX, y + 4, barW * d.val, 2.2);
+    // 3 相空间矢量 PWM 极细占空比条
+    const modDepth = clamp(0.08 + Math.abs(vq) / 36.0, 0.08, 0.46);
+    const duties = [
+      { ch: 'U', val: clamp(0.5 + modDepth * Math.sin(thetaRad), 0.04, 0.96), col: PALETTE.phosphorCyan },
+      { ch: 'V', val: clamp(0.5 + modDepth * Math.sin(thetaRad - TAU / 3), 0.04, 0.96), col: PALETTE.auroraViolet },
+      { ch: 'W', val: clamp(0.5 + modDepth * Math.sin(thetaRad + TAU / 3), 0.04, 0.96), col: PALETTE.eyeGold },
+    ];
 
-    ctx.textAlign = 'right';
-    ctx.fillStyle = rgba(brightInk, a * 0.82);
-    ctx.fillText(`${(d.val * 100).toFixed(0).padStart(2, ' ')}%`, x1 - 4, y);
-    y += 15;
+    const barX = px + 22;
+    const barW = railW - 86;
+    for (const d of duties) {
+      ctx.textAlign = 'left';
+      ctx.fillStyle = rgba(d.col, a * 0.88);
+      ctx.fillText(d.ch, px, y);
+
+      ctx.fillStyle = rgba(dimInk, a * 0.18);
+      ctx.fillRect(barX, y + 4, barW, 2.2);
+      ctx.fillStyle = rgba(d.col, a * 0.92);
+      ctx.fillRect(barX, y + 4, barW * d.val, 2.2);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = rgba(brightInk, a * 0.82);
+      ctx.fillText(`${(d.val * 100).toFixed(0).padStart(2, ' ')}%`, x1 - 4, y);
+      y += 15;
+    }
   }
 
   // Shot 9 信号重定向签出提示
@@ -450,6 +460,8 @@ export function drawFocCanTelemetry(ctx, w, h, t, beat, opts = {}) {
     rlVel = 0,
     rlFalls = 0,
     redirectMode = false,
+    visibleKvRows = 8,
+    showPwm = true,
   } = opts;
 
   drawLeftFocRail(ctx, h, t, beat, {
@@ -469,6 +481,8 @@ export function drawFocCanTelemetry(ctx, w, h, t, beat, opts = {}) {
     stateLabel,
     stateColor,
     redirectMode,
+    visibleKvRows,
+    showPwm,
   });
 
   drawRightCanRail(ctx, w, h, t, beat, {
