@@ -2050,44 +2050,54 @@ function drawFarLeftMicroConstellation(ctx, w, h, t, beat, S, alpha) {
 // -----------------------------------------------------------------------------
 
 /**
- * 16.00s Rock Drop: Crisp Full-Widescreen Anamorphic Champagne-Gold Star Burst (`0.22s` peak)
- * High-contrast black-gold — NEVER milky white washout!
+ * 16.00s Rock Drop: Ultra-subtle, smooth fade-in/out horizontal champagne-gold anamorphic sweep
+ * (zero abrupt pop-in and zero center cross flash!)
  */
 function drawRockAnamorphicBurst(ctx, cam, t, S) {
-  const dt = t - 16.0;
-  if (dt < -0.02 || dt > 0.48) return;
+  if (t < 15.90 || t > 16.60) return;
   if (!projectPoint3D(PROJ_A, 0, HERO_CY, 0, cam)) return;
 
-  const env = Math.exp(-Math.pow((dt - 0.04) / 0.13, 2));
-  if (env <= 0.01) return;
+  const fadeIn = smoothstep(15.90, 16.06, t);
+  const fadeOut = 1 - smoothstep(16.06, 16.60, t);
+  const env = fadeIn * fadeOut;
+  if (env <= 0.004) return;
 
   const cx = PROJ_A[0];
   const cy = PROJ_A[1];
-  const halfW = cam.w * (0.44 + env * 0.12);
+  const halfW = cam.w * (0.28 + fadeIn * 0.24);
 
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
 
-  // Full-widescreen razor-thin champagne-gold anamorphic lens flare
-  const grad = ctx.createLinearGradient(cx - halfW, cy, cx + halfW, cy);
-  grad.addColorStop(0.0, 'rgba(233,186,102,0)');
-  grad.addColorStop(0.24, rgba('#A070FF', env * 0.26));
-  grad.addColorStop(0.42, rgba('#E9BA66', env * 0.68));
-  grad.addColorStop(0.50, rgba('#FFF6DC', env * 0.96));
-  grad.addColorStop(0.58, rgba('#E9BA66', env * 0.68));
-  grad.addColorStop(0.76, rgba('#A070FF', env * 0.26));
-  grad.addColorStop(1.0, 'rgba(233,186,102,0)');
+  // Soft wide champagne-gold atmospheric ribbon
+  const softGrad = ctx.createLinearGradient(cx - halfW, cy, cx + halfW, cy);
+  softGrad.addColorStop(0.0, 'rgba(233,186,102,0)');
+  softGrad.addColorStop(0.28, rgba('#9C72E8', env * 0.06));
+  softGrad.addColorStop(0.50, rgba('#E9BA66', env * 0.14));
+  softGrad.addColorStop(0.72, rgba('#9C72E8', env * 0.06));
+  softGrad.addColorStop(1.0, 'rgba(233,186,102,0)');
 
-  ctx.strokeStyle = grad;
-  ctx.lineWidth = Math.max(1.2, (2.4 + env * 2.2) * S);
+  ctx.strokeStyle = softGrad;
+  ctx.lineWidth = Math.max(2.0, 6.0 * S);
   ctx.beginPath();
   ctx.moveTo(cx - halfW, cy);
   ctx.lineTo(cx + halfW, cy);
   ctx.stroke();
 
-  // Secondary whisper-thin vertical star spike + controlled gold core (black-gold contrast preserved!)
-  stampGlow(ctx, cx, cy, 155 * S, '#E9BA66', env * 0.36, true);
-  drawCrispCrossFlare(ctx, cx, cy, (72 + env * 96) * S, '#FFF4D2', env * 0.94);
+  // Whisper-thin champagne-gold core filament (no center cross!)
+  const coreGrad = ctx.createLinearGradient(cx - halfW * 0.88, cy, cx + halfW * 0.88, cy);
+  coreGrad.addColorStop(0.0, 'rgba(233,186,102,0)');
+  coreGrad.addColorStop(0.32, rgba('#E9BA66', env * 0.18));
+  coreGrad.addColorStop(0.50, rgba('#FFF0C8', env * 0.34));
+  coreGrad.addColorStop(0.68, rgba('#E9BA66', env * 0.18));
+  coreGrad.addColorStop(1.0, 'rgba(233,186,102,0)');
+
+  ctx.strokeStyle = coreGrad;
+  ctx.lineWidth = Math.max(1.0, 1.35 * S);
+  ctx.beginPath();
+  ctx.moveTo(cx - halfW * 0.88, cy);
+  ctx.lineTo(cx + halfW * 0.88, cy);
+  ctx.stroke();
 
   ctx.restore();
 }
