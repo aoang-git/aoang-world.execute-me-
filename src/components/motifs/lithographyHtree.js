@@ -27,21 +27,24 @@ import {
 } from '../kit/stardustCorridor.js';
 import { drawFocCanTelemetry } from '../kit/focTelemetry.js';
 
-// 四大 3D 暗室展厅停驻坐标（控制前进纵深在宽敞房间尺度内；两侧灯条止于 HALL_END_Z，末镜从底部两侧延伸约 1/3 屏幕后自然收尾）
+// V11.2 四大 3D 暗室展厅停驻坐标（推进速率由 1.19 -> 1.48 -> 1.59 u/s 随音乐情绪层层递进，告别先快后慢倒挂）
 const STATION_1 = { x: 0.0, y: 0.0, z: 3.00, scale: 1.00, rotY: 0.0 };
-const STATION_2 = { x: -0.82, y: 0.0, z: 7.40, scale: 1.00, rotY: 0.06 };
-const STATION_3 = { x: 0.76, y: 0.0, z: 11.40, scale: 1.06, rotY: -0.06 };
-const STATION_4 = { x: 0.0, y: 0.06, z: 16.20, scale: 1.04, rotY: 0.0 };
-const HALL_END_Z = 20.60;
+const STATION_2 = { x: -0.82, y: 0.0, z: 5.80, scale: 1.00, rotY: 0.06 };
+const STATION_3 = { x: 0.76, y: 0.0, z: 8.90, scale: 1.06, rotY: -0.06 };
+const STATION_4 = { x: 0.0, y: 0.06, z: 14.80, scale: 1.04, rotY: 0.0 };
+const HALL_END_Z = 18.20;
 
 // 站 1 椭圆前弧起止角：从左后侧 (0.88π) 顺势掠过正前方加速至右前 (1.84π)，以精确 C¹ 切线速度飞离轨道
 const ORBIT_START_ANG = Math.PI * 0.88;
 const ORBIT_END_ANG = Math.PI * 1.84;
+const FLIGHT12_LAUNCH_CARRY = 0.55;
+// evalCometHeadPhase(u, launchCarry) 在 u=0 处的解析斜率：launchCarry * 1.85
+const FLIGHT12_S_PRIME_0 = FLIGHT12_LAUNCH_CARRY * 1.85;
 
 /**
- * V11 单轨 3D Hermite 飞行主轴构建器（领航十字星 ✦ 与 24,000 粒子彗星 100% 共享同一根 3D 轨道）：
- *   - 飞行 1→2 严格继承站 1 椭圆轨道在 6.10s 离轨瞬间的真实切线方向，彻底消除折角跳变
- *   - 每段航程末段 [0.58..1.0] 围绕目标人像中心做半圈收束绕凝甩尾，再轻盈滑出落定星位
+ * V11.2 单轨 3D Hermite 飞行主轴构建器（领航十字星 ✦ 与 24,000 粒子星云 100% 共享同一根 3D 轨道）：
+ *   - 飞行 1→2 按 6.10s 真实轨道角速度与切向量计算精确 C¹ 离轨切线（零常数偏移、夹角严格 0°）
+ *   - 移除末段 swirlCenter 强行横向拉扯，三段航程全改为大半径曲率连续的 3D C/S 平滑长弧
  */
 function buildAct1FlightSpecs(ring1, posePoint, poseSquat) {
   const pt = new Float32Array(3);
@@ -81,11 +84,14 @@ function buildAct1FlightSpecs(ring1, posePoint, poseSquat) {
   // 站 4 尽头伴飞星位
   const star4Pos = { x: 0.62, y: -0.52, z: STATION_4.z - 0.36 };
 
-  // 1→2 离轨切线继承：保持轨道切向惯性并柔和导入走廊纵深
+  // 1→2 精确 C¹ 离轨切线匹配：dP/dt|_{6.10+} === dP/dt|_{6.10-}（零方向折角、零速度断崖）
+  const omegaDepart = ((ORBIT_END_ANG - ORBIT_START_ANG) * 1.38) / 6.10;
+  const dur12 = 2.35;
+  const c1Scale = (omegaDepart * dur12) / FLIGHT12_S_PRIME_0;
   const t12Start = {
-    x: tan[0] * 1.45 - 0.35,
-    y: tan[1] * 1.25 - 0.38,
-    z: Math.max(2.6, tan[2] * 1.35 + 3.4),
+    x: tan[0] * c1Scale,
+    y: tan[1] * c1Scale,
+    z: tan[2] * c1Scale,
   };
 
   return {
@@ -93,46 +99,42 @@ function buildAct1FlightSpecs(ring1, posePoint, poseSquat) {
     star2Pos,
     star3Pos,
     star4Pos,
+    ring1Depart,
+    omegaDepart,
     flight12: {
       p0: star1Depart,
       p1: star2Pos,
       t0: t12Start,
-      t1: { x: -0.95, y: -0.32, z: 2.35 },
-      arcX: 0.34,
-      arcY: -0.32,
-      swirlCenter: { x: STATION_2.x, y: STATION_2.y - 0.08, z: STATION_2.z },
-      swirlR: 0.56,
-      swirlDir: -1,
+      t1: { x: -1.15, y: -0.22, z: 2.15 },
+      arcX: 0.48,
+      arcY: -0.14,
+      launchCarry: FLIGHT12_LAUNCH_CARRY,
     },
     flight23: {
       p0: star2Pos,
       p1: star3Pos,
-      t0: { x: 2.15, y: 0.18, z: 3.45 },
-      t1: { x: 0.82, y: 1.12, z: 2.05 },
-      arcX: 0.44,
-      arcY: -0.24,
-      swirlCenter: { x: STATION_3.x, y: STATION_3.y + 0.12, z: STATION_3.z },
-      swirlR: 0.52,
-      swirlDir: 1,
+      t0: { x: 1.85, y: -0.32, z: 2.45 },
+      t1: { x: 0.92, y: 1.05, z: 2.15 },
+      arcX: 0.36,
+      arcY: -0.28,
+      launchCarry: 0,
     },
     flight34: {
       p0: star3Pos,
       p1: star4Pos,
-      t0: { x: -1.75, y: -1.35, z: 4.65 },
-      t1: { x: 0.48, y: -0.26, z: 2.75 },
-      arcX: -0.56,
-      arcY: -0.36,
-      swirlCenter: { x: STATION_4.x, y: STATION_4.y - 0.08, z: STATION_4.z },
-      swirlR: 0.62,
-      swirlDir: -1,
+      t0: { x: -1.65, y: -1.25, z: 4.85 },
+      t1: { x: 0.58, y: -0.24, z: 3.45 },
+      arcX: -0.62,
+      arcY: -0.42,
+      launchCarry: 0,
     },
   };
 }
 
 /**
- * V11 全程唯一的 3D 领航十字星 ✦ 轨迹（0.00s – 29.74s，C¹ 离轨、单轨鞭甩、阻尼回弹、起跳蓄力）：
- *   - 站 1 (`0.00–6.10s`): 0.08s 提前点亮并自带 14 颗轨道尾屑，绕行加速牵引粒子凝结
- *   - 飞行 1→2/2→3/3→4: 与粒子束 100% 共享 `evalUnifiedGuideSpine3D`，26–30 颗密集流体尾屑
+ * V11.2 全程唯一的 3D 领航十字星 ✦ 轨迹（0.00s – 29.74s，真 C¹ 离轨、纯离散星屑尾流、阻尼回弹）：
+ *   - 站 1 (`0.00–6.10s`): 0.08s 提前点亮并自带 16 颗轨道离散尾屑，绕行加速牵引粒子凝结
+ *   - 飞行 1→2/2→3/3→4: 与粒子星云 100% 共享 `evalUnifiedGuideSpine3D`，30–34 颗纯离散星屑
  *   - 站 2/3/4 停驻: 进站阻尼过冲回弹 + 柔和悬停 + 起飞前 0.25s 反向微蓄力 (Anticipation)
  *   - 站 4 末段 (`27.07–29.40s`): 优雅螺旋卷入中心翠绿示波奇点无缝交接 Scene 2
  */
@@ -141,7 +143,7 @@ function buildAct1GuideStar(t, beat, ring1, specs) {
   const ringPt = new Float32Array(3);
   const pos3 = new Float32Array(3);
   const tail3 = new Float32Array(3);
-  const { star2Pos, star3Pos, star4Pos, flight12, flight23, flight34 } = specs;
+  const { star2Pos, star3Pos, star4Pos, ring1Depart, omegaDepart, flight12, flight23, flight34 } = specs;
 
   if (t < 6.10) {
     // 0.08s 提前亮起作为开场视觉锚点，末尾不刹停带着轨道切向速度顺势离轨
@@ -151,14 +153,14 @@ function buildAct1GuideStar(t, beat, ring1, specs) {
     evalOrbitRingPoint3D(ringPt, ring1, angle);
     const introA = smoothstep(0.08, 0.55, t);
     const tailPoints = [];
-    for (let k = 1; k <= 14; k++) {
-      const aBack = angle - k * 0.036 * (0.65 + p * 0.55);
+    for (let k = 1; k <= 16; k++) {
+      const aBack = angle - k * 0.032 * (0.65 + p * 0.55);
       evalOrbitRingPoint3D(tail3, ring1, aBack);
       tailPoints.push({
         wx: tail3[0],
         wy: tail3[1],
         wz: tail3[2],
-        a: Math.pow(1 - k / 15, 1.35) * introA * (0.45 + p * 0.35),
+        a: Math.pow(1 - k / 17, 1.35) * introA * (0.45 + p * 0.35),
       });
     }
     return {
@@ -181,20 +183,25 @@ function buildAct1GuideStar(t, beat, ring1, specs) {
   if (t < 8.45) {
     const u = clamp((t - 6.10) / 2.35, 0, 1);
     const speedEnv = Math.sin(u * Math.PI);
-    const sStar = clamp(evalCometHeadPhase(u), 0, 1);
+    const sStar = clamp(evalCometHeadPhase(u, flight12.launchCarry), 0, 1);
     evalUnifiedGuideSpine3D(pos3, sStar, flight12);
     const tailPoints = [];
-    if (speedEnv > 0.02) {
-      for (let k = 1; k <= 26; k++) {
-        const sk = clamp(sStar - k * 0.0115, 0, 1);
-        evalUnifiedGuideSpine3D(tail3, sk, flight12);
-        tailPoints.push({
-          wx: tail3[0],
-          wy: tail3[1],
-          wz: tail3[2],
-          a: Math.pow(1 - k / 27, 1.25) * (0.35 + speedEnv * 0.65) * 0.88,
-        });
+    const tailVis = 0.52 + speedEnv * 0.48;
+    const backRadPerS = (omegaDepart * 2.35) / FLIGHT12_S_PRIME_0;
+    for (let k = 1; k <= 30; k++) {
+      const sk = sStar - k * 0.011;
+      if (sk >= 0) {
+        evalUnifiedGuideSpine3D(tail3, clamp(sk, 0, 1), flight12);
+      } else {
+        // 离轨初段将负相位尾屑无缝回溯到站 1 椭圆弧上，彻底消除 6.10s 尾屑堆叠或折角
+        evalOrbitRingPoint3D(tail3, ring1Depart, ORBIT_END_ANG + sk * backRadPerS);
       }
+      tailPoints.push({
+        wx: tail3[0],
+        wy: tail3[1],
+        wz: tail3[2],
+        a: Math.pow(1 - k / 31, 1.30) * tailVis * 0.84,
+      });
     }
     const arriveRing = smoothstep(0.80, 1.0, u);
     return {
@@ -202,7 +209,7 @@ function buildAct1GuideStar(t, beat, ring1, specs) {
       wy: pos3[1],
       wz: pos3[2],
       alpha: 0.98,
-      size: lerp(15.5, 20.0, arriveRing) + pulse * 7.0 + speedEnv * 4.5,
+      size: lerp(15.5, 20.0, arriveRing) + pulse * 7.0 + speedEnv * 3.8,
       glowHex: '#B87EFF',
       coreHex: '#F4E8FF',
       accentHex: '#FFE08A',
@@ -210,7 +217,7 @@ function buildAct1GuideStar(t, beat, ring1, specs) {
       dashedRingR: 32,
       burst: 0,
       companionSparks: arriveRing,
-      speedNorm: clamp(speedEnv * 1.15, 0, 1),
+      speedNorm: clamp(0.45 * (1 - u) + speedEnv * 0.95, 0, 1),
       tailPoints,
     };
   }
@@ -247,14 +254,14 @@ function buildAct1GuideStar(t, beat, ring1, specs) {
     evalUnifiedGuideSpine3D(pos3, sStar, flight23);
     const tailPoints = [];
     if (speedEnv > 0.02) {
-      for (let k = 1; k <= 26; k++) {
-        const sk = clamp(sStar - k * 0.0115, 0, 1);
+      for (let k = 1; k <= 30; k++) {
+        const sk = clamp(sStar - k * 0.0105, 0, 1);
         evalUnifiedGuideSpine3D(tail3, sk, flight23);
         tailPoints.push({
           wx: tail3[0],
           wy: tail3[1],
           wz: tail3[2],
-          a: Math.pow(1 - k / 27, 1.25) * (0.35 + speedEnv * 0.65) * 0.88,
+          a: Math.pow(1 - k / 31, 1.30) * (0.35 + speedEnv * 0.65) * 0.84,
         });
       }
     }
@@ -264,14 +271,14 @@ function buildAct1GuideStar(t, beat, ring1, specs) {
       wy: pos3[1],
       wz: pos3[2],
       alpha: 0.98,
-      size: lerp(19.0, 15.0, arriveFloor) + pulse * 6.5 + speedEnv * 4.0,
+      size: lerp(19.0, 15.0, arriveFloor) + pulse * 6.5 + speedEnv * 3.8,
       glowHex: PALETTE.eyeGold,
       coreHex: '#FFF4D4',
       accentHex: '#FFE28A',
       dashedRingAlpha: 0,
       burst: 0,
       companionSparks: arriveFloor * 0.85,
-      speedNorm: clamp(speedEnv * 1.15, 0, 1),
+      speedNorm: clamp(speedEnv * 1.12, 0, 1),
       tailPoints,
     };
   }
@@ -308,14 +315,14 @@ function buildAct1GuideStar(t, beat, ring1, specs) {
     evalUnifiedGuideSpine3D(pos3, sStar, flight34);
     const tailPoints = [];
     if (speedEnv > 0.02) {
-      for (let k = 1; k <= 30; k++) {
-        const sk = clamp(sStar - k * 0.0105, 0, 1);
+      for (let k = 1; k <= 34; k++) {
+        const sk = clamp(sStar - k * 0.0098, 0, 1);
         evalUnifiedGuideSpine3D(tail3, sk, flight34);
         tailPoints.push({
           wx: tail3[0],
           wy: tail3[1],
           wz: tail3[2],
-          a: Math.pow(1 - k / 31, 1.2) * (0.35 + speedEnv * 0.65) * 0.90,
+          a: Math.pow(1 - k / 35, 1.25) * (0.35 + speedEnv * 0.65) * 0.86,
         });
       }
     }
@@ -324,14 +331,14 @@ function buildAct1GuideStar(t, beat, ring1, specs) {
       wy: pos3[1],
       wz: pos3[2],
       alpha: 0.98,
-      size: 16.5 + pulse * 7.0 + speedEnv * 6.0,
+      size: 16.5 + pulse * 7.0 + speedEnv * 5.2,
       glowHex: '#B87EFF',
       coreHex: '#FFF2CC',
       accentHex: '#FFE28A',
       dashedRingAlpha: 0,
       burst: Math.exp(-Math.pow((t - 16.05) / 0.25, 2)) * 0.9,
       companionSparks: 0,
-      speedNorm: clamp(speedEnv * 1.25, 0, 1),
+      speedNorm: clamp(speedEnv * 1.20, 0, 1),
       tailPoints,
     };
   }
@@ -375,9 +382,10 @@ function buildAct1GuideStar(t, beat, ring1, specs) {
 }
 
 /**
- * V11 连续一镜到底 3D 走廊摄像机轨迹（纯函数 f(t)，0.00s – 29.74s 全程零跳变）：
+ * V11.2 连续一镜到底 3D 走廊摄像机轨迹（纯函数 f(t)，0.00s – 29.74s 全程零跳变）：
+ *   - 同步匹配 V11.2 站点纵深 (3.00 / 5.80 / 8.90 / 14.80)，每站严格维持 ~2.20–2.65 黄金视距
  *   - 飞行段叠加电影级压弯侧倾 (Banking Roll) 与 16s 拉弓收焦 -> 宽广释放 (Whip-FOV)
- *   - 驻留段带极克制低频呼吸微晃，27.07s–27.60s 严格回正至 roll=0 交接 Scene 2
+ *   - 27.07s–27.60s 严格回正至 roll=0 交接 Scene 2
  */
 function evalCorridorCamera(t) {
   let x = 0;
@@ -400,67 +408,67 @@ function evalCorridorCamera(t) {
     yaw = -Math.atan2(x, Math.max(1.5, STATION_1.z - z));
     pitch = lerp(-0.055, 0.0, liftP);
   } else if (t < 8.45) {
-    // 飞行 1 -> 2：摄像机稳步前推至站 2 前景 (z: 0.42 -> 4.55)，叠加柔和右倾压弯
+    // 飞行 1 -> 2：柔和前推至站 2 前景 (z: 0.42 -> 3.15)，叠加柔和右倾压弯
     const u12 = clamp((t - 6.00) / 2.45, 0, 1);
     const p12 = easeInOutCubic(u12);
     x = lerp(0.0, -0.14, p12);
     y = 0.05;
-    z = lerp(0.42, 4.55, p12);
+    z = lerp(0.42, 3.15, p12);
     yaw = lerp(0.0, 0.020, p12);
     pitch = -0.008 * p12;
-    roll += Math.sin(u12 * Math.PI) * 0.030;
-    focal = lerp(1040, 1004, Math.sin(u12 * Math.PI));
+    roll += Math.sin(u12 * Math.PI) * 0.028;
+    focal = lerp(1040, 1008, Math.sin(u12 * Math.PI));
   } else if (t < 10.75) {
-    // 站 2 驻留：平滑微推左侧指星雕塑，展现 3D 发丝与星饰视差
+    // 站 2 驻留 (z=5.80)：视距 2.65 -> 2.35，平滑微推展现 3D 发丝与星饰视差
     const p2 = clamp((t - 8.45) / 2.30, 0, 1);
     x = lerp(-0.14, -0.05, easeInOutCubic(p2));
     y = 0.05 + Math.sin(p2 * Math.PI) * -0.02;
-    z = lerp(4.55, 4.90, easeOutCubic(p2));
+    z = lerp(3.15, 3.45, easeOutCubic(p2));
     yaw = lerp(0.020, -0.015, p2);
     pitch = -0.01;
   } else if (t < 12.85) {
-    // 飞行 2 -> 3：镜头平滑前推 (z: 4.90 -> 8.70) 并摆向右侧，叠加左倾压弯跟随彗星横扫
+    // 飞行 2 -> 3：中速前推 (z: 3.45 -> 6.30) 并摆向右侧，叠加左倾压弯跟随星云横扫
     const u23 = clamp((t - 10.75) / 2.10, 0, 1);
     const p23 = easeInOutCubic(u23);
     x = lerp(-0.05, 0.14, p23);
     y = lerp(0.05, 0.22, p23);
-    z = lerp(4.90, 8.70, p23);
+    z = lerp(3.45, 6.30, p23);
     yaw = lerp(-0.015, 0.020, p23);
     pitch = lerp(-0.01, 0.028, p23);
-    roll -= Math.sin(u23 * Math.PI) * 0.036;
-    focal = lerp(1040, 998, Math.sin(u23 * Math.PI));
+    roll -= Math.sin(u23 * Math.PI) * 0.034;
+    focal = lerp(1040, 1000, Math.sin(u23 * Math.PI));
   } else if (t < 16.00) {
-    // 站 3 驻留：压低机位贴近蹲姿视平线，15.10–16.00s 双军鼓轻微收焦拉弓蓄力
+    // 站 3 驻留 (z=8.90)：视距 2.60 -> 2.25，压低机位贴近蹲姿，15.10–16.00s 双军鼓收焦拉弓蓄力
     const p3 = clamp((t - 12.85) / 3.15, 0, 1);
     x = lerp(0.14, 0.06, easeInOutCubic(p3));
     y = lerp(0.22, 0.30, easeOutCubic(p3));
-    z = lerp(8.70, 9.10, easeOutCubic(p3));
+    z = lerp(6.30, 6.65, easeOutCubic(p3));
     yaw = lerp(0.020, -0.012, p3);
     pitch = lerp(0.028, 0.036, p3);
     const bowP = smoothstep(15.05, 16.00, t);
     focal = lerp(1040, 1082, bowP);
   } else if (t < 19.70) {
-    // 飞行 3 -> 4 (16.00s–19.70s)：16.00s 瞬时宽焦释放 (Whip-FOV 1082 -> 928 -> 1040) + 明显右倾冲刺压弯
+    // 飞行 3 -> 4 (16.00s–19.70s)：16.00s 摇滚大落点最长距离冲刺 (z: 6.65 -> 12.55) + Whip-FOV 宽焦释放
     const u34 = clamp((t - 16.00) / 3.70, 0, 1);
     const p34 = easeInOutCubic(u34);
-    const p34Z = easeInOutCubic(Math.pow(u34, 1.08));
+    const p34Z = easeInOutCubic(Math.pow(u34, 1.06));
     x = lerp(0.06, -0.22, p34);
     y = lerp(0.30, 0.06, p34);
-    z = lerp(9.10, 13.95, p34Z);
-    yaw = lerp(-0.012, -Math.atan2(-0.22, STATION_4.z - 13.95), p34);
+    z = lerp(6.65, 12.55, p34Z);
+    yaw = lerp(-0.012, -Math.atan2(-0.22, STATION_4.z - 12.55), p34);
     pitch = lerp(0.036, -0.01, p34);
     roll += Math.sin(u34 * Math.PI) * 0.048;
     const releaseIn = smoothstep(0.0, 0.20, u34);
     const settleBack = smoothstep(0.32, 0.92, u34);
     focal = lerp(lerp(1082, 928, releaseIn), 1040, settleBack);
   } else {
-    // 站 4 驻留 + 示波器磁箍：展厅尽头以 stardust_chair 为中心做克制 3D 环绕推进 -> 27.07s 回正奇点
+    // 站 4 驻留 (z=14.80) + 示波器磁箍：视距 2.25 -> 2.00，27.07s 回正奇点无缝交接 Scene 2
     const isPinch = t >= 27.07;
     if (isPinch) {
       const pp = easeInOutCubic(clamp((t - 27.07) / 1.15, 0, 1));
       x = lerp(0.22, 0.0, pp);
       y = 0.06;
-      z = lerp(14.20, 14.00, pp);
+      z = lerp(12.80, 12.60, pp);
       yaw = -Math.atan2(x, Math.max(1.5, STATION_4.z - z));
       pitch = lerp(0.010, 0.0, pp);
     } else {
@@ -469,7 +477,7 @@ function evalCorridorCamera(t) {
       const bobEnv = smoothstep(19.70, 20.70, t) * (1 - smoothstep(26.20, 27.07, t));
       x = lerp(-0.22, 0.22, easeH);
       y = 0.06 + Math.sin((t - 19.70) * 1.1) * 0.012 * bobEnv;
-      z = lerp(13.95, 14.20, easeH);
+      z = lerp(12.55, 12.80, easeH);
       yaw = -Math.atan2(x, Math.max(1.5, STATION_4.z - z));
       pitch = lerp(-0.01, 0.010, holdP);
     }
@@ -705,12 +713,12 @@ export function renderAct1SiliconGenesis(ctx, state) {
     ? smoothstep(0.25, 1.6, t) * 0.16 * (1 - smoothstep(19.2, 20.6, t) * 0.5)
     : 0.08 * (1 - smoothstep(27.6, 28.6, t));
 
-  // 单调递增连续深空航程（三段飞行平滑前冲，彻底消除阶跃变速导致的背景微星瞬移或倒飞！）
+  // 单调递增连续深空航程（三段前冲积分权重与 V11.2 速度阶梯 1.19 -> 1.48 -> 1.59 u/s 严格匹配）
   const ambientTravel =
     t * 0.85 +
-    smoothstep(6.00, 8.45, t) * 2.4 +
+    smoothstep(6.00, 8.45, t) * 1.8 +
     smoothstep(10.75, 12.85, t) * 2.2 +
-    smoothstep(16.00, 19.70, t) * 5.8;
+    smoothstep(16.00, 19.70, t) * 6.2;
 
   // 仅第一镜保留倾斜 3D 星轨椭圆环（6.05s 后自然淡出，内置小星珠关闭改由全局领航 ✦ 接管）
   const ring1 = {
@@ -904,7 +912,7 @@ export function renderAct1SiliconGenesis(ctx, state) {
           sprintStretch: smoothstep(16.00, 17.20, t) * (1 - smoothstep(18.80, 19.80, t)),
           guideZ: guideStar.wz,
           beatWaveZs,
-          ribAlpha: 0.16,
+          ribAlpha: 0.10,
         }
       : null;
 
