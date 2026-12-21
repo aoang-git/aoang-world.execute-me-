@@ -1611,7 +1611,7 @@ function drawStarCoreBloomT3(ctx, w, h, t, masterFade) {
 
 /**
  * Stage 1 四句歌词蜂窝色温平滑过渡（WARM_CORAL -> HARMONIC_SYNC -> IMPLICIT_EQ -> TWILIGHT_LOCK），
- * 并在 Stage 2 (edShift -> 1) 柔和回归星海蓝紫主调。
+ * 支持按径向延迟采样实现“由内向外晕开的色温波前”，并在 Stage 2 (edShift -> 1) 柔和回归星海蓝紫主调。
  */
 function resolveLovePhasePalette(t, edShift) {
   const p0 = LOVE_PHASE_PALETTES[0];
@@ -1619,9 +1619,9 @@ function resolveLovePhasePalette(t, edShift) {
   const p2 = LOVE_PHASE_PALETTES[2];
   const p3 = LOVE_PHASE_PALETTES[3];
 
-  const w1 = smootherstep(181.05, 182.20, t);
-  const w2 = smootherstep(184.75, 185.90, t);
-  const w3 = smootherstep(188.45, 189.60, t);
+  const w1 = smootherstep(181.12, 181.98, t);
+  const w2 = smootherstep(184.82, 185.68, t);
+  const w3 = smootherstep(188.52, 189.38, t);
 
   let warm = lerpRgb(p0.warm, p1.warm, w1);
   let cool = lerpRgb(p0.cool, p1.cool, w1);
@@ -2609,6 +2609,9 @@ export function renderHoneycombOutroScene(ctx, state) {
   const guardStartPx = w * (s2.rightGuardStartFrac ?? 0.43);
   const guardEndPx = w * (s2.rightGuardEndFrac ?? 0.495);
 
+  // 第四句后半段 190.10s–192.18s (TWILIGHT_LOCK: "I am trapped in LOVE"): 外圈柔和压暗、内圈向心核收紧提亮
+  const lockU = smootherstep(190.10, 191.85, t) * (1 - smootherstep(192.15, 192.85, t));
+
   const activeTiles = [];
 
   ctx.save();
@@ -2707,8 +2710,20 @@ export function renderHoneycombOutroScene(ctx, state) {
     }
     waveSurge = clamp(waveSurge * Math.min(1, baseAttenuation * 1.48) * cellWeight, 0, 1);
 
-    const energy = clamp(rawSignal * baseAttenuation * beatReachBoost + innerBeat + wakeWaveFlare * 0.82, 0, 1.05);
-    const baseAfterglow = clamp(Math.max(energy, rawAfterglow * baseAttenuation * beatReachBoost, waveSurge * 0.78), 0, 1.05);
+    // 第四句后半段 TWILIGHT_LOCK：外圈柔和收暗、内圈向心核微亮拥抱
+    const outerLockFade = lockU > 0.004 ? lerp(1.0, 0.34, smoothstep(0.28, 0.72, rawNormDist) * lockU) : 1.0;
+    const innerLockBoost = lockU > 0.004 ? (1 - smoothstep(0.08, 0.34, rawNormDist)) * lockU * 0.32 : 0;
+
+    const energy = clamp(
+      rawSignal * baseAttenuation * beatReachBoost + innerBeat + wakeWaveFlare * 0.82 + innerLockBoost,
+      0,
+      1.05
+    );
+    const baseAfterglow = clamp(
+      Math.max(energy, rawAfterglow * baseAttenuation * beatReachBoost, waveSurge * 0.78),
+      0,
+      1.05
+    );
     const slowEnvelope = clamp(Math.max(rawSlow * baseAttenuation * beatReachBoost, baseAfterglow * 0.90, waveSurge * 0.72), 0, 1.05);
 
     // 抬高外圈熄灭斜率与底噪门槛：平缓拍时外缘自然隐入暗底，高潮波峰时推出完整心形
@@ -2721,20 +2736,25 @@ export function renderHoneycombOutroScene(ctx, state) {
       litFade = Math.max(litFade, clamp(wakeWaveFlare * 1.25, 0, 1));
     }
     const afterglow = clamp(baseAfterglow + extEmber * litFade, 0, 1.05);
-    litFade *= regionAllowance * wakeMask * extMask * masterFade;
+    litFade *= regionAllowance * wakeMask * extMask * outerLockFade * masterFade;
 
     if (litFade <= 0.01) continue;
 
-    // 四句情绪色温平滑递进（WARM_CORAL -> HARMONIC_SYNC -> IMPLICIT_EQ -> TWILIGHT_LOCK -> Stage 2 星海蓝紫）
+    // 四句情绪色温“由内向外晕开的径向波前”（内圈先染新色，外缘晚 ~0.48s 跟上，与句首星尘光环呼应）
+    const radialColorLag = clamp((distPx - hubApothem * 0.55) / Math.max(1, maxReachPx * 0.72), 0, 1) * 0.48;
+    const cellPalette = edShift < 0.99 ? resolveLovePhasePalette(t - radialColorLag, edShift) : phasePalette;
     const normGrad = clamp((distPx - hubApothem * 0.45) / (maxReachPx * 0.88), 0, 1);
     const colorGradPos = clamp(normGrad * 0.62 + c.colorBias * 0.42 + Math.sin(c.angle * 2) * 0.08, 0, 1);
-    const phaseMix = lerp(0.66, 0.46, edShift);
-    const coolTone = lerpRgb(theme.glowRgb, phasePalette.cool, phaseMix);
-    const warmTone = lerpRgb(theme.secondaryRgb, phasePalette.warm, phaseMix);
+    const phaseMix = lerp(0.68, 0.46, edShift);
+    const coolTone = lerpRgb(theme.glowRgb, cellPalette.cool, phaseMix);
+    const warmTone = lerpRgb(theme.secondaryRgb, cellPalette.warm, phaseMix);
     let baseRgb = lerpRgb(warmTone, coolTone, colorGradPos);
     const highlightDrive = Math.max(energy, afterglow * 0.85);
     if (highlightDrive > 0.60) {
-      baseRgb = lerpRgb(baseRgb, phasePalette.peak, clamp((highlightDrive - 0.60) / 0.40, 0, 1) * 0.48);
+      baseRgb = lerpRgb(baseRgb, cellPalette.peak, clamp((highlightDrive - 0.60) / 0.40, 0, 1) * 0.48);
+    }
+    if (innerLockBoost > 0.04) {
+      baseRgb = lerpRgb(baseRgb, [242, 146, 214], clamp(innerLockBoost * 0.65, 0, 0.42));
     }
     if (wakeWaveFlare > 0.28) {
       baseRgb = lerpRgb(baseRgb, [255, 242, 248], clamp(wakeWaveFlare * 0.72, 0, 0.72));
