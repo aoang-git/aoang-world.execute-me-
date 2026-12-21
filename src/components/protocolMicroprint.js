@@ -358,8 +358,8 @@ function drawEscapeCarrier(ctx, w, h, t, frame, lyric, accentHex) {
 export function drawSpatialLyricAndMicroprint(ctx, state) {
   const { w, h, t, frame, beat, act, lyric } = state;
   if (!lyric) return;
-  // V5.2 Act VI–VII LiDAR 高潮与消隐纯黑虚空段 (147.66–177.50s) 及 Act VIII 电影落幕片尾 (192.21s+) 屏蔽旧外围微印与底栏字幕
-  if ((t >= 147.66 && t < 177.50) || t >= 192.21) {
+  // V5.2 Act VI–VII LiDAR 高潮与消隐纯黑虚空段 (147.66–177.50s)、Act VII 蜂窝纯英文播放器字幕段 (177.50–192.21s) 及 Act VIII 电影落幕片尾 (192.21s+) 均由各自场景专属渲染
+  if (t >= 147.66) {
     return;
   }
   // 语域 B 全屏三墨版画冲击帧隐藏底部字幕，避免干扰版画冲击力

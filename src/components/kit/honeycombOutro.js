@@ -255,6 +255,25 @@ const LOVE_FORMULA_CUES = [
   },
 ];
 
+// Stage 1 (177.50s - 192.18s) 纯英文音乐播放器双行滚动歌词（精确对齐 src/timeline/script.js）
+const LOVE_BRIDGE_LYRICS = [
+  { start: 177.50, end: 181.18, text: "I've studied how to properly LOVE" },
+  { start: 181.20, end: 184.88, text: 'Question me, I can answer all LOVE' },
+  { start: 184.90, end: 188.58, text: 'I know the algebraic expression of LOVE' },
+  { start: 188.60, end: 192.18, text: 'Though you are free, I am trapped in LOVE' },
+];
+
+// Stage 1 后三句句首重音触发轻量星尘散射的时间点（与歌词上推、色温流转同步）
+const LYRIC_STARDUST_PULSE_TIMES = [181.20, 184.90, 188.60];
+
+// Stage 1 四句情绪色温锚点（WARM_CORAL -> HARMONIC_SYNC -> IMPLICIT_EQ -> TWILIGHT_LOCK）
+const LOVE_PHASE_PALETTES = [
+  { warm: [242, 132, 174], cool: [142, 138, 244], peak: [255, 224, 238] }, // 177.50s WARM_CORAL
+  { warm: [216, 146, 250], cool: [108, 172, 248], peak: [255, 232, 198] }, // 181.20s HARMONIC_SYNC
+  { warm: [156, 136, 252], cool: [72, 212, 244], peak: [228, 248, 255] },  // 184.90s IMPLICIT_EQ
+  { warm: [224, 108, 198], cool: [84, 114, 224], peak: [246, 196, 248] },  // 188.60s TWILIGHT_LOCK
+];
+
 // 预分配边框皮肤缓冲（零每帧 GC）
 const RING_DOTS = 108;
 const EQ_BARS = 96;
@@ -1589,6 +1608,230 @@ function drawStarCoreBloomT3(ctx, w, h, t, masterFade) {
 }
 
 /**
+ * Stage 1 四句歌词蜂窝色温平滑过渡（WARM_CORAL -> HARMONIC_SYNC -> IMPLICIT_EQ -> TWILIGHT_LOCK），
+ * 并在 Stage 2 (edShift -> 1) 柔和回归星海蓝紫主调。
+ */
+function resolveLovePhasePalette(t, edShift) {
+  const p0 = LOVE_PHASE_PALETTES[0];
+  const p1 = LOVE_PHASE_PALETTES[1];
+  const p2 = LOVE_PHASE_PALETTES[2];
+  const p3 = LOVE_PHASE_PALETTES[3];
+
+  const w1 = smootherstep(181.05, 182.20, t);
+  const w2 = smootherstep(184.75, 185.90, t);
+  const w3 = smootherstep(188.45, 189.60, t);
+
+  let warm = lerpRgb(p0.warm, p1.warm, w1);
+  let cool = lerpRgb(p0.cool, p1.cool, w1);
+  let peak = lerpRgb(p0.peak, p1.peak, w1);
+
+  warm = lerpRgb(warm, p2.warm, w2);
+  cool = lerpRgb(cool, p2.cool, w2);
+  peak = lerpRgb(peak, p2.peak, w2);
+
+  warm = lerpRgb(warm, p3.warm, w3);
+  cool = lerpRgb(cool, p3.cool, w3);
+  peak = lerpRgb(peak, p3.peak, w3);
+
+  if (edShift > 0.001) {
+    warm = lerpRgb(warm, [196, 136, 246], edShift);
+    cool = lerpRgb(cool, [86, 138, 236], edShift);
+    peak = lerpRgb(peak, [248, 206, 254], edShift);
+  }
+  return { warm, cool, peak };
+}
+
+/**
+ * Stage 1 后三句句首重音触发的轻量星尘散射（延续 177.50s T3 光学语言，但克制幅度以免喧宾夺主）
+ */
+function drawBeatStardustPulses(ctx, w, h, hubX, hubY, discR, t, phasePalette, masterFade) {
+  if (t < 181.15 || t > 190.60 || masterFade <= 0.004) return;
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  for (let pIdx = 0; pIdx < LYRIC_STARDUST_PULSE_TIMES.length; pIdx++) {
+    const t0 = LYRIC_STARDUST_PULSE_TIMES[pIdx];
+    const elapsed = t - t0;
+    if (elapsed < 0 || elapsed > 1.65) continue;
+
+    // 1. 轻柔外扩光环（0.88s，单层细环，约开场星环 45% 力度）
+    if (elapsed <= 0.88) {
+      const ringU = clamp(elapsed / 0.88, 0, 1);
+      const ringR = lerp(discR * 1.04, w * 0.36, easeOutCubic(ringU));
+      const ringAlpha = Math.pow(1 - ringU, 1.55) * smoothstep(0.0, 0.05, ringU) * 0.36 * masterFade;
+      if (ringAlpha > 0.004) {
+        const ringCol = lerpRgb(phasePalette.cool, phasePalette.warm, ringU * 0.72);
+        ctx.strokeStyle = rgbStr(ringCol, ringAlpha * 0.35);
+        ctx.lineWidth = lerp(4.6, 1.5, ringU);
+        ctx.beginPath();
+        ctx.arc(hubX, hubY, ringR, 0, TAU);
+        ctx.stroke();
+
+        ctx.strokeStyle = rgbStr(lerpRgb(phasePalette.peak, ringCol, 0.45), ringAlpha * 0.82);
+        ctx.lineWidth = lerp(1.5, 0.75, ringU);
+        ctx.beginPath();
+        ctx.arc(hubX, hubY, ringR, 0, TAU);
+        ctx.stroke();
+      }
+    }
+
+    // 2. 18 颗确定性轻量星尘碎点向外散射
+    const count = 18;
+    const seedBase = 11200 + pIdx * 313;
+    for (let i = 0; i < count; i++) {
+      const delay = hash1D(i, seedBase + 11) * 0.09;
+      const bu = clamp((elapsed - delay) / 1.48, 0, 1);
+      if (bu <= 0 || bu >= 1) continue;
+
+      const easeB = easeOutCubic(bu);
+      const baseAng = (i / count) * TAU + (hash1D(i, seedBase + 23) - 0.5) * 0.28 + pIdx * 0.37;
+      const swirlDelta = (hash1D(i, seedBase + 37) - 0.5) * 0.30;
+      const distFrac = 0.14 + hash1D(i, seedBase + 53) * 0.24;
+      const startR = discR * 0.96;
+      const dist = lerp(startR, w * distFrac, easeB);
+      const ang = baseAng + swirlDelta * easeB;
+      const px = hubX + Math.cos(ang) * dist;
+      const py = hubY + Math.sin(ang) * dist;
+
+      const fade = smoothstep(0.0, 0.06, bu) * (1 - smootherstep(0.38, 1.0, bu)) * masterFade;
+      const baseAlpha = 0.34 + hash1D(i, seedBase + 71) * 0.36;
+      const a = baseAlpha * fade;
+      if (a <= 0.008) continue;
+
+      const colPick = hash1D(i, seedBase + 89);
+      const dotRgb =
+        colPick > 0.66
+          ? phasePalette.peak
+          : colPick > 0.33
+            ? phasePalette.warm
+            : phasePalette.cool;
+      const size = 0.9 + hash1D(i, seedBase + 101) * 1.45;
+
+      if (bu < 0.34) {
+        const prevU = Math.max(0, bu - 0.045);
+        const prevEase = easeOutCubic(prevU);
+        const prevDist = lerp(startR, w * distFrac, prevEase);
+        const prevAng = baseAng + swirlDelta * prevEase;
+        ctx.strokeStyle = rgbStr(dotRgb, a * 0.38 * (1 - bu / 0.34));
+        ctx.lineWidth = Math.max(0.7, size * 0.50);
+        ctx.beginPath();
+        ctx.moveTo(hubX + Math.cos(prevAng) * prevDist, hubY + Math.sin(prevAng) * prevDist);
+        ctx.lineTo(px, py);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = rgbStr(dotRgb, a);
+      ctx.beginPath();
+      ctx.arc(px, py, size * (1 - bu * 0.34), 0, TAU);
+      ctx.fill();
+    }
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Stage 1 音乐播放器纯英文双行滚动字幕（177.50s – 192.60s）：
+ * 当前句高亮落于主行，切句时上一句平滑向上推移、微缩并淡化，呈现播放器歌词滚屏质感。
+ */
+function drawLoveBridgeRollingLyrics(ctx, w, h, t, phasePalette, masterFade) {
+  if (t < SCENE_START_T || t > 192.65 || masterFade <= 0.004) return;
+
+  const exitFade = 1 - smootherstep(191.95, 192.60, t);
+  if (exitFade <= 0.004) return;
+
+  let activeIdx = 0;
+  for (let i = 0; i < LOVE_BRIDGE_LYRICS.length; i++) {
+    if (t >= LOVE_BRIDGE_LYRICS[i].start) activeIdx = i;
+  }
+
+  const cur = LOVE_BRIDGE_LYRICS[activeIdx];
+  const uEnter = clamp((t - cur.start) / 0.42, 0, 1);
+  const ease = easeOutCubic(uEnter);
+  const firstIn = activeIdx === 0 ? smoothstep(177.60, 178.12, t) : 1.0;
+  const globalAlpha = exitFade * masterFade * (activeIdx === 0 ? firstIn : 1.0);
+  if (globalAlpha <= 0.005) return;
+
+  const cx = w * 0.50;
+  const mainY = h - 72;
+  const prevY = h - 108;
+  const outY = h - 130;
+
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  // 柔羽暗晕托底（无框、零 shadowBlur，确保叠在蜂窝底缘时清晰锐利）
+  ctx.font = `600 24px ${FONTS.mono}`;
+  const curW = ctx.measureText(cur.text).width;
+  const featherRx = Math.min(w * 0.38, curW * 0.62 + 96);
+  const featherRy = 54;
+  ctx.save();
+  ctx.translate(cx, (mainY + prevY) * 0.5 + 8);
+  ctx.scale(featherRx / featherRy, 1);
+  const bgGrad = ctx.createRadialGradient(0, 0, 6, 0, 0, featherRy);
+  bgGrad.addColorStop(0.0, `rgba(4, 6, 14, ${(0.52 * globalAlpha).toFixed(3)})`);
+  bgGrad.addColorStop(0.60, `rgba(4, 6, 14, ${(0.20 * globalAlpha).toFixed(3)})`);
+  bgGrad.addColorStop(1.0, 'rgba(4, 6, 14, 0)');
+  ctx.fillStyle = bgGrad;
+  ctx.beginPath();
+  ctx.arc(0, 0, featherRy, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+
+  // 极细主题色光学底丝
+  const filamentW = Math.min(w * 0.52, curW + 86);
+  const fGrad = ctx.createLinearGradient(cx - filamentW * 0.5, mainY + 25, cx + filamentW * 0.5, mainY + 25);
+  fGrad.addColorStop(0.0, rgbStr(phasePalette.warm, 0));
+  fGrad.addColorStop(0.5, rgbStr(phasePalette.warm, 0.28 * globalAlpha));
+  fGrad.addColorStop(1.0, rgbStr(phasePalette.warm, 0));
+  ctx.strokeStyle = fGrad;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(cx - filamentW * 0.5, mainY + 25);
+  ctx.lineTo(cx + filamentW * 0.5, mainY + 25);
+  ctx.stroke();
+
+  const drawLine = (text, y, fontSize, weight, alpha, rgb) => {
+    if (alpha <= 0.008) return;
+    ctx.font = `${weight} ${fontSize.toFixed(1)}px ${FONTS.mono}`;
+    ctx.fillStyle = `rgba(4, 6, 14, ${(0.76 * alpha).toFixed(3)})`;
+    ctx.fillText(text, cx, y + 1.5);
+    ctx.fillStyle = rgbStr(rgb, alpha);
+    ctx.fillText(text, cx, y);
+  };
+
+  // 上上句（切句 0.42s 内继续轻推并彻底淡出）
+  if (activeIdx >= 2 && ease < 0.995) {
+    const oldText = LOVE_BRIDGE_LYRICS[activeIdx - 2].text;
+    drawLine(oldText, lerp(prevY, outY, ease), 17.5, 500, 0.28 * (1 - ease) * exitFade * masterFade, [202, 210, 228]);
+  }
+
+  // 上一句（从主行平滑上推至副行，微缩并淡化）
+  if (activeIdx >= 1) {
+    const prevText = LOVE_BRIDGE_LYRICS[activeIdx - 1].text;
+    const py = lerp(mainY, prevY, ease);
+    const pSize = lerp(24.0, 17.5, ease);
+    const pAlpha = lerp(0.95, 0.30, ease) * exitFade * masterFade;
+    const pRgb = lerpRgb([246, 249, 255], [202, 210, 228], ease);
+    drawLine(prevText, py, pSize, ease < 0.45 ? 600 : 500, pAlpha, pRgb);
+  }
+
+  // 当前播放句（高亮主行）
+  if (activeIdx === 0) {
+    drawLine(cur.text, mainY + (1 - firstIn) * 10, 24.0, 600, 0.98 * firstIn * exitFade * masterFade, [248, 250, 255]);
+  } else {
+    const cy = lerp(mainY + 24, mainY, ease);
+    const cSize = lerp(20.5, 24.0, ease);
+    const cAlpha = 0.98 * ease * exitFade * masterFade;
+    drawLine(cur.text, cy, cSize, 600, cAlpha, [248, 250, 255]);
+  }
+
+  ctx.restore();
+}
+
+/**
  * 中心封面圆盘 + 4 种 Demo 原版边框皮肤（hexagon / waterWave / particleRing / equalizer）+ 封面旋转模式
  */
 function drawCenterAvatarHub(ctx, opts) {
@@ -2232,6 +2475,7 @@ export function renderHoneycombOutroScene(ctx, state) {
   const edShift = smootherstep(SHIFT_START_T, SHIFT_END_T, t);
   const tSinceStart = Math.max(0, t - SCENE_START_T);
   const tActive = dampedMonotonicTime(t, DISC_BRAKE_START_T, DISC_BRAKE_DUR);
+  const phasePalette = resolveLovePhasePalette(t, edShift);
   const motionGain = 1 - smootherstep(205.15, 205.82, t);
   const hexMotionGain = 1 - smootherstep(205.55, 207.90, t);
   const masterFade = 1 - smootherstep(FINAL_FADE_START_T, FINAL_FADE_END_T, t);
@@ -2323,8 +2567,10 @@ export function renderHoneycombOutroScene(ctx, state) {
   if (glowIntensity > 0.02 && auraReveal > 0.005) {
     const auraR = hubHexR * (2.8 + centerWave.bass * 0.85);
     const aura = ctx.createRadialGradient(hubX, hubY, hubHexR * 0.4, hubX, hubY, auraR);
-    aura.addColorStop(0.0, rgbStr(theme.glowRgb, (0.13 + centerWave.bass * 0.11) * glowIntensity * auraReveal * masterFade));
-    aura.addColorStop(0.48, rgbStr(theme.secondaryRgb, (0.055 + centerWave.mid * 0.06) * glowIntensity * auraReveal * masterFade));
+    const auraInnerRgb = lerpRgb(theme.glowRgb, phasePalette.warm, 0.52);
+    const auraOuterRgb = lerpRgb(theme.secondaryRgb, phasePalette.cool, 0.52);
+    aura.addColorStop(0.0, rgbStr(auraInnerRgb, (0.13 + centerWave.bass * 0.11) * glowIntensity * auraReveal * masterFade));
+    aura.addColorStop(0.48, rgbStr(auraOuterRgb, (0.055 + centerWave.mid * 0.06) * glowIntensity * auraReveal * masterFade));
     aura.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = aura;
     ctx.fillRect(0, 0, w, h);
@@ -2474,18 +2720,16 @@ export function renderHoneycombOutroScene(ctx, state) {
 
     if (litFade <= 0.01) continue;
 
-    // 星海冰蓝 × 薰衣草紫 × 珠光粉交错质感（与封面蓝紫星海主视觉高度呼应）
+    // 四句情绪色温平滑递进（WARM_CORAL -> HARMONIC_SYNC -> IMPLICIT_EQ -> TWILIGHT_LOCK -> Stage 2 星海蓝紫）
     const normGrad = clamp((distPx - hubApothem * 0.45) / (maxReachPx * 0.88), 0, 1);
     const colorGradPos = clamp(normGrad * 0.62 + c.colorBias * 0.42 + Math.sin(c.angle * 2) * 0.08, 0, 1);
-    const cosmicSapphire = [86, 138, 236];
-    const orchidLavender = [196, 136, 246];
-    const pearlLilac = [248, 206, 254];
-    const coolTone = lerpRgb(theme.glowRgb, cosmicSapphire, 0.48);
-    const warmTone = lerpRgb(theme.secondaryRgb, orchidLavender, 0.42);
+    const phaseMix = lerp(0.66, 0.46, edShift);
+    const coolTone = lerpRgb(theme.glowRgb, phasePalette.cool, phaseMix);
+    const warmTone = lerpRgb(theme.secondaryRgb, phasePalette.warm, phaseMix);
     let baseRgb = lerpRgb(warmTone, coolTone, colorGradPos);
     const highlightDrive = Math.max(energy, afterglow * 0.85);
     if (highlightDrive > 0.60) {
-      baseRgb = lerpRgb(baseRgb, pearlLilac, clamp((highlightDrive - 0.60) / 0.40, 0, 1) * 0.46);
+      baseRgb = lerpRgb(baseRgb, phasePalette.peak, clamp((highlightDrive - 0.60) / 0.40, 0, 1) * 0.48);
     }
     if (wakeWaveFlare > 0.28) {
       baseRgb = lerpRgb(baseRgb, [255, 242, 248], clamp(wakeWaveFlare * 0.72, 0, 0.72));
@@ -2706,6 +2950,9 @@ export function renderHoneycombOutroScene(ctx, state) {
   // 7. V2.0 T3 星核绽放：冰蓝-薰衣草星环冲击波 + 36 颗星尘碎点 + 星核光晕柔和化开（177.50s – 179.20s）
   drawStarCoreBloomT3(ctx, w, h, t, masterFade);
 
+  // 7b. Stage 1 后三句句首重音触发的轻量星尘散射（181.20s / 184.90s / 188.60s）
+  drawBeatStardustPulses(ctx, w, h, hubX, hubY, discR, t, phasePalette, masterFade);
+
   // 8. 阶段二 A：右侧电影落幕竖向滚动（193.40s – 205.20s，占位名单 + gemini_fullbody 星尘全息）
   drawRightCreditsRoll(ctx, w, h, t, beat, assets);
 
@@ -2714,4 +2961,7 @@ export function renderHoneycombOutroScene(ctx, state) {
 
   // 10. 模块 B：世界观延续·极克制微 HUD（最顶层，177.90s 入场，192.20s 彻底归零，零污染 Stage 2）
   drawLoveBridgeMicroHud(ctx, w, h, t, tActive, centerWave, lyric, masterFade);
+
+  // 11. Stage 1 纯英文音乐播放器双行滚动字幕（177.50s – 192.60s，上一句上推淡化 + 当前句高亮）
+  drawLoveBridgeRollingLyrics(ctx, w, h, t, phasePalette, masterFade);
 }
