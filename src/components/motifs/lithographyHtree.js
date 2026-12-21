@@ -26,6 +26,7 @@ import {
   renderSwarmCorridor3D,
 } from '../kit/stardustCorridor.js';
 import { drawFocCanTelemetry } from '../kit/focTelemetry.js';
+import { renderObsidianAstrolabeAct1 } from '../kit/obsidianAstrolabe.js';
 
 // V11.2 四大 3D 暗室展厅停驻坐标（推进速率由 1.19 -> 1.48 -> 1.59 u/s 随音乐情绪层层递进，告别先快后慢倒挂）
 const STATION_1 = { x: 0.0, y: 0.0, z: 3.00, scale: 1.00, rotY: 0.0 };
@@ -682,6 +683,12 @@ function drawOscilloscopeBeamOverlay(ctx, w, h, t, beat, beamMix, horizCollapse)
  */
 export function renderAct1SiliconGenesis(ctx, state) {
   const { w, h, t, beat, assets } = state;
+
+  // R1: Obsidian Astrolabe Genesis (`00:00.00 – 15.98s`)
+  if (t < 15.99) {
+    renderObsidianAstrolabeAct1(ctx, state);
+    return;
+  }
 
   drawVoidBackdrop(ctx, w, h, t);
 

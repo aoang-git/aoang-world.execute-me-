@@ -3,6 +3,7 @@ output/renders/
 output/snapshots/
 output/audit_*/
 output/
+.agy-bridge/
 assets/audio/*.mp3
 assets/audio/*.wav
 assets/audio/*.flac
