@@ -300,6 +300,48 @@ function evalDampedRingMotionVel(t, tStart, tEnd, delta) {
 }
 
 /**
+ * Heavy Astrolabe Inertia Flip (`evalHeavyAstrolabeFlip`):
+ * Designed for massive brass-obsidian gimbal rings (`weight` ~ 0.72 inner -> 1.32 outer):
+ * - `u ∈ [0, 0.11]`: Deep mechanical clutch pullback (`-5.5°` to `-8.2°`) loading torque before release.
+ * - `u ∈ [0.06, 0.80]`: Asymmetric high-inertia sweep (`warped = uMove^(1.18 + 0.14*weight)` -> `smoothstep5`),
+ *   overcoming static friction with weighty ramp-up and controlled mid-sweep velocity (220–320°/s).
+ * - `u ∈ [0.72, 1.00]`: Low-frequency heavy mechanical detent overshoot (`6.5°–9.4°`) -> solid rebound -> lock.
+ */
+function evalHeavyAstrolabeFlip(t, tStart, tEnd, delta, weight = 1.0) {
+  if (t <= tStart || Math.abs(delta) < 1e-6) return 0;
+  if (t >= tEnd) return delta;
+  const u = (t - tStart) / Math.max(1e-4, tEnd - tStart);
+  const sgn = delta >= 0 ? 1 : -1;
+  const mag = Math.abs(delta);
+
+  // 1. Mechanical clutch anticipation pullback
+  let antic = 0;
+  if (u < 0.11) {
+    const ua = u / 0.11;
+    const sBell = Math.sin(ua * Math.PI);
+    const pullMag = Math.min((5.4 + 2.2 * weight) * DEG2RAD, mag * 0.09);
+    antic = -sgn * pullMag * sBell * sBell;
+  }
+
+  // 2. Asymmetric high-inertia main sweep (slow heavy ramp -> authoritative glide)
+  const uMove = clamp((u - 0.05) / 0.75, 0, 1);
+  const inertiaPow = 1.16 + 0.16 * weight;
+  const core = smoothstep5(Math.pow(uMove, inertiaPow));
+
+  // 3. Heavy underdamped mechanical detent overshoot + slow rebound
+  let spring = 0;
+  if (u > 0.72) {
+    const ur = clamp((u - 0.72) / 0.28, 0, 1);
+    const freq = lerp(2.05, 1.65, clamp((weight - 0.7) / 0.65, 0, 1));
+    const osc = Math.sin(ur * Math.PI * freq) * Math.exp(-ur * 1.48) * (1 - ur * ur * ur);
+    const overMag = clamp((6.2 + 2.4 * weight) * DEG2RAD, 6.0 * DEG2RAD, 9.4 * DEG2RAD);
+    spring = sgn * (overMag / 0.68) * osc;
+  }
+
+  return delta * core + antic + spring;
+}
+
+/**
  * Symmetrical 3D Expansion & Underdamped Coplanar Lock (`evalSymmetricExpandAndLock`):
  * - Starts at `0` (coplanar) with a subtle `-2.2°` reverse anticipation coil in `u ∈ [0, 0.14]`,
  * - Opens smoothly to `peakRad` in mid-transition (`u ≈ 0.40`),
@@ -496,9 +538,9 @@ const CAM_KEYS = [
   [12.85,   -3.0,    -3.8,    5.56,  0.14,  0.18,  0.00,   0.0,   41.8], // Hold 3 poised reveal (squat right-of-center)
   [15.10,    3.2,    -2.6,    5.36,  0.16,  0.20,  0.00,   0.0,   41.4], // Pre-snare poise
   [15.98,    1.2,    -1.8,    4.86,  0.12,  0.24,  0.00,   0.0,   39.0], // Double-snare breathless lean-in
-  [16.65,  -24.0,    -7.5,    6.20,  0.00,  0.08,  0.00,  -4.2,   48.0], // 16s ROCK DROP comet flyby: strong Banking Roll + wide FOV!
-  [17.45,  -12.5,    -2.6,    5.92,  0.00,  0.14,  0.00,   3.6,   44.8], // Counter-bank inertial braking into seated condensation
-  [18.40,   -4.5,    -1.0,    5.65,  0.00,  0.10,  0.00,   0.0,   41.8], // Hold 4 Monumental `stardust_chair` (top HUD breathing room!)
+  [16.72,  -21.5,    -6.8,    6.38,  0.00,  0.08,  0.00,  -3.6,   46.8], // 16s ROCK DROP heavy pullback: gives massive outer ring majestic clearance
+  [17.55,  -11.5,    -2.4,    6.02,  0.00,  0.14,  0.00,   2.8,   44.2], // Heavy counter-bank inertial braking into seated condensation
+  [18.42,   -4.5,    -1.0,    5.65,  0.00,  0.10,  0.00,   0.0,   41.8], // Hold 4 Monumental `stardust_chair` (synced to outer ring lock!)
   [22.60,    5.5,    -1.6,    4.90,  0.04, -0.04,  0.00,   0.45,  40.5], // Continuous 3D parallax orbit + dolly push
   [27.07,    1.5,    -1.8,    4.32,  0.02, -0.22,  0.00,   0.0,   39.4], // Intimate close toward eyes with clean top HUD breathing room
   [28.50,    0.0,     0.0,    5.60,  0.00,  0.00,  0.00,   0.0,   42.0], // Clean center alignment before 28.50s
@@ -514,7 +556,7 @@ function evalAct1Camera3D(t, w, h) {
   const k1 = CAM_KEYS[idx + 1];
   const span = Math.max(1e-4, k1[0] - k0[0]);
   const rawU = clamp((t - k0[0]) / span, 0, 1);
-  const u = k0[0] === 15.98 ? easeOutQuint(rawU) : easeInOutQuint(rawU);
+  const u = k0[0] === 15.98 ? easeOutCubic(rawU) : easeInOutQuint(rawU);
 
   let yawDeg = lerp(k0[1], k1[1], u);
   let pitchDeg = lerp(k0[2], k1[2], u);
@@ -524,6 +566,19 @@ function evalAct1Camera3D(t, w, h) {
   let tz = lerp(k0[6], k1[6], u);
   let rollDeg = lerp(k0[7], k1[7], u);
   let fovDeg = lerp(k0[8], k1[8], u);
+
+  // Restrained heavy mechanical impact thump at 16.00s drop & subtle outer-ring detent settle at 18.42s
+  if (t >= 16.00 && t <= 16.48) {
+    const dt = t - 16.00;
+    const env = Math.exp(-dt * 6.8) * (1 - smoothstep(0.32, 0.48, dt));
+    pitchDeg += Math.sin(dt * 22.0) * 0.58 * env;
+    rollDeg += Math.cos(dt * 17.5) * 0.42 * env;
+  }
+  if (t >= 18.36 && t <= 18.72) {
+    const dt = t - 18.36;
+    const env = Math.sin(clamp(dt / 0.36, 0, 1) * Math.PI) * Math.exp(-dt * 4.5);
+    pitchDeg += Math.sin(dt * 16.0) * 0.22 * env;
+  }
 
   // Subtle living cinema micro-breath (ZERO beat-shake, cleanly zeroed before 28.50s)
   const breathFade = smoothstep(0.6, 2.2, t) * (1 - smoothstep(27.2, 28.45, t));
@@ -1059,7 +1114,7 @@ function evalShot1Ring1Pt(out3, angle, t) {
 }
 
 function evalCoplanarLockSheen(t) {
-  const lockTimes = [8.15, 12.85, 18.40];
+  const lockTimes = [8.15, 12.85, 18.08, 18.24, 18.42];
   let best = 0;
   let phase = 0;
   for (let i = 0; i < lockTimes.length; i++) {
@@ -1144,14 +1199,15 @@ function evalVernierAstrolabeState(t, emeraldMix) {
       floatPeriodY: 5.2,
       t1Start: 6.10, t1End: 7.89,
       t2Start: 10.85, t2End: 12.59,
-      t3Start: 16.00, t3End: 18.14,
-      // T1 & T2 stay gracefully horizontal (ZERO sit-up flapping!); T3 (16s Rock Drop) performs multi-turn unidirectional flips (540°/360°/-540° -> exact coplanar lock!)
-      t3FlipX: 3 * Math.PI, t3FlipZ: 0,
-      t1TickSpin: 2.8, t2TickSpin: -2.8, t3TickSpin: 6.4,
+      // Tiered moment of inertia on 16s Rock Drop (T3): Inner Ring 3 (lightest, locks 18.08s) -> Mid Ring 1 (medium 360°, locks 18.24s) -> Outer Ring 2 (heaviest 180°, locks 18.42s)
+      t3Start: 16.08, t3End: 18.24,
+      t3Weight: 1.00,
+      t3FlipX: 2 * Math.PI, t3FlipZ: 0, t3YawPeak: 0.24,
+      t1TickSpin: 2.8, t2TickSpin: -2.8, t3TickSpin: 4.8,
       isShot1Origin: true,
     },
     {
-      // Ring 2 (Outer Widescreen Champagne-Gold & Pale-Gold Vernier Ring — expands horizontally in-plane at 6.10s)
+      // Ring 2 (Outer Widescreen Champagne-Gold & Pale-Gold Vernier Ring — heaviest moment of inertia)
       id: 1,
       targetCy: 1.06,
       targetRx: 4.32,
@@ -1168,13 +1224,14 @@ function evalVernierAstrolabeState(t, emeraldMix) {
       floatPeriodY: 6.0,
       t1Start: 6.20, t1End: 8.02,
       t2Start: 10.95, t2End: 12.72,
-      t3Start: 16.10, t3End: 18.27,
-      t3FlipX: 0, t3FlipZ: 2 * Math.PI,
-      t1TickSpin: -2.4, t2TickSpin: 2.4, t3TickSpin: -5.6,
+      t3Start: 16.16, t3End: 18.42,
+      t3Weight: 1.32,
+      t3FlipX: Math.PI, t3FlipZ: 0, t3YawPeak: -0.30,
+      t1TickSpin: -2.4, t2TickSpin: 2.4, t3TickSpin: -3.6,
       isShot1Origin: false,
     },
     {
-      // Ring 3 (Inner Precision Amethyst-Gold Vernier Ring — expands horizontally in-plane at 6.10s)
+      // Ring 3 (Inner Precision Amethyst-Gold Vernier Ring — lightest & most agile counter-spin)
       id: 2,
       targetCy: 1.32,
       targetRx: 2.54,
@@ -1191,9 +1248,10 @@ function evalVernierAstrolabeState(t, emeraldMix) {
       floatPeriodY: 5.6,
       t1Start: 6.30, t1End: 8.15,
       t2Start: 11.05, t2End: 12.85,
-      t3Start: 16.20, t3End: 18.40,
-      t3FlipX: -3 * Math.PI, t3FlipZ: 0,
-      t1TickSpin: 3.2, t2TickSpin: -3.2, t3TickSpin: 7.2,
+      t3Start: 16.00, t3End: 18.08,
+      t3Weight: 0.72,
+      t3FlipX: -2 * Math.PI, t3FlipZ: 0, t3YawPeak: 0.18,
+      t1TickSpin: 3.2, t2TickSpin: -3.2, t3TickSpin: 5.8,
       isShot1Origin: false,
     },
   ];
@@ -1211,9 +1269,11 @@ function evalVernierAstrolabeState(t, emeraldMix) {
     const floatZ = Math.cos((t * TAU) / sp.floatPeriodZ + sp.floatPhase * 1.3) * (1.4 * DEG2RAD) * splitU;
     const floatY = Math.sin((t * TAU) / sp.floatPeriodY + sp.floatPhase * 0.7) * 0.038 * splitU;
 
-    // Unidirectional 180° grand flip ONLY on 16s Rock Drop (T3) — monotonically settles coplanar with underdamped overshoot (ZERO sit-ups!)
-    const flipX = sp.t3FlipX !== 0 ? evalDampedRingMotion(t, sp.t3Start, sp.t3End, sp.t3FlipX) : 0;
-    const flipZ = sp.t3FlipZ !== 0 ? evalDampedRingMotion(t, sp.t3Start, sp.t3End, sp.t3FlipZ) : 0;
+    // Heavy tiered astrolabe flips on 16s Rock Drop (T3): massive clutch pullback -> weighty ramp -> cascading mechanical detent lock
+    const flipX = sp.t3FlipX !== 0 ? evalHeavyAstrolabeFlip(t, sp.t3Start, sp.t3End, sp.t3FlipX, sp.t3Weight) : 0;
+    const flipZ = sp.t3FlipZ !== 0 ? evalHeavyAstrolabeFlip(t, sp.t3Start, sp.t3End, sp.t3FlipZ, sp.t3Weight) : 0;
+    const t3U = clamp((t - sp.t3Start) / Math.max(1e-4, sp.t3End - sp.t3Start), 0, 1);
+    const t3ObliqueYaw = t >= sp.t3Start && t <= sp.t3End ? Math.sin(t3U * Math.PI) * sp.t3YawPeak : 0;
 
     // Closing serene slow drift (27.07–28.20s)
     const closeYaw = t > 27.07 ? easeInOutCubic(clamp((t - 27.07) / 1.13, 0, 1)) * (idx === 1 ? -0.22 : 0.20) : 0;
@@ -1221,7 +1281,7 @@ function evalVernierAstrolabeState(t, emeraldMix) {
     // Base coplanar orientation: seamlessly blends from exact Shot 1 ring at t=6.10s to parallel holds
     const baseTiltX = lerp(shot1TiltX, holdBaseTiltX, splitU) + floatX + flipX;
     const baseTiltZ = lerp(shot1TiltZ, holdBaseTiltZ, splitU) + floatZ + flipZ;
-    const totalYaw = closeYaw;
+    const totalYaw = closeYaw + t3ObliqueYaw;
 
     // Exact Shot 1 bit-for-bit match when totalYaw=0: matRotZ(tiltZ) * matRotX(π/2 + tiltX)
     const M = matMul(matRotY(totalYaw), matMul(matRotZ(baseTiltZ), matRotX(Math.PI * 0.5 + baseTiltX)));
@@ -1410,10 +1470,15 @@ function renderVernierAstrolabePass3D(ctx, cam, astroState, splitZCam, pass, t, 
         sheenWave += lockWave * lockSheen.strength * 1.15;
       }
 
-      // Near 2.2–3.4px / Far 1.0–1.4px perspective line width
-      const nearFarW = lerp(1.15, ring.lineW * 1.18, clamp((depthFactor - 0.50) / 0.88, 0, 1));
+      // Enhanced foreground brass-obsidian mass & specular glint as heavy rings sweep close to camera on T3 (16.00–18.45s)
+      const t3MassEnv = smoothstep(16.00, 16.25, t) * (1 - smoothstep(18.18, 18.48, t));
+      const nearProx = clamp((depthFactor - 0.85) / 0.60, 0, 1);
+      sheenWave += t3MassEnv * nearProx * (isFront ? 0.48 : 0.08);
+
+      // Near 2.2–3.8px / Far 1.0–1.4px perspective line width (heavier brass feel during foreground sweeps)
+      const nearFarW = lerp(1.15, ring.lineW * (1.18 + t3MassEnv * nearProx * 0.28), clamp((depthFactor - 0.50) / 0.88, 0, 1));
       const shot1W = isFront ? 0.98 : 0.72;
-      const lw = clamp(lerp(shot1W, nearFarW, rb) * (0.92 + Math.min(0.45, sheenWave * 0.24)) * S, 0.65 * S, 3.45 * S);
+      const lw = clamp(lerp(shot1W, nearFarW, rb) * (0.92 + Math.min(0.48, sheenWave * 0.24)) * S, 0.65 * S, 3.95 * S);
 
       const segA = ring.alpha * clearGain * lerp(isFront ? 0.34 : 0.18, isFront ? 0.86 : 0.44, rb) * clamp(0.65 + depthFactor * 0.35, 0.45, 1.18);
 
@@ -2329,35 +2394,39 @@ function renderVolumetricSwarm3D(ctx, poses, cam, t, beat, floorWorldY, S, opts)
       rim = pSquat.rimScore[ic];
       tg = pSquat.tag[ic];
     } else if (phase === 6) {
-      // Creative Transition 3->4 (`16.00–18.40s` — 16s ROCK DROP 3D Double-Helix Orbital Burst synced to 540° Ring Flips -> Damped `chair` Lock!)
+      // Creative Transition 3->4 (`16.00–18.42s` — Heavy Astrolabe Centrifugal Coupling -> 3-Tier Cascading Lock synced to Rings 3/1/2!)
       const ic = PERM_23[i] < pSquat.count ? PERM_23[i] : PERM_23[i] % pSquat.count;
       const id = PERM_34[i] < pChair.count ? PERM_34[i] : PERM_34[i] % pChair.count;
-      const chairRad = Math.hypot(pChair.x[id], pChair.y[id] * 0.65);
-      const stagger = clamp((1 - clamp(chairRad / 1.85, 0, 1)) * 0.12 + sE * 0.07, 0, 0.18);
-      const uRaw = clamp((uSquatToChair - stagger) / (1 - stagger), 0, 1);
-      const u = smoothstep5(uRaw);
-      const burstUp = easeOutCubic(clamp(uRaw / 0.16, 0, 1));
-      const settleDown = 1 - smoothstep5(clamp((uRaw - 0.54) / 0.44, 0, 1));
+      const chairRad = Math.hypot(pChair.x[id], (pChair.y[id] - HERO_CY) * 0.72);
+      // 3 concentric lock tiers aligned with inner (18.08s) -> mid (18.24s) -> heavy outer ring (18.42s)
+      const radNorm = clamp(chairRad / 1.75, 0, 1);
+      const tierEnd = lerp(18.06, 18.40, radNorm) + (sE - 0.5) * 0.06;
+      const uRaw = clamp((t - 16.00) / Math.max(0.25, tierEnd - 16.00), 0, 1);
+      // Heavy inertial ramp matching the brass astrolabe torque curve
+      const u = smoothstep5(Math.pow(uRaw, 1.08));
+      const burstUp = easeOutCubic(clamp(uRaw / 0.22, 0, 1));
+      const settleDown = 1 - smoothstep5(clamp((uRaw - 0.48) / 0.50, 0, 1));
       const helixEnv = burstUp * settleDown;
       inMorph = helixEnv;
 
-      // Intertwining Gold & Royal-Violet 3D Double-Helix Ribbons orbiting a breathing celestial sphere
+      // Taut Gold & Royal-Violet Centrifugal Double-Helix Ribbons driven by the astrolabe's actual heavy angular sweep
       const strand = (i & 1) === 0 ? 0 : Math.PI;
       const sPos = sA * 2.0 - 1.0;
-      const spinPhase = (t - 16.00) * (3.1 + ringSpinVel * 1.45) * ringSpinDir;
-      const helTheta = sPos * Math.PI * 2.4 + strand + spinPhase;
-      const sphereProfile = Math.sqrt(Math.max(0.14, 1 - sPos * sPos * 0.72));
-      const orbitR = lerp(1.55, 2.75, helixEnv) * sphereProfile * (0.86 + sD * 0.28);
-      const ribbonThick = (0.12 + sD * 0.24) * helixEnv;
+      const heavySweep = evalHeavyAstrolabeFlip(t, 16.08, 18.24, Math.PI * 1.45, 1.0);
+      const helTheta = sPos * Math.PI * 2.1 + strand + heavySweep * ringSpinDir;
+      const sphereProfile = Math.sqrt(Math.max(0.18, 1 - sPos * sPos * 0.68));
+      const orbitR = lerp(1.38, 2.38, helixEnv) * sphereProfile * (0.90 + sD * 0.18);
+      const ribbonThick = (0.075 + sD * 0.14) * helixEnv;
       const tubeAng = sB * TAU;
 
-      // Local 3D double-helix coordinates tilted dynamically to match the multi-turn rock flips
+      // Local 3D double-helix tilted in direct lockstep with the massive outer ring's 180° equatorial flip
       const hx0 = Math.cos(helTheta) * orbitR + Math.cos(tubeAng) * ribbonThick;
-      const hy0 = sPos * 1.95 * (0.72 + 0.35 * helixEnv) + Math.sin(tubeAng) * ribbonThick * 0.7;
+      const hy0 = sPos * 1.78 * (0.78 + 0.26 * helixEnv) + Math.sin(tubeAng) * ribbonThick * 0.65;
       const hz0 = Math.sin(helTheta) * orbitR + Math.sin(tubeAng + 1.2) * ribbonThick;
 
-      const tiltA = 0.55 * Math.sin((t - 16.00) * 1.65) + 0.32;
-      const tiltB = (t - 16.00) * 1.15;
+      const outerFlip = evalHeavyAstrolabeFlip(t, 16.16, 18.42, Math.PI, 1.32);
+      const tiltA = 0.42 * Math.sin(outerFlip) + 0.24;
+      const tiltB = heavySweep * 0.58;
       const cA = Math.cos(tiltA), sTA = Math.sin(tiltA);
       const cB = Math.cos(tiltB), sTB = Math.sin(tiltB);
       const hy1 = hy0 * cA - hz0 * sTA;
@@ -2367,16 +2436,16 @@ function renderVolumetricSwarm3D(ctx, poses, cam, t, beat, floorWorldY, S, opts)
 
       const mixV = clamp(helixEnv, 0, 1);
       wx = lerp(lerp(pSquat.x[ic], pChair.x[id], u), hx2, mixV);
-      wy = lerp(lerp(pSquat.y[ic], pChair.y[id], u), HERO_CY + hy1 * 0.88, mixV);
+      wy = lerp(lerp(pSquat.y[ic], pChair.y[id], u), HERO_CY + hy1 * 0.86, mixV);
       wz = lerp(lerp(pSquat.z[ic], pChair.z[id], u), hz2, mixV);
 
-      // Twin-strand gold vs. amethyst contrast with periodic shimmer along the helix
-      const strandGold = (i & 1) === 0 ? 0.78 + 0.22 * Math.cos(helTheta) : 0.16 + 0.28 * (0.5 + 0.5 * Math.cos(helTheta));
-      const colMix = clamp(mixV * 0.94, 0, 0.94);
+      // Twin-strand gold vs. amethyst contrast with periodic shimmer along the taut helix
+      const strandGold = (i & 1) === 0 ? 0.80 + 0.20 * Math.cos(helTheta) : 0.16 + 0.28 * (0.5 + 0.5 * Math.cos(helTheta));
+      const colMix = clamp(mixV * 0.92, 0, 0.92);
       cr = lerp(lerp(pSquat.coreR[ic], pChair.coreR[id], u), lerp(128, 255, strandGold), colMix);
       cg = lerp(lerp(pSquat.coreG[ic], pChair.coreG[id], u), lerp(74, 218, strandGold), colMix);
       cb = lerp(lerp(pSquat.coreB[ic], pChair.coreB[id], u), lerp(240, 126, strandGold), colMix);
-      rim = clamp(lerp(pSquat.rimScore[ic], pChair.rimScore[id], u) + mixV * (0.12 + strandGold * 0.22), 0, 1);
+      rim = clamp(lerp(pSquat.rimScore[ic], pChair.rimScore[id], u) + mixV * (0.14 + strandGold * 0.24), 0, 1);
       tg = uRaw > 0.95 ? pChair.tag[id] : 0;
     } else if (phase === 7) {
       // Hold 4: Monumental Pure-Particle `stardust_chair` + High-Freq Outer-Rim Crystal Sparkle (`3%–5%`)
