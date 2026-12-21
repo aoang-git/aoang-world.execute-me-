@@ -1854,9 +1854,10 @@ function drawContinuousGuideStarPass3D(ctx, cam, poses, t, beat, floorWorldY, sp
   const headInPass = useDepthSplit ? (isFront ? PROJ_A[2] <= splitZCam : PROJ_A[2] > splitZCam) : isFront;
   if (!useDepthSplit && !headInPass) return;
 
-  const fadeIn = smoothstep(0.12, 0.75, t);
+  // Silky opening ignition synced to Ring 1 reveal (0.55–1.85s): blooms smoothly in both opacity & starlight radius
+  const fadeIn = smoothstep(0.55, 1.85, t);
   const extinguishFade = 1 - smoothstep(15.90, 16.02, t);
-  const alpha = fadeIn * extinguishFade;
+  const alpha = fadeIn * fadeIn * extinguishFade;
   if (alpha <= 0.008) return;
 
   const sx = PROJ_A[0];
@@ -1942,8 +1943,8 @@ function drawContinuousGuideStarPass3D(ctx, cam, poses, t, beat, floorWorldY, sp
     ctx.stroke();
   }
 
-  // 4. Core Four-Pointed Star `✦` (contracts into a bright platinum pinpoint on 15.55–16.00s before extinguishing into center burst)
-  const rStar = (13.8 + pulse * 3.4 + burst * 12.5) * lerp(1.0, 0.42, pinpointU) * depthScale * S;
+  // 4. Core Four-Pointed Star `✦` (softly blooms on 0.55–1.85s; contracts into a bright platinum pinpoint on 15.55–16.00s)
+  const rStar = (13.8 + pulse * 3.4 + burst * 12.5) * lerp(0.35, 1.0, easeOutCubic(fadeIn)) * lerp(1.0, 0.42, pinpointU) * depthScale * S;
   stampGlow(ctx, sx, sy, rStar * 2.5, accentHex, (0.22 + burst * 0.20) * alpha, true);
   stampGlow(ctx, sx, sy, rStar * 1.12, '#FFE6A3', (0.45 + burst * 0.26) * alpha, true);
   drawCrispCrossFlare(ctx, sx, sy, rStar * 1.32, '#FFF9E8', clamp(0.94 + burst * 0.10, 0, 1) * alpha);
