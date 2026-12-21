@@ -2076,12 +2076,40 @@ function drawLidarHud(ctx, w, h, hudState) {
   ctx.restore();
 }
 
+// Stage 3: Beat-synced 3-round kinetic lyric cues across Phase 4 & Phase 5 room unmount (162.63s -> 173.385s)
+const LIDAR_LYRIC_CUES = [
+  // Round 1 (Phase 4: Sim-to-Real Reveal, warm gold)
+  { start: 162.63, end: 163.48,  text: 'If I can',               sub: 'SIM_TO_REAL // 30,000 PTS LOCKED', size: 62, accent: '#FFD466', textCol: '#FFF4D6', baseAlpha: 0.98, isExec: false, flicker: 0.00 },
+  { start: 163.50, end: 164.40,  text: 'If I can give them',     sub: 'SIM_TO_REAL // 30,000 PTS LOCKED', size: 44, accent: '#FFD466', textCol: '#FFF4D6', baseAlpha: 0.95, isExec: false, flicker: 0.00 },
+  { start: 164.40, end: 164.88,  text: 'all the',                sub: 'TARGET_LOCK // HR_SYNC',           size: 40, accent: '#FFE08A', textCol: '#FFF6DE', baseAlpha: 0.94, isExec: false, flicker: 0.00 },
+  { start: 164.88, end: 166.18,  text: 'E X E C U T I O N',      sub: 'TARGET_LOCK // HR_SYNC',           size: 54, accent: '#FFD466', textCol: '#FFF7E0', baseAlpha: 0.98, isExec: true,  flicker: 0.00 },
+  // Round 2 (Phase 5 Sweeps 1–5: World Unmount begins, gold -> cold cyan)
+  { start: 166.23, end: 167.15,  text: 'Then I can',             sub: 'UNMOUNT // WORLD_DETACH',          size: 48, accent: '#FFD466', textCol: '#FFF2D2', baseAlpha: 0.92, isExec: false, flicker: 0.06 },
+  { start: 167.15, end: 168.50,  text: 'be your only',           sub: 'UNMOUNT // WORLD_DETACH',          size: 44, accent: '#BCEAFF', textCol: '#EEF9FF', baseAlpha: 0.90, isExec: false, flicker: 0.14 },
+  { start: 168.50, end: 169.88,  text: 'E X E C U T I O N',      sub: 'HUD // OFFLINE',                   size: 50, accent: '#7AEBFF', textCol: '#E8FAFF', baseAlpha: 0.92, isExec: true,  flicker: 0.24 },
+  // Round 3 (Phase 5 Sweeps 6–10: Room dissolves -> clean exit at 173.385s for pure-void push-in)
+  { start: 169.92, end: 171.28,  text: 'If I can have you back', sub: '',                                 size: 38, accent: '#8FE8FF', textCol: '#E4F7FF', baseAlpha: 0.84, isExec: false, flicker: 0.36 },
+  { start: 171.28, end: 172.20,  text: 'I will run the',         sub: '',                                 size: 38, accent: '#9EEAFF', textCol: '#E4F7FF', baseAlpha: 0.80, isExec: false, flicker: 0.48 },
+  { start: 172.20, end: 173.385, text: 'E X E C U T I O N',      sub: '',                                 size: 46, accent: '#A8E6FF', textCol: '#EBF8FF', baseAlpha: 0.86, isExec: true,  flicker: 0.60 },
+];
+
 /**
  * Draw crisp restrained beat-locked typography tucked cleanly in upper-center dark ceiling zone (y ≈ 110px).
  */
 function drawLidarBeatStamp(ctx, w, h, stamp) {
   if (!stamp || !stamp.text || stamp.alpha <= 0.01) return;
-  const { text, sub = '', alpha, punch = 0, size = 54, accent = '#40F4FF', isClimax = false, jitterX = 0 } = stamp;
+  const {
+    text,
+    sub = '',
+    alpha,
+    punch = 0,
+    size = 54,
+    accent = '#40F4FF',
+    textCol = null,
+    isClimax = false,
+    jitterX = 0,
+    scaleX = 1.0,
+  } = stamp;
 
   ctx.save();
   ctx.textAlign = 'center';
@@ -2089,17 +2117,17 @@ function drawLidarBeatStamp(ctx, w, h, stamp) {
 
   const cx = w * 0.5 + jitterX;
   const cy = isClimax ? 114 : size >= 44 ? 110 : 90;
-  const scale = 1.0 + punch * (isClimax ? 0.07 : 0.055);
+  const scale = 1.0 + punch * (isClimax ? 0.075 : 0.055);
 
   ctx.translate(cx, cy);
-  ctx.scale(scale, scale);
+  ctx.scale(scale * scaleX, scale);
 
   if (size >= 34 || isClimax) {
     ctx.font = `800 ${size}px ${FONTS.mono}`;
-    ctx.fillStyle = rgba(accent, (isClimax ? 0.34 : 0.24) * alpha);
+    ctx.fillStyle = rgba(accent, (isClimax ? 0.36 : 0.24) * alpha);
     ctx.fillText(text, 0, 2);
 
-    ctx.fillStyle = rgba(isClimax ? '#FFF4D6' : '#ECF8FF', 0.94 * alpha);
+    ctx.fillStyle = rgba(textCol || (isClimax ? '#FFF4D6' : '#ECF8FF'), 0.95 * alpha);
     ctx.fillText(text, 0, 0);
 
     const halfLine = Math.min(w * 0.30, text.length * size * 0.31 + 28);
@@ -2126,6 +2154,59 @@ function drawLidarBeatStamp(ctx, w, h, stamp) {
   }
 
   ctx.restore();
+}
+
+/**
+ * Stage 3: Render beat-synced kinetic phrase lyrics across 162.63s -> 173.385s (stops cleanly when room vanishes).
+ */
+function renderKineticLidarLyrics(ctx, w, h, t) {
+  let cue = null;
+  for (let i = 0; i < LIDAR_LYRIC_CUES.length; i++) {
+    const c = LIDAR_LYRIC_CUES[i];
+    if (t >= c.start && t < c.end) {
+      cue = c;
+      break;
+    }
+  }
+  if (!cue) return;
+
+  const dur = Math.max(0.15, cue.end - cue.start);
+  const elapsed = t - cue.start;
+  const frac = clamp(elapsed / dur, 0, 1);
+  const punch = easeOutExpo(1 - clamp(elapsed / 0.14, 0, 1));
+  const scaleX = 1.0 + frac * (cue.isExec ? 0.032 : 0.015);
+
+  // Clean fade-out on the final EXECUTION right as the last room tile disappears at 173.385s
+  const isFinalCue = cue.end >= 173.38;
+  let alpha = cue.baseAlpha;
+  if (isFinalCue) {
+    alpha *= 1 - smoothstep(172.92, 173.385, t);
+  }
+
+  let jitterX = 0;
+  if (cue.flicker > 0.01) {
+    const fTick = Math.floor(t * 24);
+    const fRnd = hash1D(fTick * 19, 8513);
+    if (fRnd < 0.16 * cue.flicker) {
+      alpha *= lerp(0.45, 0.78, hash1D(fTick * 31, 8539));
+    }
+    if (fRnd > 1.0 - 0.14 * cue.flicker) {
+      jitterX = (hash1D(fTick * 13, 8563) - 0.5) * 10 * cue.flicker;
+    }
+  }
+
+  drawLidarBeatStamp(ctx, w, h, {
+    text: cue.text,
+    sub: cue.sub,
+    alpha,
+    punch,
+    size: cue.size,
+    accent: cue.accent,
+    textCol: cue.textCol,
+    isClimax: true,
+    jitterX,
+    scaleX,
+  });
 }
 
 /**
@@ -2947,33 +3028,8 @@ export function renderLidarExecutionScene(ctx, state) {
       shockActive: shockStrength,
     });
 
-    // Upper-center ceiling typography locked to vocals (`If I can` -> `If I can give them all the EXECUTION`)
-    let stampText = 'If I can';
-    let stampSub = 'SIM_TO_REAL // 30,000 PTS LOCKED';
-    let stampSize = 62;
-    let stampElapsed = p4Elapsed;
-    let stampAlpha = 0.98;
-
-    if (t >= 163.50) {
-      stampText = 'If I can give them all the EXECUTION';
-      stampSub = 'SIM_TO_REAL // 30,000 PTS LOCKED';
-      stampSize = 36;
-      stampElapsed = t - 163.50;
-      stampAlpha = 0.92 * (1 - smoothstep(165.45, 166.00, t));
-    }
-
-    if (stampAlpha > 0.01) {
-      const revealPunch = easeOutExpo(1 - clamp(stampElapsed * 2.4, 0, 1));
-      drawLidarBeatStamp(ctx, w, h, {
-        text: stampText,
-        sub: stampSub,
-        alpha: stampAlpha,
-        punch: revealPunch,
-        size: stampSize,
-        accent: '#FFD466',
-        isClimax: true,
-      });
-    }
+    // Stage 3: Beat-synced kinetic phrase lyrics (`If I can` -> `If I can give them` -> `all the` -> `E X E C U T I O N`)
+    renderKineticLidarLyrics(ctx, w, h, t);
 
     ctx.restore();
     return;
@@ -3090,6 +3146,11 @@ export function renderLidarExecutionScene(ctx, state) {
   }
 
   ctx.restore();
+
+  // Stage 3: Beat-synced kinetic lyrics continue through room erasure and stop cleanly at 173.385s!
+  if (!allErased) {
+    renderKineticLidarLyrics(ctx, w, h, t);
+  }
 
   // Progressive HUD offline & fade-out (`166.00s -> 171.20s`, accelerated alongside faster erasure!)
   const hudFade = 1 - smoothstep(169.00, 171.20, t);
