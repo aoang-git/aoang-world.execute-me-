@@ -2212,12 +2212,19 @@ function renderVolumetricSwarm3D(ctx, poses, cam, t, beat, floorWorldY, S, opts)
   const uWalkToPoint = clamp((t - 6.10) / 2.05, 0, 1);
   const uPointToSquat = clamp((t - 10.85) / 2.00, 0, 1);
   const uSquatToChair = clamp((t - 16.00) / 2.40, 0, 1);
-  const uCollapse = clamp((t - 27.07) / 2.67, 0, 1);
-  const uToWave = smoothstep(27.07, 28.38, t);
-  const flatP = smoothstep(28.45, 29.35, t);
-  const collapseX = easeInOutQuint(smoothstep(28.50, 29.68, t));
-  const waveHalfSpan = lerp(3.85, 0.004, collapseX);
-  const waveAmpGlobal = 0.50 * (1 - flatP) * (0.65 + 0.35 * (beat?.mid || 0.5));
+  // Restored 5c9cb77 Magnetic-Pinch CRT Oscilloscope Transition (27.07–29.74s):
+  // - 27.07–28.00s: In-place vertical magnetic pinch compresses seated silhouette directly onto centerline
+  // - 27.82–28.08s: Crisp 0.26s electric phosphor-green color lock
+  // - 28.00–29.36s: Full 1.36s widescreen high-frequency audio-reactive CRT waveform resonance
+  // - 29.36–29.72s: Decisive 0.36s horizontal beam collapse into exact center emerald dot
+  const rms = beat?.rms || 0.55;
+  const prePinch = smoothstep(27.07, 28.00, t);
+  const postCrash = smoothstep(27.96, 28.10, t);
+  const pinchEase = phase === 8 ? clamp(prePinch * 0.84 + postCrash * 0.16, 0, 1) : 0;
+  const beamColorMix = phase === 8 ? smoothstep(27.82, 28.08, t) : 0;
+  const hCollapseEase = phase === 8 ? easeInOutQuint(smoothstep(29.36, 29.72, t)) : 0;
+  const beamWaveAmpPx = lerp(52 + rms * 42, 16, smoothstep(28.00, 29.36, t)) * S;
+  const streakBoost = phase === 8 ? pinchEase * (1 - hCollapseEase) * 4.2 : 0;
   const shot4High = t >= 18.40 && t < 27.07 ? clamp(high * 0.7 + Math.exp(-fract(((t - 0.080) / (60 / 130)) * 2.0) * 6.0) * 0.45, 0, 1) : 0;
 
   const doReflect = reflectAlpha > 0.015;
@@ -2491,40 +2498,23 @@ function renderVolumetricSwarm3D(ctx, poses, cam, t, beat, floorWorldY, S, opts)
         rim = clamp(rim + shot4High * 0.22, 0, 1);
       }
     } else {
-      // Phase 8 (`27.07–29.74s`): Seated stardust -> Horizontal Emerald Oscilloscope Waveform -> Center Singularity
+      // Phase 8 (27.07–29.74s): Keep exact chair 3D silhouette -> screen-space vertical magnetic pinch onto CRT wave (ZERO random X-scatter!)
       const id = PERM_34[i] < pChair.count ? PERM_34[i] : PERM_34[i] % pChair.count;
-      const stagger = clamp(sE * 0.18, 0, 0.18);
-      const fWave = easeInOutCubic(clamp((uToWave - stagger) / (1 - stagger), 0, 1));
-      inMorph = fWave;
+      inMorph = pinchEase;
+      wx = pChair.x[id];
+      wy = pChair.y[id];
+      wz = pChair.z[id];
 
-      // Deterministic horizontal coordinate uX in [-1, 1] along oscilloscope centerline
-      const uX = sB * 2.0 - 1.0;
-      const taper = Math.pow(Math.max(0, 1 - uX * uX), 0.55);
-      const harmonic =
-        Math.sin(uX * 12.5 + t * 9.5) * 0.55 +
-        Math.sin(uX * 26.0 - t * 15.2) * 0.28 +
-        Math.cos(uX * 5.2 + t * 4.8) * 0.17;
-      const spreadY = (sD - 0.5) * (0.045 + sA * 0.040) * (1 - collapseX * 0.92);
-      const spreadZ = (sC - 0.5) * 0.06 * (1 - collapseX * 0.92);
-
-      const rx = uX * waveHalfSpan;
-      const ry = harmonic * waveAmpGlobal * taper + spreadY;
-      const rz = spreadZ;
-
-      wx = lerp(pChair.x[id], rx, fWave);
-      wy = lerp(pChair.y[id], ry, fWave);
-      wz = lerp(pChair.z[id], rz, fWave);
-
-      // Emerald phosphor palette (`#34F5B0` outer / `#9BFFDF` bright core)
-      const coreCore = 1 - smoothstep(0.0, 0.04, Math.abs(spreadY));
+      // Crisp 0.26s electric phosphor-green color lock (27.82–28.08s)
+      const coreCore = 1 - smoothstep(0.0, 0.42, Math.abs(sC - 0.5) * 2.0);
       const emR = lerp(52, 155, coreCore);
       const emG = lerp(245, 255, coreCore);
       const emB = lerp(176, 223, coreCore);
-      cr = lerp(pChair.coreR[id], emR, fWave * 0.92);
-      cg = lerp(pChair.coreG[id], emG, fWave * 0.92);
-      cb = lerp(pChair.coreB[id], emB, fWave * 0.92);
-      rim = clamp(lerp(pChair.rimScore[id], 0.72 + coreCore * 0.24, fWave), 0, 1);
-      tg = fWave < 0.24 ? pChair.tag[id] : 0;
+      cr = lerp(pChair.coreR[id], emR, beamColorMix * 0.94);
+      cg = lerp(pChair.coreG[id], emG, beamColorMix * 0.94);
+      cb = lerp(pChair.coreB[id], emB, beamColorMix * 0.94);
+      rim = clamp(lerp(pChair.rimScore[id], 0.76 + coreCore * 0.22, beamColorMix), 0, 1);
+      tg = beamColorMix < 0.35 ? pChair.tag[id] : 0;
     }
 
     if (particleVis <= 0.01) continue;
@@ -2576,9 +2566,28 @@ function renderVolumetricSwarm3D(ctx, poses, cam, t, beat, floorWorldY, S, opts)
     }
 
     if (!projectPoint3D(PROJ_A, wx, wy, wz, cam)) continue;
-    const sx = PROJ_A[0];
-    const sy = PROJ_A[1];
+    let sx = PROJ_A[0];
+    let sy = PROJ_A[1];
     const persp = PROJ_A[3];
+
+    // Restored 5c9cb77 in-place vertical magnetic pinch + high-frequency audio-reactive CRT waveform (27.07–29.74s)
+    if (pinchEase > 0.001) {
+      const cxScreen = cam.hw;
+      const cyScreen = cam.hh;
+      const wideSx = cxScreen + (sx - cxScreen) * lerp(1.0, 1.58, pinchEase);
+      const targetSx = lerp(wideSx, cxScreen, hCollapseEase);
+      sx = lerp(sx, targetSx, pinchEase);
+      const nxBeam = clamp((sx - cxScreen) / (760 * S), -1.15, 1.15);
+      const envB = Math.max(0, 1 - nxBeam * nxBeam * 0.75) * (1 - hCollapseEase * 0.96);
+      const waveY =
+        (Math.sin(nxBeam * 14.0 + t * 26.0) * 0.52 +
+          Math.sin(nxBeam * 31.0 - t * 44.0) * 0.28 * (0.4 + high * 1.1) +
+          Math.cos(nxBeam * 53.0 + t * 62.0) * 0.16 * (0.3 + rms)) *
+          beamWaveAmpPx *
+          envB +
+        (sC - 0.5) * (1 - pinchEase * 0.86) * 26 * S;
+      sy = lerp(sy, cyScreen + waveY, pinchEase);
+    }
     if (sx < -24 || sx > cam.w + 24 || sy < -24 || sy > cam.h + 24) continue;
 
     const depthScale = clamp(persp / (cam.focal / 5.6), 0.55, 1.85);
@@ -2713,10 +2722,14 @@ function renderVolumetricSwarm3D(ctx, poses, cam, t, beat, floorWorldY, S, opts)
       ctx.fillStyle = COLOR_LUT[bucket];
       let head = HEAD_CORE[bucket];
       HEAD_CORE[bucket] = 0;
+      const swMul = 1 + streakBoost * 0.85;
+      const shMul = 1 - pinchEase * 0.22;
       while (head !== 0) {
         const idx = head - 1;
         const s = SCR_SZ[idx];
-        ctx.fillRect(SCR_X[idx] - s * 0.5, SCR_Y[idx] - s * 0.5, s, s);
+        const sw = s * swMul;
+        const sh = Math.max(0.85 * S, s * shMul);
+        ctx.fillRect(SCR_X[idx] - sw * 0.5, SCR_Y[idx] - sh * 0.5, sw, sh);
         head = NEXT_CORE[idx];
       }
     }
@@ -2725,6 +2738,8 @@ function renderVolumetricSwarm3D(ctx, poses, cam, t, beat, floorWorldY, S, opts)
   // Pass 2: Crisp Antique Champagne-Gold & Amethyst Sculpted Rim (`source-over`, razor-sharp zero blur!)
   if (actRimLen > 0) {
     ctx.globalCompositeOperation = 'source-over';
+    const swMul = 1 + streakBoost * 0.95;
+    const shMul = 1 - pinchEase * 0.24;
     for (let b = 0; b < actRimLen; b++) {
       const bucket = ACTIVE_RIM[b];
       ctx.fillStyle = COLOR_LUT[bucket];
@@ -2733,7 +2748,9 @@ function renderVolumetricSwarm3D(ctx, poses, cam, t, beat, floorWorldY, S, opts)
       while (head !== 0) {
         const idx = head - 1;
         const s = SCR_SZ[idx];
-        ctx.fillRect(SCR_X[idx] - s * 0.5, SCR_Y[idx] - s * 0.5, s, s);
+        const sw = s * swMul;
+        const sh = Math.max(0.85 * S, s * shMul);
+        ctx.fillRect(SCR_X[idx] - sw * 0.5, SCR_Y[idx] - sh * 0.5, sw, sh);
         head = NEXT_RIM[idx];
       }
     }
