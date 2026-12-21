@@ -1816,27 +1816,19 @@ function evalContinuousGuideStar3D(out3, t, poses, floorWorldY) {
     return out3;
   }
 
-  if (t <= 16.00) {
-    // 12.85–16.00s: Shot 3 fallen floor star hovering gently under reaching hand
-    const env = smoothstep(12.85, 13.30, t) * (1 - smoothstep(15.75, 16.00, t));
-    out3[0] = anc.p3x;
-    out3[1] = anc.p3y + Math.sin((t - 12.85) * 1.7) * 0.024 * env;
-    out3[2] = anc.p3z;
-    return out3;
-  }
-
-  // 16.00–18.40s: 16s Rock Drop burst vanguard -> sweeping 3D comet arc -> converges into Shot 4 heterochromatic eyes
-  const u = clamp((t - 16.00) / 2.40, 0, 1);
-  const s = smoothstep5(u);
-  const arc = Math.sin(u * Math.PI);
-  out3[0] = lerp(anc.p3x, anc.p4x, s) + Math.sin(u * Math.PI * 1.5) * 1.85 * arc;
-  out3[1] = lerp(anc.p3y, anc.p4y, s) - arc * 0.62;
-  out3[2] = lerp(anc.p3z, anc.p4z, s) - Math.sin(u * Math.PI) * 1.15;
+  // 12.85–16.02s: Shot 3 fallen floor star hovering gently -> drawn inward on 15.55s second snare to ignite the 16.00s center burst
+  const env = smoothstep(12.85, 13.30, t) * (1 - smoothstep(15.55, 15.90, t));
+  const pullRaw = smoothstep(15.55, 16.02, t);
+  const pullU = pullRaw * pullRaw * pullRaw;
+  out3[0] = lerp(anc.p3x, 0.0, pullU * 0.30);
+  out3[1] = lerp(anc.p3y + Math.sin((t - 12.85) * 1.7) * 0.024 * env, anc.p3y - 0.18, pullU * 0.35);
+  out3[2] = anc.p3z;
   return out3;
 }
 
 function drawContinuousGuideStarPass3D(ctx, cam, poses, t, beat, floorWorldY, splitZCam, pass, S, opts = {}) {
-  if (t > 18.48) return;
+  // Retire cleanly right as the 16.00s center anamorphic star burst detonates (completes Acts 1–3 guide-star arc!)
+  if (t > 16.04) return;
   const { hit10 = 0, snareHit = 0, snareCoil = 0 } = opts;
   const isFront = pass === 'front';
 
@@ -1850,8 +1842,8 @@ function drawContinuousGuideStarPass3D(ctx, cam, poses, t, beat, floorWorldY, sp
   if (!useDepthSplit && !headInPass) return;
 
   const fadeIn = smoothstep(0.12, 0.75, t);
-  const mergeEyeFade = 1 - smoothstep(17.95, 18.42, t);
-  const alpha = fadeIn * mergeEyeFade;
+  const extinguishFade = 1 - smoothstep(15.90, 16.02, t);
+  const alpha = fadeIn * extinguishFade;
   if (alpha <= 0.008) return;
 
   const sx = PROJ_A[0];
@@ -1859,12 +1851,14 @@ function drawContinuousGuideStarPass3D(ctx, cam, poses, t, beat, floorWorldY, sp
   const depthScale = clamp(PROJ_A[3] / (cam.focal / 5.6), 0.70, 1.48);
   const pulse = beat?.pulse || 0;
 
-  // Contextual nested mini-orbital ellipses on Hold 2 (fingertip) and Hold 3 (fallen floor star)
+  // Contextual nested mini-orbital ellipses on Hold 2 (fingertip) and Hold 3 (absorbed on 15.55s second snare)
   const hold2OrbA = smoothstep(8.35, 8.75, t) * (1 - smoothstep(10.65, 10.95, t));
-  const hold3OrbA = smoothstep(12.75, 13.20, t) * (1 - smoothstep(15.88, 16.05, t));
+  const hold3OrbA = smoothstep(12.75, 13.20, t) * (1 - smoothstep(15.52, 15.86, t));
   const orbA = clamp(hold2OrbA + hold3OrbA, 0, 1);
-  const accentHex = t >= 11.80 && t < 16.05 ? '#E9BA66' : '#A47CFF';
-  const burst = hit10 * 0.95 + snareHit * 0.90 + (t >= 15.98 && t <= 16.45 ? Math.exp(-Math.pow((t - 16.06) / 0.18, 2)) * 1.15 : 0);
+  const orbShrink = t >= 15.52 ? 1 - smoothstep(15.52, 15.88, t) * 0.68 : 1.0;
+  const pinpointU = smoothstep(15.55, 15.96, t);
+  const accentHex = t >= 11.80 ? '#E9BA66' : '#A47CFF';
+  const burst = hit10 * 0.95 + snareHit * 0.90 + pinpointU * 0.55;
 
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -1901,10 +1895,10 @@ function drawContinuousGuideStarPass3D(ctx, cam, poses, t, beat, floorWorldY, sp
 
   // 2. Whisper-Thin Nested Mini-Orbital Cradles on Hold 2 & Hold 3
   if (orbA > 0.01) {
-    const rx1 = (38 + burst * 12) * S;
-    const ry1 = (15 + burst * 5) * S;
-    const rx2 = (28 + burst * 9) * S;
-    const ry2 = (12 + burst * 4) * S;
+    const rx1 = (38 + burst * 12) * orbShrink * S;
+    const ry1 = (15 + burst * 5) * orbShrink * S;
+    const rx2 = (28 + burst * 9) * orbShrink * S;
+    const ry2 = (12 + burst * 4) * orbShrink * S;
     ctx.save();
     ctx.translate(sx, sy);
     ctx.rotate(-0.24 + Math.sin(t * 0.55) * 0.08);
@@ -1935,8 +1929,8 @@ function drawContinuousGuideStarPass3D(ctx, cam, poses, t, beat, floorWorldY, sp
     ctx.stroke();
   }
 
-  // 4. Core Four-Pointed Star `✦`
-  const rStar = (13.8 + pulse * 3.4 + burst * 12.5) * depthScale * S;
+  // 4. Core Four-Pointed Star `✦` (contracts into a bright platinum pinpoint on 15.55–16.00s before extinguishing into center burst)
+  const rStar = (13.8 + pulse * 3.4 + burst * 12.5) * lerp(1.0, 0.42, pinpointU) * depthScale * S;
   stampGlow(ctx, sx, sy, rStar * 2.5, accentHex, (0.22 + burst * 0.20) * alpha, true);
   stampGlow(ctx, sx, sy, rStar * 1.12, '#FFE6A3', (0.45 + burst * 0.26) * alpha, true);
   drawCrispCrossFlare(ctx, sx, sy, rStar * 1.32, '#FFF9E8', clamp(0.94 + burst * 0.10, 0, 1) * alpha);
@@ -1959,8 +1953,8 @@ function drawContinuousGuideStarPass3D(ctx, cam, poses, t, beat, floorWorldY, sp
     ctx.stroke();
   }
 
-  // 6. Crisp Vertical Mirror Reflection on Wet Obsidian Floor (Shot 3 fallen star & landing approach)
-  const mirrorA = smoothstep(12.15, 12.85, t) * (1 - smoothstep(15.92, 16.12, t));
+  // 6. Crisp Vertical Mirror Reflection on Wet Obsidian Floor (extinguishes cleanly with star at 16.02s)
+  const mirrorA = smoothstep(12.15, 12.85, t) * (1 - smoothstep(15.86, 16.02, t));
   if (mirrorA > 0.01 && ARC_PT[1] < floorWorldY) {
     const refWy = 2 * floorWorldY - ARC_PT[1];
     if (projectPoint3D(PROJ_B, ARC_PT[0], refWy, ARC_PT[2], cam)) {
