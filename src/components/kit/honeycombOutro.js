@@ -23,7 +23,11 @@ import { drawExtractedCloudHologram } from '../motifs/pointCloudRenderer.js';
 // =================================================================================================
 // 1. 原版 DEMO 1:1 对齐参数预设区（已按用户手调参考图与滑块参数精确锁定！）
 // =================================================================================================
-export const SPIN_AVATAR_DISC = true; // 封面旋转模式（0.45 * coverSpinSpeed rad/s，205.40s 随 EXECUTION. 丝滑刹停）
+export const SPIN_AVATAR_DISC = true; // 封面旋转模式（精确整数圈旋转，205.87s 刹停时严格归 0.00° 摆正）
+const DISC_BRAKE_START_T = 205.15;
+const DISC_BRAKE_DUR = 0.72;
+const DISC_ACTIVE_END_T = DISC_BRAKE_START_T + DISC_BRAKE_DUR * 0.5; // 205.51s
+const DISC_EXACT_REVOLUTIONS = 1; // 全程平稳旋转 1 整圈（~0.224 rad/s），刹停精准 0.00° 摆正
 
 /**
  * 用户在 Demo 编辑器中手绘的 124 格左右 100% 镜像对称心形区域（Flat-Top 轴坐标 `q,r`）
@@ -1874,8 +1878,9 @@ function drawCenterAvatarHub(ctx, opts) {
   ctx.clip();
 
   ctx.translate(hubX, hubY);
+  const spinProgress = clamp((tActive - SCENE_START_T) / Math.max(1e-6, DISC_ACTIVE_END_T - SCENE_START_T), 0, 1);
   const coverAngle = SPIN_AVATAR_DISC
-    ? ((tActive - SCENE_START_T) * 0.45 * coverSpinSpeed) % TAU
+    ? (spinProgress * DISC_EXACT_REVOLUTIONS * TAU) % TAU
     : Math.sin((tActive - SCENE_START_T) * 0.82) * 0.042 * motionGain;
   ctx.rotate(coverAngle);
 
@@ -2226,7 +2231,7 @@ export function renderHoneycombOutroScene(ctx, state) {
   const s2 = DEMO_STAGE_PRESETS.stage2;
   const edShift = smootherstep(SHIFT_START_T, SHIFT_END_T, t);
   const tSinceStart = Math.max(0, t - SCENE_START_T);
-  const tActive = dampedMonotonicTime(t, 205.15, 0.72);
+  const tActive = dampedMonotonicTime(t, DISC_BRAKE_START_T, DISC_BRAKE_DUR);
   const motionGain = 1 - smootherstep(205.15, 205.82, t);
   const hexMotionGain = 1 - smootherstep(205.55, 207.90, t);
   const masterFade = 1 - smootherstep(FINAL_FADE_START_T, FINAL_FADE_END_T, t);
