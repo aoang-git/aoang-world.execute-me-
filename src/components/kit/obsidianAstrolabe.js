@@ -762,17 +762,30 @@ function compilePose3D(asset, modeKey) {
     }
     z[i] = clamp(wz, -0.44, 0.44);
 
-    // Exact Gilded-Obsidian Luxury Shading (Matching `media_1797860841363_ec2d1f78.jpg` & `ref-gold-silhouette.jpg`!)
-    if (tg === 1) {
-      // Ruby-magenta jewel eye (#F22A88)
-      coreR[i] = 242;
-      coreG[i] = 42;
-      coreB[i] = 136;
-    } else if (tg === 2) {
-      // Imperial topaz gold eye (#FFBC36)
-      coreR[i] = 255;
-      coreG[i] = 188;
-      coreB[i] = 54;
+    // Sculpted Stardust Gemstone Iris Shading (preserves original luminance + upper-lid shadow + pupil depth + lower crescent glow)
+    if (tg === 1 || tg === 2) {
+      const eyePt = tg === 1 ? leftEye : rightEye;
+      const dxE = eyePt ? wx - eyePt.x : 0;
+      const dyE = eyePt ? wy - eyePt.y : 0;
+      const rNorm = clamp(Math.hypot(dxE, dyE * 0.92) / 0.068, 0, 1);
+      const origLumE = (0.2126 * pr0 + 0.7152 * pg0 + 0.0722 * pb0) / 255;
+      const vertLight = smoothstep(-0.048, 0.046, dyE); // Y-down: darker under upper eyelid, luminous on lower iris arc
+      const pupilDark = 1 - smoothstep(0.0, 0.42, rNorm);
+      const grainVar = (SEED_B[i] - 0.5) * 0.16;
+      const irisLum = clamp(0.28 + origLumE * 0.42 + vertLight * 0.44 - pupilDark * 0.34 + grainVar, 0.18, 1.12);
+      const tLow = smoothstep(0.18, 0.72, irisLum);
+      const tHi = smoothstep(0.72, 1.08, irisLum);
+      if (tg === 1) {
+        // Ruby-magenta crystal iris: deep wine-plum pupil/lid (#4C0C30) -> ruby (#E02480) -> rose crescent (#FF7EC0)
+        coreR[i] = lerp(lerp(76, 224, tLow), 255, tHi);
+        coreG[i] = lerp(lerp(12, 36, tLow), 126, tHi);
+        coreB[i] = lerp(lerp(48, 128, tLow), 192, tHi);
+      } else {
+        // Imperial topaz crystal iris: deep amber pupil/lid (#68340A) -> honey gold (#F0A626) -> champagne crescent (#FFE48A)
+        coreR[i] = lerp(lerp(104, 240, tLow), 255, tHi);
+        coreG[i] = lerp(lerp(52, 166, tLow), 228, tHi);
+        coreB[i] = lerp(lerp(10, 38, tLow), 138, tHi);
+      }
     } else if (tg === 3) {
       // Warm champagne-gold pinpoint diamond ornaments
       const hi = smoothstep(0.32, 0.94, rim);
@@ -2630,8 +2643,8 @@ function renderVolumetricSwarm3D(ctx, poses, cam, t, beat, floorWorldY, S, opts)
 
     const depthScale = clamp(persp / (cam.focal / 5.6), 0.55, 1.85);
     const tw = 0.74 + 0.26 * Math.sin(t * TWINKLE_FREQ[i] + TWINKLE_PHASE[i]);
-    const baseSz = (isActiveEye ? 1.55 : rim > 0.72 ? 1.38 : rim > 0.44 ? 1.18 : 1.58) * SIZE_JITTER[i];
-    const sz = clamp(baseSz * depthScale * S * (0.90 + high * 0.08), 0.80 * S, 3.5 * S);
+    const baseSz = (isActiveEye ? 1.06 : rim > 0.72 ? 1.38 : rim > 0.44 ? 1.18 : 1.58) * SIZE_JITTER[i];
+    const sz = clamp(baseSz * depthScale * S * (0.90 + high * 0.08), 0.72 * S, 3.5 * S);
 
     const lumAlpha = clamp(alpha * particleVis * (0.80 + tw * 0.20), 0, 1);
     if (lumAlpha <= 0.03) continue;
@@ -2641,8 +2654,8 @@ function renderVolumetricSwarm3D(ctx, poses, cam, t, beat, floorWorldY, S, opts)
     SCR_SZ[i] = sz;
 
     if (isActiveEye) {
-      // Dedicated saturated `source-over` gemstone eye pass (ZERO white neon button blowout!)
-      const eScale = lumAlpha * (0.96 + eyeSparkle * 0.14);
+      // Dedicated fine-grain stardust gemstone eye pass (preserves pupil depth & micro-crystal texture)
+      const eScale = lumAlpha * (0.90 + eyeSparkle * 0.12);
       const qR = clamp(Math.round((cr * eScale) / 17), 0, 15);
       const qG = clamp(Math.round((cg * eScale) / 17), 0, 15);
       const qB = clamp(Math.round((cb * eScale) / 17), 0, 15);
@@ -2879,16 +2892,22 @@ function drawHeroEyeGemGlints3D(ctx, pose, cam, S, eyeIgnite, eyeSparkle) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   const eyes = [
-    { pt: pose.leftEye, hex: '#FF3E9D', star: '#FF8AC5' },
-    { pt: pose.rightEye, hex: '#FFC94A', star: '#FFE49E' },
+    { pt: pose.leftEye, hex: '#E8328E', star: '#FFD6EA' },
+    { pt: pose.rightEye, hex: '#F4B63A', star: '#FFF4CE' },
   ];
   for (let e = 0; e < 2; e++) {
     const ep = eyes[e];
-    if (!projectPoint3D(PROJ_A, ep.pt.x, ep.pt.y, -0.22, cam)) continue;
+    // Soft ambient gem halo centered on iris
+    if (projectPoint3D(PROJ_A, ep.pt.x, ep.pt.y, -0.22, cam)) {
+      const depthScale = clamp(PROJ_A[3] / (cam.focal / 5.6), 0.65, 1.55);
+      const haloR = (8.5 + eyeSparkle * 5.2) * depthScale * S;
+      stampGlow(ctx, PROJ_A[0], PROJ_A[1], haloR, ep.hex, (0.10 + eyeSparkle * 0.10) * eyeIgnite, true);
+    }
+    // Delicate upper-left pinpoint catchlight so pupil depth stays readable & expressive
+    if (!projectPoint3D(PROJ_A, ep.pt.x - 0.017, ep.pt.y - 0.016, -0.22, cam)) continue;
     const depthScale = clamp(PROJ_A[3] / (cam.focal / 5.6), 0.65, 1.55);
-    const r = (6.4 + eyeSparkle * 6.8) * depthScale * S;
-    stampGlow(ctx, PROJ_A[0], PROJ_A[1], r * 1.7, ep.hex, (0.16 + eyeSparkle * 0.15) * eyeIgnite, true);
-    drawCrispCrossFlare(ctx, PROJ_A[0], PROJ_A[1], r, ep.star, clamp(0.66 + eyeSparkle * 0.24, 0, 0.92) * eyeIgnite);
+    const r = (3.8 + eyeSparkle * 4.0) * depthScale * S;
+    drawCrispCrossFlare(ctx, PROJ_A[0], PROJ_A[1], r, ep.star, clamp(0.58 + eyeSparkle * 0.24, 0, 0.86) * eyeIgnite);
   }
   ctx.restore();
 }
