@@ -117,11 +117,12 @@ export const DEMO_STAGE_PRESETS = {
 const CREDITS_BLOCKS = [
   { type: 'title', text: 'world.execute(me);', sub: 'GENERATIVE AUDIO-VISUAL MV' },
   { type: 'role', label: 'MUSIC', value: 'Mili — Miracle Milk' },
-  { type: 'role', label: 'DIRECTION / CODE', value: '[CREATOR_NAME_PLACEHOLDER]' },
-  { type: 'role', label: 'VISUAL ENGINE', value: 'Deterministic Canvas2D · WebGL2 · 60fps' },
-  { type: 'role', label: 'COLLABORATION', value: '[CREDITS_PLACEHOLDER_LINE_1]' },
-  { type: 'role', label: 'SPECIAL THANKS', value: '[CREDITS_PLACEHOLDER_LINE_2]' },
-  { type: 'spacer', height: 110 },
+  { type: 'role', label: 'DIRECTION / CREATOR', value: 'aoang' },
+  { type: 'role', label: 'AI ENGINEERING', value: 'Gemini 4 Neon' },
+  { type: 'role', label: 'IMAGE GENERATION', value: 'Nano Banana 3.0 · GPT Image 2.6' },
+  { type: 'role', label: 'TECH STACK', value: 'Deterministic Canvas2D · WebGL2 · 60fps' },
+  { type: 'role', label: 'SPECIAL THANKS', value: 'Mili & Every Listener' },
+  { type: 'spacer', height: 96 },
   { type: 'hologram', height: 480 },
 ];
 
