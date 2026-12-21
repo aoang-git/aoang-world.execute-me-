@@ -1145,9 +1145,9 @@ function evalVernierAstrolabeState(t, emeraldMix) {
       t1Start: 6.10, t1End: 7.89,
       t2Start: 10.85, t2End: 12.59,
       t3Start: 16.00, t3End: 18.14,
-      // T1 & T2 stay gracefully horizontal (ZERO sit-up flapping!); T3 (16s Rock Drop) performs ONE unidirectional 180° flip
-      t3FlipX: Math.PI, t3FlipZ: 0,
-      t1TickSpin: 2.8, t2TickSpin: -2.8, t3TickSpin: 5.2,
+      // T1 & T2 stay gracefully horizontal (ZERO sit-up flapping!); T3 (16s Rock Drop) performs multi-turn unidirectional flips (540°/360°/-540° -> exact coplanar lock!)
+      t3FlipX: 3 * Math.PI, t3FlipZ: 0,
+      t1TickSpin: 2.8, t2TickSpin: -2.8, t3TickSpin: 6.4,
       isShot1Origin: true,
     },
     {
@@ -1169,8 +1169,8 @@ function evalVernierAstrolabeState(t, emeraldMix) {
       t1Start: 6.20, t1End: 8.02,
       t2Start: 10.95, t2End: 12.72,
       t3Start: 16.10, t3End: 18.27,
-      t3FlipX: 0, t3FlipZ: Math.PI,
-      t1TickSpin: -2.4, t2TickSpin: 2.4, t3TickSpin: -4.6,
+      t3FlipX: 0, t3FlipZ: 2 * Math.PI,
+      t1TickSpin: -2.4, t2TickSpin: 2.4, t3TickSpin: -5.6,
       isShot1Origin: false,
     },
     {
@@ -1192,8 +1192,8 @@ function evalVernierAstrolabeState(t, emeraldMix) {
       t1Start: 6.30, t1End: 8.15,
       t2Start: 11.05, t2End: 12.85,
       t3Start: 16.20, t3End: 18.40,
-      t3FlipX: -Math.PI, t3FlipZ: 0,
-      t1TickSpin: 3.2, t2TickSpin: -3.2, t3TickSpin: 5.8,
+      t3FlipX: -3 * Math.PI, t3FlipZ: 0,
+      t1TickSpin: 3.2, t2TickSpin: -3.2, t3TickSpin: 7.2,
       isShot1Origin: false,
     },
   ];
@@ -1622,39 +1622,73 @@ function evalContinuousGuideStar3D(out3, t, poses, floorWorldY) {
   const v0y = (STAR_PT_A[1] - STAR_PT_B[1]) / dtEps;
   const v0z = (STAR_PT_A[2] - STAR_PT_B[2]) / dtEps;
 
-  // Shot 2 hover micro-float helper (zero at endpoints t=8.15s & t=10.85s for seamless spline handoff)
+  // Shot 2 hover micro-float helper (fades in smoothly as the spring spiral settles, zeroed by 10.85s)
   const hover2Float = (tt) => {
-    const env = smoothstep(8.15, 8.65, tt) * (1 - smoothstep(10.35, 10.85, tt));
+    const env = smoothstep(8.75, 9.35, tt) * (1 - smoothstep(10.35, 10.85, tt));
     return {
-      dx: Math.sin((tt - 8.15) * 1.15) * 0.022 * env,
-      dy: Math.cos((tt - 8.15) * 1.45) * 0.026 * env,
+      dx: Math.sin((tt - 8.75) * 1.15) * 0.022 * env,
+      dy: Math.cos((tt - 8.75) * 1.45) * 0.026 * env,
     };
   };
 
-  if (t <= 8.15) {
-    // 06.10–08.15s: Cubic Hermite spline matching exact Ring 1 departure tangent (0° kink!)
-    const span = 2.05;
-    const u = clamp((t - 6.10) / span, 0, 1);
+  if (t <= 9.50) {
+    // Pure Single-Curvature Convex Sweeping Arch (6.10–7.36s) -> Analytical C^inf Damped 3D Spring Helix (7.36–9.50s):
+    // 1) 6.10–7.36s: ONE pure Cubic Hermite convex arch from exact Ring 1 tangent (p0, v0) to exact helix entry (pJ, vJ)
+    //                — 100% strictly monotonic slope & speed (ZERO S-bend, ZERO mid-air hops!), sweeping cleanly BEHIND her (+z).
+    // 2) 7.36–8.35s: Enters flat near-final-height counterclockwise 3D spring coil (forward-tilted to counter upper-frame perspective),
+    //                overshoots left, loops cleanly underneath in foreground (-z), and curls upward into the fingertip star.
+    // 3) 8.35–9.50s: Settles with gentle second-order underdamped micro-overshoot (~12px) & soft rebound into alive `hover2Float`.
+    const evalHelixPt = (tt, dst) => {
+      const tau = tt - 7.56;
+      const tailFade = 1 - smoothstep(9.05, 9.50, tt);
+      const rEnv = 0.44 * Math.exp(-1.90 * Math.max(0, tau)) * Math.exp(-0.45 * Math.min(0, tau)) * tailFade;
+      const omega = 5.65;
+      const phi = Math.PI + tau * omega;
+
+      const coilTiltY = -Math.sin(phi) * rEnv * 0.56;
+      const ty = Math.max(0, tt - 7.72);
+      const ky = 2.25;
+      const wy = 5.40;
+      const ySpring = 0.08 * Math.exp(-ky * ty) * (Math.cos(wy * ty) + (ky / wy) * Math.sin(wy * ty)) * tailFade;
+
+      dst[0] = anc.p2x + Math.cos(phi) * rEnv * 1.05;
+      dst[1] = anc.p2y + coilTiltY + ySpring;
+      dst[2] = anc.p2z + Math.sin(phi) * rEnv * 1.12;
+    };
+
+    const tJoin = 7.36;
+    const fl = hover2Float(t);
+    if (t >= tJoin) {
+      evalHelixPt(t, out3);
+      out3[0] += fl.dx;
+      out3[1] += fl.dy;
+      return out3;
+    }
+
+    // Exact C¹ tangent join into the spring helix at tJoin = 7.36s (0° kink, strictly monotonic convex arch)
+    evalHelixPt(tJoin - dtEps, STAR_PT_A);
+    evalHelixPt(tJoin + dtEps, STAR_PT_B);
+    const vJx = (STAR_PT_B[0] - STAR_PT_A[0]) / (2 * dtEps);
+    const vJy = (STAR_PT_B[1] - STAR_PT_A[1]) / (2 * dtEps);
+    const vJz = (STAR_PT_B[2] - STAR_PT_A[2]) / (2 * dtEps);
+    evalHelixPt(tJoin, STAR_PT_A);
+    const pJx = STAR_PT_A[0], pJy = STAR_PT_A[1], pJz = STAR_PT_A[2];
+
+    const dur = tJoin - 6.10;
+    const u = clamp((t - 6.10) / dur, 0, 1);
     const u2 = u * u;
     const u3 = u2 * u;
     const h00 = 2 * u3 - 3 * u2 + 1;
-    const h10 = u3 - 2 * u2 + u;
+    const h10 = (u3 - 2 * u2 + u) * dur;
     const h01 = -2 * u3 + 3 * u2;
+    const h11 = (u3 - u2) * dur;
 
-    // Smooth soaring mid-arc lift (sin²(πu) has zero derivative at u=0 and u=1 -> preserves exact 0° departure tangent!)
-    const lift = Math.sin(u * Math.PI);
-    const lift2 = lift * lift;
+    const archEnv = Math.sin(u * Math.PI);
+    const arch2 = archEnv * archEnv;
 
-    // Gentle damped arrival bounce in u ∈ [0.80, 1.00]
-    let settleY = 0;
-    if (u > 0.80) {
-      const su = (u - 0.80) / 0.20;
-      settleY = -Math.sin(su * Math.PI * 2.0) * Math.exp(-su * 2.4) * 0.045;
-    }
-
-    out3[0] = h00 * p0x + h10 * (v0x * span) + h01 * anc.p2x + lift2 * 0.18;
-    out3[1] = h00 * p0y + h10 * (v0y * span) + h01 * anc.p2y - lift2 * 0.82 + settleY;
-    out3[2] = h00 * p0z + h10 * (v0z * span) + h01 * anc.p2z + lift2 * 0.36;
+    out3[0] = h00 * p0x + h10 * v0x + h01 * pJx + h11 * vJx + fl.dx;
+    out3[1] = h00 * p0y + h10 * v0y + h01 * pJy + h11 * vJy - arch2 * 0.42 + fl.dy;
+    out3[2] = h00 * p0z + h10 * v0z + h01 * pJz + h11 * vJz + arch2 * 0.45;
     return out3;
   }
 
@@ -1710,9 +1744,11 @@ function drawContinuousGuideStarPass3D(ctx, cam, poses, t, beat, floorWorldY, sp
   evalContinuousGuideStar3D(ARC_PT, t, poses, floorWorldY);
   if (!projectPoint3D(PROJ_A, ARC_PT[0], ARC_PT[1], ARC_PT[2], cam)) return;
 
-  // Before 6.10s, obey exact front/back depth split relative to hero silhouette; after 6.10s render on front pass
-  const inPass = t <= 6.10 ? (isFront ? PROJ_A[2] <= splitZCam : PROJ_A[2] > splitZCam) : isFront;
-  if (!inPass) return;
+  // Obey exact 3D front/back depth split through 9.10s — evaluated per-particle for the tail
+  // so the rear half of the stardust ribbon stays cleanly occluded behind her hand while the star spirals forward!
+  const useDepthSplit = t <= 9.10;
+  const headInPass = useDepthSplit ? (isFront ? PROJ_A[2] <= splitZCam : PROJ_A[2] > splitZCam) : isFront;
+  if (!useDepthSplit && !headInPass) return;
 
   const fadeIn = smoothstep(0.12, 0.75, t);
   const mergeEyeFade = 1 - smoothstep(17.95, 18.42, t);
@@ -1725,7 +1761,7 @@ function drawContinuousGuideStarPass3D(ctx, cam, poses, t, beat, floorWorldY, sp
   const pulse = beat?.pulse || 0;
 
   // Contextual nested mini-orbital ellipses on Hold 2 (fingertip) and Hold 3 (fallen floor star)
-  const hold2OrbA = smoothstep(8.05, 8.50, t) * (1 - smoothstep(10.65, 10.95, t));
+  const hold2OrbA = smoothstep(8.35, 8.75, t) * (1 - smoothstep(10.65, 10.95, t));
   const hold3OrbA = smoothstep(12.75, 13.20, t) * (1 - smoothstep(15.88, 16.05, t));
   const orbA = clamp(hold2OrbA + hold3OrbA, 0, 1);
   const accentHex = t >= 11.80 && t < 16.05 ? '#E9BA66' : '#A47CFF';
@@ -1734,14 +1770,18 @@ function drawContinuousGuideStarPass3D(ctx, cam, poses, t, beat, floorWorldY, sp
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
 
-  // 1. Discrete Tapered Stardust Micro-Tail (zero hard polylines — naturally contracts during holds!)
-  const tailSteps = 22;
-  const tailDt = t <= 6.10 ? 0.026 : 0.016;
+  // 1. Discrete Tapered Stardust Micro-Tail (zero hard polylines — per-particle depth-split & naturally contracts during holds!)
+  const tailSteps = 24;
+  const tailDt = t <= 6.10 ? 0.026 : 0.015;
   for (let k = 1; k <= tailSteps; k++) {
     const tk = t - k * tailDt;
     if (tk < 0) break;
     evalContinuousGuideStar3D(STAR_PT_A, tk, poses, floorWorldY);
     if (!projectPoint3D(PROJ_B, STAR_PT_A[0], STAR_PT_A[1], STAR_PT_A[2], cam)) continue;
+    if (useDepthSplit) {
+      const tailInPass = isFront ? PROJ_B[2] <= splitZCam : PROJ_B[2] > splitZCam;
+      if (!tailInPass) continue;
+    }
     const dScreen = Math.hypot(PROJ_B[0] - sx, PROJ_B[1] - sy);
     if (dScreen < 2.2 * S) continue; // Contracted during stationary holds
     const frac = 1 - k / (tailSteps + 1);
@@ -1753,6 +1793,11 @@ function drawContinuousGuideStarPass3D(ctx, cam, poses, t, beat, floorWorldY, sp
     const ta = Math.pow(frac, 1.55) * 0.58 * alpha;
     ctx.fillStyle = rgba(k % 3 === 0 ? '#FFE6A3' : '#FFF6DE', ta);
     ctx.fillRect(tx - sz * 0.5, ty - sz * 0.5, sz, sz);
+  }
+
+  if (!headInPass) {
+    ctx.restore();
+    return;
   }
 
   // 2. Whisper-Thin Nested Mini-Orbital Cradles on Hold 2 & Hold 3
@@ -2246,33 +2291,31 @@ function renderVolumetricSwarm3D(ctx, poses, cam, t, beat, floorWorldY, S, opts)
       const sweepEnv = Math.pow(env, 0.62);
       inMorph = sweepEnv;
 
-      const anticPeel = uRaw < 0.14 ? Math.sin((uRaw / 0.14) * Math.PI) * 0.08 * outerWeight : 0;
+      // Natural organic stardust dispersion & curved 3D drift (ZERO straight lines, ZERO dead stops!)
+      // Asymmetric smooth motion: gentle release -> buoyant curved 3D swirl -> silky damped settle
+      const driftEnv = Math.sin(u * Math.PI);
+      const driftEnv2 = driftEnv * driftEnv;
+      const swirlTheta = sB * TAU + (u * 1.85 + (t - 10.85) * (0.48 + ringSpinVel * 0.32)) * ringSpinDir;
+      const spreadR = (0.42 + Math.pow(sA, 0.75) * 1.18) * driftEnv;
 
-      // Sweeping 3D S-curve arc aligned with Ring 1's counter-rotating tilt plane
-      const sCurveT = clamp(u * 1.16 + (sA - 0.5) * 0.44, -0.15, 1.15);
-      const sxArc = lerp(-2.35, 2.45, sCurveT) + Math.sin(sCurveT * Math.PI * 2.0) * 0.54;
-      const syArc = lerp(-0.84, floorWorldY - 0.44, smoothstep(0.0, 1.0, sCurveT)) + Math.sin(sCurveT * Math.PI * 2.0) * 0.48;
-      const szArc = Math.sin(sCurveT * Math.PI * 2.0) * 0.88 + (sC - 0.5) * 0.38;
+      // Curved 3D S-arc drift path (no linear straight-line travel) + volumetric Gaussian breath
+      const arcX = Math.sin(u * Math.PI * 1.5) * 0.42 * driftEnv + Math.cos(swirlTheta) * spreadR * 0.85 + gx * 0.22 * driftEnv;
+      const arcY = -driftEnv2 * 0.24 + Math.sin(swirlTheta * 0.85 + sC * TAU) * spreadR * 0.46 + gy * 0.18 * driftEnv;
+      const arcZ = -driftEnv2 * 0.58 + Math.sin(swirlTheta) * spreadR * 0.72 + gz * 0.24 * driftEnv;
 
-      const ribbonAng = sB * TAU + (sCurveT * 4.0 + (t - 10.85) * (1.25 + ringSpinVel * 0.85)) * ringSpinDir;
-      const ribbonW = (0.15 + sD * 0.26) * (0.75 + 0.25 * Math.sin(sCurveT * Math.PI));
-      const rLocX = Math.cos(ribbonAng) * ribbonW * 0.90;
-      const rLocY = Math.sin(ribbonAng) * ribbonW * 0.65;
-      const lx = sxArc + (rX0 * rLocX + rY0 * rLocY);
-      const ly = syArc + (rX1 * rLocX + rY1 * rLocY) + rX1 * sxArc * 0.22;
-      const lz = szArc + (rX2 * rLocX + rY2 * rLocY);
+      // Subtle living micro-settle breathing on arrival so particles never hard-stop dead
+      const settleBreath = uRaw > 0.78 ? Math.sin(((uRaw - 0.78) / 0.22) * Math.PI) * 0.025 * (sC - 0.5) : 0;
 
-      const mixF = clamp(sweepEnv * 1.02, 0, 1);
-      wx = lerp(lerp(pPoint.x[ib], pSquat.x[ic], u) - anticPeel, lx, mixF);
-      wy = lerp(lerp(pPoint.y[ib], pSquat.y[ic], u), ly, mixF);
-      wz = lerp(lerp(pPoint.z[ib], pSquat.z[ic], u), lz, mixF);
+      wx = lerp(pPoint.x[ib], pSquat.x[ic], u) + arcX + settleBreath;
+      wy = lerp(pPoint.y[ib], pSquat.y[ic], u) + arcY;
+      wz = lerp(pPoint.z[ib], pSquat.z[ic], u) + arcZ;
 
-      // Strictly periodic color band (`0.5 + 0.5 * Math.cos(...)`) — ZERO 0/2π vertical color seam!
-      const gld = 0.5 + 0.5 * Math.cos(ribbonAng + sCurveT * 2.8 - (t - 10.85) * 1.1);
-      cr = lerp(lerp(pPoint.coreR[ib], pSquat.coreR[ic], u), lerp(128, 248, gld), mixF * 0.78);
-      cg = lerp(lerp(pPoint.coreG[ib], pSquat.coreG[ic], u), lerp(76, 206, gld), mixF * 0.78);
-      cb = lerp(lerp(pPoint.coreB[ib], pSquat.coreB[ic], u), lerp(228, 110, gld), mixF * 0.78);
-      rim = clamp(lerp(pPoint.rimScore[ib], pSquat.rimScore[ic], u) + mixF * (0.10 + gld * 0.14), 0, 1);
+      const mixF = clamp(driftEnv * 0.85, 0, 1);
+      const gld = 0.5 + 0.5 * Math.cos(swirlTheta + sC * TAU * 0.5 - (t - 10.85) * 1.2);
+      cr = lerp(lerp(pPoint.coreR[ib], pSquat.coreR[ic], u), lerp(132, 246, gld), mixF * 0.68);
+      cg = lerp(lerp(pPoint.coreG[ib], pSquat.coreG[ic], u), lerp(82, 206, gld), mixF * 0.68);
+      cb = lerp(lerp(pPoint.coreB[ib], pSquat.coreB[ic], u), lerp(230, 118, gld), mixF * 0.68);
+      rim = clamp(lerp(pPoint.rimScore[ib], pSquat.rimScore[ic], u) + mixF * (0.08 + gld * 0.14), 0, 1);
       tg = uRaw > 0.94 ? pSquat.tag[ic] : uRaw < 0.12 ? pPoint.tag[ib] : 0;
     } else if (phase === 5) {
       // Hold 3: `scene1_squat_cloud`
@@ -2286,7 +2329,7 @@ function renderVolumetricSwarm3D(ctx, poses, cam, t, beat, floorWorldY, S, opts)
       rim = pSquat.rimScore[ic];
       tg = pSquat.tag[ic];
     } else if (phase === 6) {
-      // M4 Transition 3->4 (`16.00–18.40s` — 16s ROCK DROP Ring-Conjugated Comet Stream -> Damped `chair` Lock at 18.40s!)
+      // Creative Transition 3->4 (`16.00–18.40s` — 16s ROCK DROP 3D Double-Helix Orbital Burst synced to 540° Ring Flips -> Damped `chair` Lock!)
       const ic = PERM_23[i] < pSquat.count ? PERM_23[i] : PERM_23[i] % pSquat.count;
       const id = PERM_34[i] < pChair.count ? PERM_34[i] : PERM_34[i] % pChair.count;
       const chairRad = Math.hypot(pChair.x[id], pChair.y[id] * 0.65);
@@ -2294,49 +2337,46 @@ function renderVolumetricSwarm3D(ctx, poses, cam, t, beat, floorWorldY, S, opts)
       const uRaw = clamp((uSquatToChair - stagger) / (1 - stagger), 0, 1);
       const u = smoothstep5(uRaw);
       const burstUp = easeOutCubic(clamp(uRaw / 0.16, 0, 1));
-      const settleDown = 1 - smoothstep5(clamp((uRaw - 0.50) / 0.48, 0, 1));
-      const cometEnv = burstUp * settleDown;
-      inMorph = cometEnv;
+      const settleDown = 1 - smoothstep5(clamp((uRaw - 0.54) / 0.44, 0, 1));
+      const helixEnv = burstUp * settleDown;
+      inMorph = helixEnv;
 
-      // High-speed 3D sweeping comet stream aligned with Ring 1's spin direction & angular velocity
-      const sTail = Math.pow(sA, 1.15);
-      const headT = lerp(-0.18, 1.12, easeOutCubic(clamp((t - 16.00) / 1.48, 0, 1)));
-      const pT = headT - sTail * 1.12;
-      const spineX = lerp(-4.2, 3.8, pT) + Math.sin(pT * Math.PI * 1.25) * 0.95;
-      const spineY = lerp(1.05, -0.70, pT) - Math.sin(pT * Math.PI) * 0.62;
-      const spineZ = lerp(-2.10, 1.32, pT) - Math.sin(pT * Math.PI) * 1.22;
+      // Intertwining Gold & Royal-Violet 3D Double-Helix Ribbons orbiting a breathing celestial sphere
+      const strand = (i & 1) === 0 ? 0 : Math.PI;
+      const sPos = sA * 2.0 - 1.0;
+      const spinPhase = (t - 16.00) * (3.1 + ringSpinVel * 1.45) * ringSpinDir;
+      const helTheta = sPos * Math.PI * 2.4 + strand + spinPhase;
+      const sphereProfile = Math.sqrt(Math.max(0.14, 1 - sPos * sPos * 0.72));
+      const orbitR = lerp(1.55, 2.75, helixEnv) * sphereProfile * (0.86 + sD * 0.28);
+      const ribbonThick = (0.12 + sD * 0.24) * helixEnv;
+      const tubeAng = sB * TAU;
 
-      // Co-planar braking orbital ribbon matching Ring 1's plane & direction during 17.20–18.40s
-      const brakeBlend = smoothstep(0.42, 0.88, uRaw);
-      const brakeAng = sB * TAU + ((t - 17.00) * (1.45 + ringSpinVel * 0.95)) * ringSpinDir;
-      const brakeRad = lerp(2.70, 1.12, smoothstep(0.45, 0.96, uRaw)) * (0.72 + sD * 0.44);
-      const bPlX = Math.cos(brakeAng) * brakeRad * 1.12;
-      const bPlY = Math.sin(brakeAng) * brakeRad * 0.78;
-      const bPlN = (sC - 0.5) * 0.56;
-      const bx3 = rX0 * bPlX + rY0 * bPlY + rN0 * bPlN;
-      const by3 = HERO_CY + (rX1 * bPlX + rY1 * bPlY + rN1 * bPlN) * 0.85;
-      const bz3 = rX2 * bPlX + rY2 * bPlY + rN2 * bPlN;
+      // Local 3D double-helix coordinates tilted dynamically to match the multi-turn rock flips
+      const hx0 = Math.cos(helTheta) * orbitR + Math.cos(tubeAng) * ribbonThick;
+      const hy0 = sPos * 1.95 * (0.72 + 0.35 * helixEnv) + Math.sin(tubeAng) * ribbonThick * 0.7;
+      const hz0 = Math.sin(helTheta) * orbitR + Math.sin(tubeAng + 1.2) * ribbonThick;
 
-      const tubeRad = (0.10 + sTail * 0.78) * (0.35 + sD * 0.85);
-      const helAng = sB * TAU + (pT * 4.6 + (t - 16.00) * (2.6 + ringSpinVel * 1.1)) * ringSpinDir;
-      const cx3 = lerp(spineX + Math.cos(helAng) * tubeRad * 0.90 + gx * 0.06 * sTail, bx3, brakeBlend);
-      const cy3 = lerp(spineY + Math.sin(helAng) * tubeRad * 0.62 + gy * 0.06 * sTail, by3, brakeBlend);
-      const cz3 = lerp(spineZ + Math.sin(helAng * 1.5 + sC * TAU) * tubeRad * 0.76 + gz * 0.08 * sTail, bz3, brakeBlend);
+      const tiltA = 0.55 * Math.sin((t - 16.00) * 1.65) + 0.32;
+      const tiltB = (t - 16.00) * 1.15;
+      const cA = Math.cos(tiltA), sTA = Math.sin(tiltA);
+      const cB = Math.cos(tiltB), sTB = Math.sin(tiltB);
+      const hy1 = hy0 * cA - hz0 * sTA;
+      const hz1 = hy0 * sTA + hz0 * cA;
+      const hx2 = hx0 * cB + hz1 * sTB;
+      const hz2 = -hx0 * sTB + hz1 * cB;
 
-      const mixV = clamp(cometEnv, 0, 1);
-      wx = lerp(lerp(pSquat.x[ic], pChair.x[id], u), cx3, mixV);
-      wy = lerp(lerp(pSquat.y[ic], pChair.y[id], u), cy3, mixV);
-      wz = lerp(lerp(pSquat.z[ic], pChair.z[id], u), cz3, mixV);
+      const mixV = clamp(helixEnv, 0, 1);
+      wx = lerp(lerp(pSquat.x[ic], pChair.x[id], u), hx2, mixV);
+      wy = lerp(lerp(pSquat.y[ic], pChair.y[id], u), HERO_CY + hy1 * 0.88, mixV);
+      wz = lerp(lerp(pSquat.z[ic], pChair.z[id], u), hz2, mixV);
 
-      // Strictly periodic color band (ZERO 0/2π seam!) + warm champagne comet head fading to royal amethyst wake
-      const periodicWave = 0.5 + 0.5 * Math.cos(helAng + pT * 2.4);
-      const headHeat = clamp(1 - sTail * 1.20, 0, 1);
-      const gld = clamp(periodicWave * 0.52 + headHeat * 0.56, 0, 1);
-      const colMix = clamp(mixV * 0.96, 0, 0.96);
-      cr = lerp(lerp(pSquat.coreR[ic], pChair.coreR[id], u), lerp(126, 255, gld), colMix);
-      cg = lerp(lerp(pSquat.coreG[ic], pChair.coreG[id], u), lerp(74, 218, gld), colMix);
-      cb = lerp(lerp(pSquat.coreB[ic], pChair.coreB[id], u), lerp(236, 126, gld), colMix);
-      rim = clamp(lerp(pSquat.rimScore[ic], pChair.rimScore[id], u) + mixV * (0.10 + headHeat * 0.24), 0, 1);
+      // Twin-strand gold vs. amethyst contrast with periodic shimmer along the helix
+      const strandGold = (i & 1) === 0 ? 0.78 + 0.22 * Math.cos(helTheta) : 0.16 + 0.28 * (0.5 + 0.5 * Math.cos(helTheta));
+      const colMix = clamp(mixV * 0.94, 0, 0.94);
+      cr = lerp(lerp(pSquat.coreR[ic], pChair.coreR[id], u), lerp(128, 255, strandGold), colMix);
+      cg = lerp(lerp(pSquat.coreG[ic], pChair.coreG[id], u), lerp(74, 218, strandGold), colMix);
+      cb = lerp(lerp(pSquat.coreB[ic], pChair.coreB[id], u), lerp(240, 126, strandGold), colMix);
+      rim = clamp(lerp(pSquat.rimScore[ic], pChair.rimScore[id], u) + mixV * (0.12 + strandGold * 0.22), 0, 1);
       tg = uRaw > 0.95 ? pChair.tag[id] : 0;
     } else if (phase === 7) {
       // Hold 4: Monumental Pure-Particle `stardust_chair` + High-Freq Outer-Rim Crystal Sparkle (`3%–5%`)
@@ -2795,7 +2835,10 @@ export function renderObsidianAstrolabeAct1(ctx, state) {
   drawContinuousGuideStarPass3D(ctx, cam, poses, t, beat, floorWorldY, splitZCam, 'back', S, { hit10, snareHit, snareCoil });
 
   // 6. 24,000-Particle True-3D Gilded-Obsidian Sculpture + Wet Mirror Reflection (M4 Ring-Conjugated!)
-  const eyeIgnite = smoothstep(9.88, 10.12, t) * (1 - smoothstep(27.15, 27.95, t));
+  // Two-stage eye activation: soft 62% gemstone wake right as Shot 2 forms (7.92–8.28s) -> 100% power surge on 10.00s INITIALIZATION!
+  const eyeAwaken = smoothstep(7.92, 8.28, t) * 0.62;
+  const eyeSurge = smoothstep(9.88, 10.12, t) * 0.38;
+  const eyeIgnite = (eyeAwaken + eyeSurge) * (1 - smoothstep(27.15, 27.95, t));
 
   // Directional champagne-gold rim-light wave on 4.00s, 10.00s, and 4-beat rock bars in Shot 4!
   let rimSweepY = -9;
@@ -2835,8 +2878,9 @@ export function renderObsidianAstrolabeAct1(ctx, state) {
   });
 
   // Jewel-like heterochromatic eye pinpoint glints ONLY during settled eye-visible holds
-  if (t >= 9.90 && t < 10.95 && poses.point) {
-    drawHeroEyeGemGlints3D(ctx, poses.point, cam, S, eyeIgnite * (1 - smoothstep(10.75, 10.95, t)), hit10);
+  if (t >= 8.05 && t < 10.95 && poses.point) {
+    const glintStr = lerp(0.38, 1.0, smoothstep(9.88, 10.12, t)) * smoothstep(8.05, 8.32, t) * (1 - smoothstep(10.75, 10.95, t));
+    drawHeroEyeGemGlints3D(ctx, poses.point, cam, S, glintStr, hit10);
   } else if (t >= 12.80 && t < 16.00 && poses.squat) {
     drawHeroEyeGemGlints3D(ctx, poses.squat, cam, S, smoothstep(12.80, 13.15, t) * 0.88, snareHit * 0.45);
   } else if (t >= 18.35 && t < 27.15 && poses.chair) {
