@@ -725,6 +725,9 @@ function renderLidarPointCloud(ctx, w, h, cloud, params) {
     eraseScanX = -1,
     voidStillness = 0.0,          // 0 -> 1 smooth transition after laser powers down into pure void
     figureFlicker = 0.0,          // 0 -> 1 unstable holographic point-cloud flicker/dropout on Gemini-chan
+    cinematicPushU = 0.0,         // Stage 4: 0 -> 1 Phase 5 composite push-in (2.5D parallax + radial DoF)
+    eyeCenterU = 0.497,
+    eyeCenterV = 0.477,
   } = params;
 
   const count = cloud.count;
@@ -970,6 +973,27 @@ function renderLidarPointCloud(ctx, w, h, cloud, params) {
       : (pw > 0.55 ? 2.10 : pw > 0.28 ? 1.72 : 1.38);
     let dotH = dotW;
     let useAddPass = false;
+
+    // Stage 4: 2.5D Depth-Weighted Parallax + Radial DoF Bokeh during Phase 5 pure-void push-in
+    if (cinematicPushU > 0.005 && ptag === 3) {
+      const eyeDist = Math.hypot((pu - eyeCenterU) * 1.45, pv - eyeCenterV);
+      // Enveloped by sin(u * PI) so parallax returns smoothly to 0 at 176.88s for pixel-locked vortex handoff
+      const parallaxEnv = Math.sin(cinematicPushU * Math.PI);
+      if (parallaxEnv > 0.002) {
+        const depthBias = lerp(0.085, -0.065, smoothstep(0.05, 0.34, eyeDist)) + (pw - 0.5) * 0.04;
+        const pScale = depthBias * parallaxEnv;
+        px += (px - eyeCenterU * w) * pScale;
+        py += (py - eyeCenterV * h) * pScale;
+      }
+      if (cinematicPushU > 0.28) {
+        const dofAmt = smoothstep(0.28, 0.96, cinematicPushU) * smoothstep(0.11, 0.36, eyeDist);
+        if (dofAmt > 0.01) {
+          dotW *= 1.0 + dofAmt * 0.72;
+          dotH = dotW;
+          intensity *= 1.0 - dofAmt * 0.36;
+        }
+      }
+    }
 
     if (isPhantomEchoPt) {
       cr = 255;
@@ -3057,19 +3081,23 @@ export function renderLidarExecutionScene(ctx, state) {
   // Unstable holographic point-cloud & eye emitter flicker ramping smoothly through erasure into pure void
   const figureFlicker = smoothstep(166.6, 173.6, t) * 0.92 + 0.12;
 
-  // Gentle uniform linear push-in zoom toward Gemini-chan's head once the room vanishes (`173.385s -> 176.88s`)
+  // Stage 4: Cinematic composite push-in camera (`173.385s -> 176.88s`)
+  //   - Non-linear breathing zoom (1.00x -> 1.48x) + subtle pre-implosion inhale dip (-0.025x)
+  //   - Y-axis framing lift eating up dead black ceiling + enveloped micro-drift & restrained Dutch roll (0 -> +1.78° -> 0)
   const zoomU = allErased ? clamp((t - allErasedT) / (CRT_OFF_START_T - allErasedT), 0, 1) : 0;
-  const camZoom = 1.0 + zoomU * 0.30; // pure uniform linear approach toward head!
-  const headAnchorX = cloud3 ? ((cloud3.leftEye.nx + cloud3.rightEye.nx) * 0.5) * w : w * 0.497;
-  const headAnchorY = cloud3 ? ((cloud3.leftEye.ny + cloud3.rightEye.ny) * 0.5) * h : h * 0.477;
+  const pushCurve = 0.55 * (0.5 - 0.5 * Math.cos(Math.PI * zoomU)) + 0.45 * Math.pow(zoomU, 1.85);
+  const inhaleDip = smoothstep(0.905, 0.965, zoomU) * (1 - smoothstep(0.965, 1.0, zoomU));
+  const camZoom = 1.0 + pushCurve * 0.48 - inhaleDip * 0.025;
+  const eyeCenterU = cloud3 ? (cloud3.leftEye.nx + cloud3.rightEye.nx) * 0.5 : 0.497;
+  const eyeCenterV = cloud3 ? (cloud3.leftEye.ny + cloud3.rightEye.ny) * 0.5 : 0.477;
+  const headAnchorX = eyeCenterU * w;
+  const headAnchorY = eyeCenterV * h;
+  const finalTargetCenterY = lerp(headAnchorY, h * 0.475, 0.85);
 
-  // V2.0 Transition T1–T2 (`176.88s -> 177.50s`, 0.62s):
-  //   T1 (176.88s – 177.26s): Stardust dissolution & logarithmic-spiral suction + twin-eye binary spiral orbit
-  //   T2 (177.26s – 177.50s): Heterochromatic dual-star merger into peak-luminance star core at (0.50w, 0.50h)
+  // V2.0 Transition T1–T2 (`176.88s -> 177.50s`, 0.62s): pixel-locked handoff at camZoom = 1.48, roll = 0
   const isStarCoreImplode = t >= CRT_OFF_START_T;
   if (isStarCoreImplode) {
-    const targetCenterY = lerp(headAnchorY, h * 0.50, 0.65);
-    renderStardustCoreImplosion(ctx, w, h, cloud3, t, beat, headAnchorX, headAnchorY, targetCenterY, 1.30);
+    renderStardustCoreImplosion(ctx, w, h, cloud3, t, beat, headAnchorX, headAnchorY, finalTargetCenterY, 1.48);
     ctx.restore();
     return;
   }
@@ -3079,14 +3107,55 @@ export function renderLidarExecutionScene(ctx, state) {
 
   let ptsCount = 0;
 
-  // Render Gemini-chan (+ remaining room during sweeps 0..9) under uniform head zoom (`166.00s -> 176.88s`, zero regression)
+  // Stage 4: Subtle floating void stardust motes & fading ground anchor ring during pure-void approach
+  if (allErased) {
+    const dustEnv = Math.sin(zoomU * Math.PI) * (1 - smoothstep(0.88, 1.0, zoomU));
+    if (dustEnv > 0.01) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let m = 0; m < 48; m++) {
+        const mx0 = hash1D(m * 17, 9103) * w;
+        const my0 = hash1D(m * 29, 9127) * h;
+        const speedY = 12 + hash1D(m * 13, 9151) * 26;
+        const driftX = Math.sin(t * (0.9 + hash1D(m * 7, 9173)) + m) * 14;
+        const mx = mx0 + driftX;
+        const my = (my0 - (t - allErasedT) * speedY + h * 2) % h;
+        const mAlpha = (0.14 + 0.24 * hash1D(m * 37, 9199)) * dustEnv;
+        const mSize = 1.1 + hash1D(m * 43, 9221) * 1.5;
+        ctx.fillStyle = m % 3 === 0 ? rgba('#A8E6FF', mAlpha) : m % 3 === 1 ? rgba('#D4B8FF', mAlpha) : rgba('#FFF0D4', mAlpha * 0.85);
+        ctx.fillRect(mx, my, mSize, mSize);
+      }
+      ctx.restore();
+    }
+  }
+
+  // Render Gemini-chan (+ remaining room during sweeps 0..9) under Stage 4 composite camera
   ctx.save();
-  if (camZoom > 1.0005) {
-    // Shift view smoothly toward her head/eyes while zooming
-    const targetCenterY = lerp(headAnchorY, h * 0.50, zoomU * 0.65);
-    ctx.translate(headAnchorX, targetCenterY);
+  if (zoomU > 0.0005) {
+    const camEnv = Math.sin(zoomU * Math.PI);
+    const driftX = Math.sin(t * 1.35) * 4.2 * camEnv;
+    const driftY = Math.cos(t * 1.05) * 2.6 * camEnv;
+    const camRoll = camEnv * 0.031; // 0° -> +1.78° -> 0°
+    const targetCenterY = lerp(headAnchorY, finalTargetCenterY, easeOutCubic(zoomU));
+    ctx.translate(headAnchorX + driftX, targetCenterY + driftY);
+    ctx.rotate(camRoll);
     ctx.scale(camZoom, camZoom);
     ctx.translate(-headAnchorX, -headAnchorY);
+  }
+
+  // Subtle fading ground laser anchor ring beneath Gemini-chan's feet right after room disappears
+  if (allErased) {
+    const ringAlpha = (1 - smoothstep(0.0, 0.78, zoomU)) * 0.16;
+    if (ringAlpha > 0.005) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = rgba('#7AEBFF', ringAlpha);
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.ellipse(headAnchorX, h * 0.87, w * 0.11, h * 0.022, 0, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   ptsCount = renderLidarPointCloud(ctx, w, h, cloud3, {
@@ -3106,6 +3175,9 @@ export function renderLidarExecutionScene(ctx, state) {
     eraseScanX: scanX,
     voidStillness,
     figureFlicker,
+    cinematicPushU: zoomU,
+    eyeCenterU,
+    eyeCenterV,
     isFast: false,
   });
 
