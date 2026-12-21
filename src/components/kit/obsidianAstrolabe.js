@@ -2208,10 +2208,10 @@ function renderVolumetricSwarm3D(ctx, poses, cam, t, beat, floorWorldY, S, opts)
   // 2: 06.10–08.15 Hollow 3D Curved Golden-Amethyst Silk Ribbon -> `scene1_point_cloud`
   // 3: 08.15–10.85 Hold 2 (`scene1_point_cloud`, 10.00s first heterochromatic eye awakening)
   // 4: 10.85–12.85 Hollow 3D Descending Golden-Amethyst Ring Veil -> Mirror Splash -> `scene1_squat_cloud`
-  // 5: 12.85–16.00 Hold 3 (`scene1_squat_cloud` + 15.10/15.55s double-snare poise)
-  // 6: 16.00–18.40 16s ROCK DROP Massive Hollow Sweeping Golden-Violet Galactic Ring -> `stardust_chair`
-  // 7: 18.40–27.07 Hold 4 (`stardust_chair`, Monumental pure-particle throne + slow cinema dolly push)
-  // 8: 27.07–29.74 Closing Hollow Tilted Emerald-Gold Stardust Ring -> exact `(0.5w, 0.5h)` emerald dot
+  // 5: 12.85–16.00 Hold 3 (`scene1_squat_cloud` + 15.10/15.55s double-snare poise + 15.60–16.00s outer-rim pre-loosen)
+  // 6: 16.00–18.85 16s ROCK DROP Staggered Organic Peel (0.85s) -> Heavy Astrolabe Helix -> Extended Euler-Disk Settle into `stardust_chair`
+  // 7: 18.85–27.07 Hold 4 (`stardust_chair`, Monumental pure-particle throne + slow cinema dolly push)
+  // 8: 27.07–29.74 Closing Magnetic-Pinch Emerald CRT Oscilloscope -> exact `(0.5w, 0.5h)` emerald dot
   const phase =
     t < 2.60 ? 0 :
     t < 6.10 ? 1 :
@@ -2219,13 +2219,14 @@ function renderVolumetricSwarm3D(ctx, poses, cam, t, beat, floorWorldY, S, opts)
     t < 10.85 ? 3 :
     t < 12.85 ? 4 :
     t < 16.00 ? 5 :
-    t < 18.40 ? 6 :
+    t < 18.85 ? 6 :
     t < 27.07 ? 7 : 8;
 
   const eGather = clamp((t - 0.08) / 2.48, 0, 1);
   const uWalkToPoint = clamp((t - 6.10) / 2.05, 0, 1);
   const uPointToSquat = clamp((t - 10.85) / 2.00, 0, 1);
-  const uSquatToChair = clamp((t - 16.00) / 2.40, 0, 1);
+  const uSquatToChair = clamp((t - 16.00) / 2.85, 0, 1);
+  const preLoosenT3 = t >= 15.60 && t < 16.55 ? smoothstep(15.60, 16.00, t) * (1 - smoothstep(16.00, 16.50, t)) : 0;
   // Restored 5c9cb77 Magnetic-Pinch CRT Oscilloscope Transition (27.07–29.74s):
   // - 27.07–28.00s: In-place vertical magnetic pinch compresses seated silhouette directly onto centerline
   // - 27.82–28.08s: Crisp 0.26s electric phosphor-green color lock
@@ -2432,7 +2433,7 @@ function renderVolumetricSwarm3D(ctx, poses, cam, t, beat, floorWorldY, S, opts)
       rim = clamp(lerp(pPoint.rimScore[ib], pSquat.rimScore[ic], u) + mixF * (0.08 + gld * 0.14), 0, 1);
       tg = uRaw > 0.94 ? pSquat.tag[ic] : uRaw < 0.12 ? pPoint.tag[ib] : 0;
     } else if (phase === 5) {
-      // Hold 3: `scene1_squat_cloud`
+      // Hold 3: `scene1_squat_cloud` + subtle 15.60–16.00s outer-rim stardust pre-loosen anticipation
       const ic = PERM_23[i] < pSquat.count ? PERM_23[i] : PERM_23[i] % pSquat.count;
       wx = pSquat.x[ic];
       wy = pSquat.y[ic];
@@ -2442,19 +2443,33 @@ function renderVolumetricSwarm3D(ctx, poses, cam, t, beat, floorWorldY, S, opts)
       cb = pSquat.coreB[ic];
       rim = pSquat.rimScore[ic];
       tg = pSquat.tag[ic];
+      if (preLoosenT3 > 0.001 && tg === 0) {
+        const outerRim = smoothstep(0.50, 0.92, rim);
+        const loMag = preLoosenT3 * outerRim * (0.048 + sD * 0.058);
+        wx += Math.cos(sB * TAU + t * 2.2) * loMag;
+        wy -= (0.45 + sA * 0.55) * loMag * 1.18;
+        wz += Math.sin(sB * TAU + t * 2.2) * loMag * 0.85;
+      }
     } else if (phase === 6) {
-      // Creative Transition 3->4 (`16.00–18.42s` — Heavy Astrolabe Centrifugal Coupling -> 3-Tier Cascading Lock synced to Rings 3/1/2!)
+      // Creative Transition 3->4 (`16.00–18.85s` — Staggered 0.85s Organic Peel -> Heavy Astrolabe Helix -> Extended Euler-Disk Settle!)
       const ic = PERM_23[i] < pSquat.count ? PERM_23[i] : PERM_23[i] % pSquat.count;
       const id = PERM_34[i] < pChair.count ? PERM_34[i] : PERM_34[i] % pChair.count;
+      const outerSquat = smoothstep(0.50, 0.92, pSquat.rimScore[ic]);
       const chairRad = Math.hypot(pChair.x[id], (pChair.y[id] - HERO_CY) * 0.72);
-      // 3 concentric lock tiers aligned with inner (18.08s) -> mid (18.24s) -> heavy outer ring (18.42s)
       const radNorm = clamp(chairRad / 1.75, 0, 1);
-      const tierEnd = lerp(18.06, 18.40, radNorm) + (sE - 0.5) * 0.06;
-      const uRaw = clamp((t - 16.00) / Math.max(0.25, tierEnd - 16.00), 0, 1);
-      // Heavy inertial ramp matching the brass astrolabe torque curve
-      const u = smoothstep5(Math.pow(uRaw, 1.08));
-      const burstUp = easeOutCubic(clamp(uRaw / 0.22, 0, 1));
-      const settleDown = 1 - smoothstep5(clamp((uRaw - 0.48) / 0.50, 0, 1));
+
+      // 1) Staggered outer-to-inner peel (outer hair/dress lifts at 16.00s; core torso follows ~0.18–0.24s later over a smooth 0.78s ramp)
+      const peelDelay = (1 - outerSquat) * 0.20 + sE * 0.06;
+      const peelStart = 16.00 + peelDelay;
+      const burstUp = smoothstep5(clamp((t - peelStart) / 0.78, 0, 1));
+
+      // 2) Extended 3-tier convergence riding the Euler's Disk settle (core locks ~18.32s, outer hair/chair glides in through 18.85s)
+      const tierEnd = clamp(lerp(18.32, 18.80, radNorm) + (sE - 0.5) * 0.08, 18.24, 18.85);
+      const settleStart = lerp(17.28, 17.56, radNorm);
+      const settleDown = 1 - smoothstep5(clamp((t - settleStart) / Math.max(0.32, tierEnd - settleStart), 0, 1));
+
+      const uRaw = clamp((t - (16.00 + peelDelay * 0.55)) / Math.max(0.30, tierEnd - (16.00 + peelDelay * 0.55)), 0, 1);
+      const u = smoothstep5(uRaw);
       const helixEnv = burstUp * settleDown;
       inMorph = helixEnv;
 
@@ -2483,10 +2498,19 @@ function renderVolumetricSwarm3D(ctx, poses, cam, t, beat, floorWorldY, S, opts)
       const hx2 = hx0 * cB + hz1 * sTB;
       const hz2 = -hx0 * sTB + hz1 * cB;
 
+      // Seamless handoff of 15.60–16.00s outer-rim pre-loosen into the peel
+      let loX = 0, loY = 0, loZ = 0;
+      if (preLoosenT3 > 0.001 && pSquat.tag[ic] === 0) {
+        const loMag = preLoosenT3 * outerSquat * (0.048 + sD * 0.058);
+        loX = Math.cos(sB * TAU + t * 2.2) * loMag;
+        loY = -(0.45 + sA * 0.55) * loMag * 1.18;
+        loZ = Math.sin(sB * TAU + t * 2.2) * loMag * 0.85;
+      }
+
       const mixV = clamp(helixEnv, 0, 1);
-      wx = lerp(lerp(pSquat.x[ic], pChair.x[id], u), hx2, mixV);
-      wy = lerp(lerp(pSquat.y[ic], pChair.y[id], u), HERO_CY + hy1 * 0.86, mixV);
-      wz = lerp(lerp(pSquat.z[ic], pChair.z[id], u), hz2, mixV);
+      wx = lerp(lerp(pSquat.x[ic] + loX, pChair.x[id], u), hx2, mixV);
+      wy = lerp(lerp(pSquat.y[ic] + loY, pChair.y[id], u), HERO_CY + hy1 * 0.86, mixV);
+      wz = lerp(lerp(pSquat.z[ic] + loZ, pChair.z[id], u), hz2, mixV);
 
       // Twin-strand gold vs. amethyst contrast with periodic shimmer along the taut helix
       const strandGold = (i & 1) === 0 ? 0.80 + 0.20 * Math.cos(helTheta) : 0.16 + 0.28 * (0.5 + 0.5 * Math.cos(helTheta));
@@ -2495,7 +2519,7 @@ function renderVolumetricSwarm3D(ctx, poses, cam, t, beat, floorWorldY, S, opts)
       cg = lerp(lerp(pSquat.coreG[ic], pChair.coreG[id], u), lerp(74, 218, strandGold), colMix);
       cb = lerp(lerp(pSquat.coreB[ic], pChair.coreB[id], u), lerp(240, 126, strandGold), colMix);
       rim = clamp(lerp(pSquat.rimScore[ic], pChair.rimScore[id], u) + mixV * (0.14 + strandGold * 0.24), 0, 1);
-      tg = uRaw > 0.95 ? pChair.tag[id] : 0;
+      tg = uRaw > 0.92 ? pChair.tag[id] : burstUp < 0.16 ? pSquat.tag[ic] : 0;
     } else if (phase === 7) {
       // Hold 4: Monumental Pure-Particle `stardust_chair` + High-Freq Outer-Rim Crystal Sparkle (`3%–5%`)
       const id = PERM_34[i] < pChair.count ? PERM_34[i] : PERM_34[i] % pChair.count;
