@@ -248,26 +248,56 @@ for (let i = 0; i < AMBIENT_COUNT; i++) {
 }
 
 function drawPureVoidBackdrop(ctx, w, h, t, dustAlpha = 0.28, extraDriftX = 0, extraDriftY = 0) {
-  ctx.fillStyle = '#04040A';
+  const S = h / 1080;
+  // Smoothly preserve Scene 5 handoff during the final 87.26–88.80s vertical tilt
+  const exitFade = 1 - smoothstep(87.26, 88.80, t);
+  const glowCx = w * 0.5 + clamp(extraDriftX * 0.18, -w * 0.08, w * 0.08);
+  const glowCy = h * 0.48 + clamp(extraDriftY * 0.18, -h * 0.08, h * 0.08);
+
+  // Unified Act I velvety obsidian-indigo radial ambient depth (replaces harsh flat #04040A!)
+  const bgGrad = ctx.createRadialGradient(glowCx, glowCy, 0, w * 0.5, h * 0.50, Math.max(w, h) * 0.78);
+  bgGrad.addColorStop(0.0, exitFade > 0.02 ? '#0E0A22' : '#05040C');
+  bgGrad.addColorStop(0.42, '#070515');
+  bgGrad.addColorStop(0.76, '#04030B');
+  bgGrad.addColorStop(1.0, '#020206');
+  ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, w, h);
+
+  // Unified Act I restrained darkroom sanctuary volumetric depth lift (royal indigo + subtle antique gold)
+  const auraA = (0.064 + 0.022 * Math.sin(t * 0.85)) * exitFade;
+  if (auraA > 0.004) {
+    stampGlow(ctx, glowCx, glowCy, 500 * S, '#3F287A', auraA, true);
+    stampGlow(ctx, glowCx, glowCy + 56 * S, 265 * S, '#C69648', auraA * 0.28, true);
+  }
+
+  // Whisper-subtle lower darkroom atmospheric haze grounding the silhouette in Act I's obsidian air
+  if (exitFade > 0.01) {
+    const hazeY = h * 0.76;
+    const hazeGrad = ctx.createLinearGradient(0, hazeY - 90 * S, 0, h);
+    hazeGrad.addColorStop(0.0, 'rgba(20, 14, 42, 0)');
+    hazeGrad.addColorStop(0.38, rgba('#1B1338', 0.14 * exitFade));
+    hazeGrad.addColorStop(1.0, rgba('#020207', 0.42 * exitFade));
+    ctx.fillStyle = hazeGrad;
+    ctx.fillRect(0, hazeY - 90 * S, w, h - hazeY + 90 * S);
+  }
 
   if (dustAlpha <= 0.005) return;
   // Continuous global drift so Act III -> Act IV seam (`74.05s`) has ZERO starfield jump!
-  const baseDriftX = -t * 7.5 + extraDriftX;
-  const baseDriftY = -t * 3.8 + extraDriftY;
+  const baseDriftX = (-t * 7.5 + extraDriftX) * S;
+  const baseDriftY = (-t * 3.8 + extraDriftY) * S;
 
   ctx.save();
-  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalCompositeOperation = 'lighter';
   for (let c = 0; c < AMB_PALETTE.length; c++) {
     ctx.fillStyle = AMB_PALETTE[c];
     for (let i = 0; i < AMBIENT_COUNT; i++) {
       if (AMB_COL[i] !== c) continue;
       const par = AMB_PARALLAX[i];
-      const sx = (((AMB_X[i] * w + baseDriftX * par + Math.sin(t * 0.42 + i) * 3.0) % w) + w) % w;
-      const sy = (((AMB_Y[i] * h + baseDriftY * par + Math.cos(t * 0.38 + i) * 2.2) % h) + h) % h;
+      const sx = (((AMB_X[i] * w + baseDriftX * par + Math.sin(t * 0.42 + i) * 3.0 * S) % w) + w) % w;
+      const sy = (((AMB_Y[i] * h + baseDriftY * par + Math.cos(t * 0.38 + i) * 2.2 * S) % h) + h) % h;
       const tw = 0.55 + 0.45 * Math.sin(t * AMB_SPD[i] + AMB_PH[i]);
-      ctx.globalAlpha = clamp(dustAlpha * tw, 0, 0.52);
-      const sz = AMB_SZ[i];
+      ctx.globalAlpha = clamp(dustAlpha * tw * 0.92, 0, 0.46);
+      const sz = Math.max(0.75 * S, AMB_SZ[i] * S);
       ctx.fillRect(sx - sz * 0.5, sy - sz * 0.5, sz, sz);
     }
   }
@@ -1051,10 +1081,36 @@ function compilePoseCloud(asset) {
     x[i] = px;
     y[i] = py;
     w[i] = pw;
-    r[i] = p[3];
-    g[i] = p[4];
-    b[i] = p[5];
     tag[i] = tg;
+
+    if (tg === 0) {
+      // Unified Act I obsidian-amethyst velvet floor so dark interior mass fuses with the #0E0A22 indigo backdrop
+      // instead of stamping a pitch-black cutout silhouette!
+      const pr0 = p[3];
+      const pg0 = p[4];
+      const pb0 = p[5];
+      const origLum = (0.2126 * pr0 + 0.7152 * pg0 + 0.0722 * pb0) / 255;
+      const darkMask = 1 - smoothstep(0.14, 0.48, Math.max(pw, origLum * 1.45));
+      if (darkMask > 0.005) {
+        const ct = clamp(pw / 0.44, 0, 1);
+        const velBoost = 0.78 + origLum * 0.45;
+        const velR = lerp(15, 42, ct) * velBoost;
+        const velG = lerp(10, 24, ct) * velBoost;
+        const velB = lerp(32, 82, ct) * velBoost;
+        const blend = darkMask * 0.92;
+        r[i] = Math.round(clamp(Math.max(pr0, lerp(pr0, velR, blend)), 0, 255));
+        g[i] = Math.round(clamp(Math.max(pg0, lerp(pg0, velG, blend)), 0, 255));
+        b[i] = Math.round(clamp(Math.max(pb0, lerp(pb0, velB, blend)), 0, 255));
+      } else {
+        r[i] = pr0;
+        g[i] = pg0;
+        b[i] = pb0;
+      }
+    } else {
+      r[i] = p[3];
+      g[i] = p[4];
+      b[i] = p[5];
+    }
 
     const isIris = tg === 1 || tg === 2;
     // Exact Scene 1 `edgeFactor`: radial distance from head/core + luminance edge weight (zero near irises!)
@@ -1371,11 +1427,18 @@ function buildLocalizedOfferToClaspMap(offerPose, claspPose) {
 // ============================================================================
 // 6. Dark-Void Silhouette Occlusion + Scene 1 Character Renderer (With Wisps & Embers)
 // ============================================================================
-function drawCloudOcclusionMask(ctx, pose, anchorX, anchorY, scale, breatheY, alpha = 1.0) {
+function drawCloudOcclusionMask(ctx, pose, anchorX, anchorY, scale, breatheY, alpha = 1.0, w = 1920, h = 1080) {
   if (!pose || !pose.occlusionRows || alpha <= 0.01) return;
   const rowH = Math.max(1.5, pose.occlusionRowStep * scale * 1.30);
   ctx.save();
-  ctx.fillStyle = '#04040A';
+  // Canvas-space obsidian-indigo gradient matching drawPureVoidBackdrop so occlusion blocks giant eyes/stars
+  // behind her WITHOUT creating a pitch-black cutout against the #0E0A22 darkroom space!
+  const occGrad = ctx.createRadialGradient(w * 0.5, h * 0.48, 0, w * 0.5, h * 0.50, Math.max(w, h) * 0.78);
+  occGrad.addColorStop(0.0, '#0D0920');
+  occGrad.addColorStop(0.42, '#070515');
+  occGrad.addColorStop(0.76, '#04030B');
+  occGrad.addColorStop(1.0, '#020206');
+  ctx.fillStyle = occGrad;
   ctx.globalAlpha = clamp(alpha, 0, 1);
   const rows = pose.occlusionRows;
   for (let r = 0; r < rows.length; r++) {
@@ -1421,9 +1484,9 @@ function renderStardustCharacter(ctx, pose, w, h, t, beat, opts = {}) {
 
   if (alpha <= 0.005) return;
 
-  // 1. Solid #04040A Dark-Void Occlusion Mask (cleanly blocks giant eyes/nebula behind her!)
+  // 1. Backdrop-matched Obsidian-Indigo Occlusion Mask (cleanly blocks giant eyes/stars without black cutout!)
   if (drawOcclusion && occlusionAlpha > 0.01) {
-    drawCloudOcclusionMask(ctx, pose, anchorX, anchorY, scale, breatheY, occlusionAlpha * alpha);
+    drawCloudOcclusionMask(ctx, pose, anchorX, anchorY, scale, breatheY, occlusionAlpha * alpha, w, h);
   }
 
   // 2. Bucketed 24,000-pt Scene 1 Crystal Stardust
@@ -1574,9 +1637,9 @@ function renderLocalizedOfferToClaspMorph(ctx, offerPose, claspPose, w, h, t, be
   const pulse = beat?.pulse || 0;
   const grainScale = clamp(scale / 875, 0.84, 1.32);
 
-  // Dark-void occlusion crossfade
-  drawCloudOcclusionMask(ctx, offerPose, anchorX, anchorY, scale, breatheY, 1 - bodyU);
-  drawCloudOcclusionMask(ctx, claspPose, anchorX, anchorY, scale, breatheY, bodyU);
+  // Soft backdrop-matched obsidian-indigo occlusion crossfade
+  drawCloudOcclusionMask(ctx, offerPose, anchorX, anchorY, scale, breatheY, (1 - bodyU) * 0.62, w, h);
+  drawCloudOcclusionMask(ctx, claspPose, anchorX, anchorY, scale, breatheY, bodyU * 0.62, w, h);
 
   beginStarBatch();
   const N = pairMap.count;
@@ -2364,9 +2427,9 @@ function renderAct3ToAct4CharacterGather(ctx, state) {
   const p3y = targetAnchorY - 460;
 
   if (offerPose) {
-    const occAlpha = smoothstep(0.70, 0.98, u);
+    const occAlpha = smoothstep(0.70, 0.98, u) * 0.62;
     if (occAlpha > 0.01) {
-      drawCloudOcclusionMask(ctx, offerPose, targetAnchorX, targetAnchorY, OFFER_RIGHT_SCALE, breatheY, occAlpha);
+      drawCloudOcclusionMask(ctx, offerPose, targetAnchorX, targetAnchorY, OFFER_RIGHT_SCALE, breatheY, occAlpha, w, h);
     }
 
     beginStarBatch();
@@ -2636,6 +2699,7 @@ export function renderAct4StardustOffering(ctx, state) {
       eyeGlow: 1.0,
       flareAlpha: 1.0,
       drawOcclusion: true,
+      occlusionAlpha: 0.62,
       ambientAura: 1.0,
     });
 
@@ -2687,6 +2751,7 @@ export function renderAct4StardustOffering(ctx, state) {
       eyeGlow: 1.0,
       flareAlpha: 1.0,
       drawOcclusion: true,
+      occlusionAlpha: 0.62,
       ambientAura: 1.0,
     });
 
