@@ -19,7 +19,8 @@ import {
   buildCorridorCamera,
   evalCometHeadPhase,
   evalOrbitRingPoint3D,
-  evalUnifiedRibbonSpine3D,
+  evalOrbitRingTangent3D,
+  evalUnifiedGuideSpine3D,
   renderCorridorEnvironment,
   renderGuideStar3D,
   renderSwarmCorridor3D,
@@ -33,50 +34,25 @@ const STATION_3 = { x: 0.76, y: 0.0, z: 11.40, scale: 1.06, rotY: -0.06 };
 const STATION_4 = { x: 0.0, y: 0.06, z: 16.20, scale: 1.04, rotY: 0.0 };
 const HALL_END_Z = 20.60;
 
-const GUIDE_TMP_SPINE = new Float32Array(3);
+// 站 1 椭圆前弧起止角：从左后侧 (0.88π) 顺势掠过正前方加速至右前 (1.84π)，以精确 C¹ 切线速度飞离轨道
+const ORBIT_START_ANG = Math.PI * 0.88;
+const ORBIT_END_ANG = Math.PI * 1.84;
 
 /**
- * 领航 ✦ 平滑贴合粒子彗星主轴（零折返、零顿挫）：
- *   - 起飞前 42% 顺滑消解起跳偏移，中段 100% 锁死在粒子彗星最前端领跑
- *   - 降落后 42% 以零斜率 smoothstep 柔美脱离彗首、轻盈悬停至目标星位
+ * V11 单轨 3D Hermite 飞行主轴构建器（领航十字星 ✦ 与 24,000 粒子彗星 100% 共享同一根 3D 轨道）：
+ *   - 飞行 1→2 严格继承站 1 椭圆轨道在 6.10s 离轨瞬间的真实切线方向，彻底消除折角跳变
+ *   - 每段航程末段 [0.58..1.0] 围绕目标人像中心做半圈收束绕凝甩尾，再轻盈滑出落定星位
  */
-function evalSmoothGuidePos3D(out3, s, starStart, starEnd, stA, stB, flightProfile) {
-  const pA = { x: stA.x, y: stA.y + 0.05, z: stA.z };
-  const pB = { x: stB.x, y: stB.y + 0.05, z: stB.z };
-  evalUnifiedRibbonSpine3D(GUIDE_TMP_SPINE, s, pA, pB, flightProfile);
-  const wStart = 1 - smoothstep(0.0, 0.42, s);
-  const wEnd = smoothstep(0.58, 1.0, s);
-  out3[0] = GUIDE_TMP_SPINE[0] + (starStart.x - pA.x) * wStart + (starEnd.x - pB.x) * wEnd;
-  out3[1] = GUIDE_TMP_SPINE[1] + (starStart.y - pA.y) * wStart + (starEnd.y - pB.y) * wEnd;
-  out3[2] = GUIDE_TMP_SPINE[2] + (starStart.z - pA.z) * wStart + (starEnd.z - pB.z) * wEnd;
-  return out3;
-}
-
-/**
- * 全程唯一的 3D 领航十字星 ✦ 轨迹（0.00s – 29.74s，丝滑带惯性、灵动悬停、螺旋收束）：
- *   - 站 1 (`0.00–6.10s`): 从左侧入场沿正前方弧段巡航蓄势（无末尾刹停顿挫），带着速度顺势飞出轨道
- *   - 飞行 1→2 (`6.10–8.45s`): 沿大弧线彗星主轴领跑，丝滑落入站 2 指尖上方
- *   - 站 2 (`8.45–10.75s`): 灵动 3D 8 字微幅悬浮呼应指尖，10.00s 绽放天球虚线环与星芒
- *   - 飞行 2→3 (`10.75–12.85s`): 沿斜向彗星主轴领跑，平滑坠落站 3 蹲姿指尖下方
- *   - 站 3 (`12.85–16.00s`): 低空柔波悬停，15.10/15.55s 军鼓触发暖金爆闪
- *   - 飞行 3→4 (`16.00–19.70s`): 16s 摇滚顺势扬起，舒展大弧领跑至展厅尽头站 4
- *   - 站 4 (`19.70–29.40s`): 轻柔 3D 轨道伴飞于坐姿回眸旁，27.07s 起优雅螺旋卷入中心翠绿示波奇点
- */
-function buildAct1GuideStar(t, beat, ring1, posePoint, poseSquat) {
-  const pulse = beat?.pulse || 0;
-  const ringPt = new Float32Array(3);
-  const pos3 = new Float32Array(3);
-  const tail3 = new Float32Array(3);
-
-  // 站 1 椭圆前弧起止角：从左侧 (1.04π) 沿正前方巡航加速至右前 (1.84π)，带着初速度直接起飞
-  const ORBIT_START_ANG = Math.PI * 1.04;
-  const ORBIT_END_ANG = Math.PI * 1.84;
+function buildAct1FlightSpecs(ring1, posePoint, poseSquat) {
+  const pt = new Float32Array(3);
+  const tan = new Float32Array(3);
   const ring1Depart = {
     ...ring1,
     tiltX: 0.14 + Math.sin(6.10 * 0.4) * 0.03,
   };
-  evalOrbitRingPoint3D(ringPt, ring1Depart, ORBIT_END_ANG);
-  const star1Depart = { x: ringPt[0], y: ringPt[1], z: ringPt[2] };
+  evalOrbitRingPoint3D(pt, ring1Depart, ORBIT_END_ANG);
+  evalOrbitRingTangent3D(tan, ring1Depart, ORBIT_END_ANG);
+  const star1Depart = { x: pt[0], y: pt[1], z: pt[2] };
 
   // 站 2 指尖正上方世界坐标
   const ft = posePoint?.features?.fingerTip;
@@ -105,40 +81,119 @@ function buildAct1GuideStar(t, beat, ring1, posePoint, poseSquat) {
   // 站 4 尽头伴飞星位
   const star4Pos = { x: 0.62, y: -0.52, z: STATION_4.z - 0.36 };
 
+  // 1→2 离轨切线继承：保持轨道切向惯性并柔和导入走廊纵深
+  const t12Start = {
+    x: tan[0] * 1.45 - 0.35,
+    y: tan[1] * 1.25 - 0.38,
+    z: Math.max(2.6, tan[2] * 1.35 + 3.4),
+  };
+
+  return {
+    star1Depart,
+    star2Pos,
+    star3Pos,
+    star4Pos,
+    flight12: {
+      p0: star1Depart,
+      p1: star2Pos,
+      t0: t12Start,
+      t1: { x: -0.95, y: -0.32, z: 2.35 },
+      arcX: 0.34,
+      arcY: -0.32,
+      swirlCenter: { x: STATION_2.x, y: STATION_2.y - 0.08, z: STATION_2.z },
+      swirlR: 0.56,
+      swirlDir: -1,
+    },
+    flight23: {
+      p0: star2Pos,
+      p1: star3Pos,
+      t0: { x: 2.15, y: 0.18, z: 3.45 },
+      t1: { x: 0.82, y: 1.12, z: 2.05 },
+      arcX: 0.44,
+      arcY: -0.24,
+      swirlCenter: { x: STATION_3.x, y: STATION_3.y + 0.12, z: STATION_3.z },
+      swirlR: 0.52,
+      swirlDir: 1,
+    },
+    flight34: {
+      p0: star3Pos,
+      p1: star4Pos,
+      t0: { x: -1.75, y: -1.35, z: 4.65 },
+      t1: { x: 0.48, y: -0.26, z: 2.75 },
+      arcX: -0.56,
+      arcY: -0.36,
+      swirlCenter: { x: STATION_4.x, y: STATION_4.y - 0.08, z: STATION_4.z },
+      swirlR: 0.62,
+      swirlDir: -1,
+    },
+  };
+}
+
+/**
+ * V11 全程唯一的 3D 领航十字星 ✦ 轨迹（0.00s – 29.74s，C¹ 离轨、单轨鞭甩、阻尼回弹、起跳蓄力）：
+ *   - 站 1 (`0.00–6.10s`): 0.08s 提前点亮并自带 14 颗轨道尾屑，绕行加速牵引粒子凝结
+ *   - 飞行 1→2/2→3/3→4: 与粒子束 100% 共享 `evalUnifiedGuideSpine3D`，26–30 颗密集流体尾屑
+ *   - 站 2/3/4 停驻: 进站阻尼过冲回弹 + 柔和悬停 + 起飞前 0.25s 反向微蓄力 (Anticipation)
+ *   - 站 4 末段 (`27.07–29.40s`): 优雅螺旋卷入中心翠绿示波奇点无缝交接 Scene 2
+ */
+function buildAct1GuideStar(t, beat, ring1, specs) {
+  const pulse = beat?.pulse || 0;
+  const ringPt = new Float32Array(3);
+  const pos3 = new Float32Array(3);
+  const tail3 = new Float32Array(3);
+  const { star2Pos, star3Pos, star4Pos, flight12, flight23, flight34 } = specs;
+
   if (t < 6.10) {
-    // 顺滑巡航微加速曲线：末尾不刹停，带着流动惯性自然飞离轨道
+    // 0.08s 提前亮起作为开场视觉锚点，末尾不刹停带着轨道切向速度顺势离轨
     const p = clamp(t / 6.10, 0, 1);
-    const orbitP = p * 0.68 + p * p * 0.32;
+    const orbitP = p * 0.62 + p * p * 0.38;
     const angle = lerp(ORBIT_START_ANG, ORBIT_END_ANG, orbitP);
     evalOrbitRingPoint3D(ringPt, ring1, angle);
-    const introA = smoothstep(0.65, 1.95, t);
+    const introA = smoothstep(0.08, 0.55, t);
+    const tailPoints = [];
+    for (let k = 1; k <= 14; k++) {
+      const aBack = angle - k * 0.036 * (0.65 + p * 0.55);
+      evalOrbitRingPoint3D(tail3, ring1, aBack);
+      tailPoints.push({
+        wx: tail3[0],
+        wy: tail3[1],
+        wz: tail3[2],
+        a: Math.pow(1 - k / 15, 1.35) * introA * (0.45 + p * 0.35),
+      });
+    }
     return {
       wx: ringPt[0],
       wy: ringPt[1],
       wz: ringPt[2],
-      alpha: introA * 0.95,
-      size: 14.5 + pulse * 5.0,
+      alpha: introA * 0.96,
+      size: lerp(12.5, 15.5, p) + pulse * 5.0,
       glowHex: '#D89CFF',
       coreHex: '#FFF6D8',
       accentHex: '#FFD97A',
       dashedRingAlpha: 0,
       burst: 0,
       companionSparks: 0,
-      tailPoints: null,
+      speedNorm: 0.22 + 0.42 * p,
+      tailPoints,
     };
   }
 
   if (t < 8.45) {
     const u = clamp((t - 6.10) / 2.35, 0, 1);
     const speedEnv = Math.sin(u * Math.PI);
-    const sStar = clamp(evalCometHeadPhase(u) + 0.050 * speedEnv, 0, 1);
-    evalSmoothGuidePos3D(pos3, sStar, star1Depart, star2Pos, STATION_1, STATION_2, 'overtake_left');
+    const sStar = clamp(evalCometHeadPhase(u), 0, 1);
+    evalUnifiedGuideSpine3D(pos3, sStar, flight12);
     const tailPoints = [];
-    if (speedEnv > 0.04) {
-      for (let k = 1; k <= 8; k++) {
-        const sk = clamp(sStar - k * 0.022, 0, 1);
-        evalSmoothGuidePos3D(tail3, sk, star1Depart, star2Pos, STATION_1, STATION_2, 'overtake_left');
-        tailPoints.push({ wx: tail3[0], wy: tail3[1], wz: tail3[2], a: (1 - k / 9) * speedEnv * 0.78 });
+    if (speedEnv > 0.02) {
+      for (let k = 1; k <= 26; k++) {
+        const sk = clamp(sStar - k * 0.0115, 0, 1);
+        evalUnifiedGuideSpine3D(tail3, sk, flight12);
+        tailPoints.push({
+          wx: tail3[0],
+          wy: tail3[1],
+          wz: tail3[2],
+          a: Math.pow(1 - k / 27, 1.25) * (0.35 + speedEnv * 0.65) * 0.88,
+        });
       }
     }
     const arriveRing = smoothstep(0.80, 1.0, u);
@@ -155,6 +210,7 @@ function buildAct1GuideStar(t, beat, ring1, posePoint, poseSquat) {
       dashedRingR: 32,
       burst: 0,
       companionSparks: arriveRing,
+      speedNorm: clamp(speedEnv * 1.15, 0, 1),
       tailPoints,
     };
   }
@@ -163,12 +219,15 @@ function buildAct1GuideStar(t, beat, ring1, posePoint, poseSquat) {
     const peak10 = Math.exp(-Math.pow((t - 10.00) / 0.24, 2));
     const dt2 = t - 8.45;
     const env2 = Math.sin(clamp(dt2 / 2.30, 0, 1) * Math.PI);
+    // 阻尼弹簧进站过冲回弹 + 10.50–10.75s 起跳前微反向蓄力
+    const settle2 = Math.exp(-dt2 * 5.0) * Math.sin(dt2 * 9.0);
+    const antic2 = smoothstep(10.50, 10.75, t);
     return {
-      wx: star2Pos.x + Math.sin(dt2 * 2.1) * 0.052 * env2,
-      wy: star2Pos.y + Math.sin(dt2 * 4.2) * 0.026 * env2,
-      wz: star2Pos.z + Math.cos(dt2 * 2.1 - Math.PI * 0.5) * 0.035 * env2,
+      wx: star2Pos.x + Math.sin(dt2 * 2.1) * 0.052 * env2 - settle2 * 0.075 - antic2 * 0.085,
+      wy: star2Pos.y + Math.sin(dt2 * 4.2) * 0.026 * env2 - settle2 * 0.032 - antic2 * 0.035,
+      wz: star2Pos.z + Math.cos(dt2 * 2.1 - Math.PI * 0.5) * 0.035 * env2 + settle2 * 0.045 - antic2 * 0.06,
       alpha: 1.0,
-      size: 20.0 + pulse * 8.5,
+      size: 20.0 + pulse * 8.5 + antic2 * 2.5,
       glowHex: '#9C6CFF',
       coreHex: '#F0E2FF',
       accentHex: '#FFE08A',
@@ -176,6 +235,7 @@ function buildAct1GuideStar(t, beat, ring1, posePoint, poseSquat) {
       dashedRingR: 32,
       burst: peak10,
       companionSparks: 1.0,
+      speedNorm: antic2 * 0.35,
       tailPoints: null,
     };
   }
@@ -183,14 +243,19 @@ function buildAct1GuideStar(t, beat, ring1, posePoint, poseSquat) {
   if (t < 12.85) {
     const u = clamp((t - 10.75) / 2.10, 0, 1);
     const speedEnv = Math.sin(u * Math.PI);
-    const sStar = clamp(evalCometHeadPhase(u) + 0.050 * speedEnv, 0, 1);
-    evalSmoothGuidePos3D(pos3, sStar, star2Pos, star3Pos, STATION_2, STATION_3, 'sweep_right');
+    const sStar = clamp(evalCometHeadPhase(u), 0, 1);
+    evalUnifiedGuideSpine3D(pos3, sStar, flight23);
     const tailPoints = [];
-    if (speedEnv > 0.04) {
-      for (let k = 1; k <= 8; k++) {
-        const sk = clamp(sStar - k * 0.022, 0, 1);
-        evalSmoothGuidePos3D(tail3, sk, star2Pos, star3Pos, STATION_2, STATION_3, 'sweep_right');
-        tailPoints.push({ wx: tail3[0], wy: tail3[1], wz: tail3[2], a: (1 - k / 9) * speedEnv * 0.78 });
+    if (speedEnv > 0.02) {
+      for (let k = 1; k <= 26; k++) {
+        const sk = clamp(sStar - k * 0.0115, 0, 1);
+        evalUnifiedGuideSpine3D(tail3, sk, flight23);
+        tailPoints.push({
+          wx: tail3[0],
+          wy: tail3[1],
+          wz: tail3[2],
+          a: Math.pow(1 - k / 27, 1.25) * (0.35 + speedEnv * 0.65) * 0.88,
+        });
       }
     }
     const arriveFloor = smoothstep(0.78, 1.0, u);
@@ -206,6 +271,7 @@ function buildAct1GuideStar(t, beat, ring1, posePoint, poseSquat) {
       dashedRingAlpha: 0,
       burst: 0,
       companionSparks: arriveFloor * 0.85,
+      speedNorm: clamp(speedEnv * 1.15, 0, 1),
       tailPoints,
     };
   }
@@ -216,18 +282,21 @@ function buildAct1GuideStar(t, beat, ring1, posePoint, poseSquat) {
     const burst = snare151 * 0.85 + snare155 * 1.15;
     const dt3 = t - 12.85;
     const env3 = Math.sin(clamp(dt3 / 3.15, 0, 1) * Math.PI);
+    const settle3 = Math.exp(-dt3 * 5.2) * Math.sin(dt3 * 9.5);
+    const antic3 = smoothstep(15.72, 16.00, t);
     return {
-      wx: star3Pos.x + Math.sin(dt3 * 1.7) * 0.044 * env3,
-      wy: star3Pos.y + Math.sin(dt3 * 3.4) * 0.024 * env3,
-      wz: star3Pos.z + Math.sin(dt3 * 1.3) * 0.028 * env3,
+      wx: star3Pos.x + Math.sin(dt3 * 1.7) * 0.044 * env3 + settle3 * 0.065 + antic3 * 0.08,
+      wy: star3Pos.y + Math.sin(dt3 * 3.4) * 0.024 * env3 + settle3 * 0.042 + antic3 * 0.055,
+      wz: star3Pos.z + Math.sin(dt3 * 1.3) * 0.028 * env3 + settle3 * 0.038 - antic3 * 0.07,
       alpha: 1.0,
-      size: 15.0 + pulse * 6.0,
+      size: 15.0 + pulse * 6.0 + antic3 * 3.0,
       glowHex: PALETTE.eyeGold,
       coreHex: '#FFF4D4',
       accentHex: '#FFE28A',
       dashedRingAlpha: 0,
       burst,
       companionSparks: 0.85,
+      speedNorm: antic3 * 0.42,
       tailPoints: null,
     };
   }
@@ -235,14 +304,19 @@ function buildAct1GuideStar(t, beat, ring1, posePoint, poseSquat) {
   if (t < 19.70) {
     const u = clamp((t - 16.00) / 3.70, 0, 1);
     const speedEnv = Math.sin(u * Math.PI);
-    const sStar = clamp(evalCometHeadPhase(u) + 0.052 * speedEnv, 0, 1);
-    evalSmoothGuidePos3D(pos3, sStar, star3Pos, star4Pos, STATION_3, STATION_4, 'tunnel_sprint');
+    const sStar = clamp(evalCometHeadPhase(u), 0, 1);
+    evalUnifiedGuideSpine3D(pos3, sStar, flight34);
     const tailPoints = [];
-    if (speedEnv > 0.04) {
-      for (let k = 1; k <= 10; k++) {
-        const sk = clamp(sStar - k * 0.018, 0, 1);
-        evalSmoothGuidePos3D(tail3, sk, star3Pos, star4Pos, STATION_3, STATION_4, 'tunnel_sprint');
-        tailPoints.push({ wx: tail3[0], wy: tail3[1], wz: tail3[2], a: (1 - k / 11) * speedEnv * 0.82 });
+    if (speedEnv > 0.02) {
+      for (let k = 1; k <= 30; k++) {
+        const sk = clamp(sStar - k * 0.0105, 0, 1);
+        evalUnifiedGuideSpine3D(tail3, sk, flight34);
+        tailPoints.push({
+          wx: tail3[0],
+          wy: tail3[1],
+          wz: tail3[2],
+          a: Math.pow(1 - k / 31, 1.2) * (0.35 + speedEnv * 0.65) * 0.90,
+        });
       }
     }
     return {
@@ -257,17 +331,19 @@ function buildAct1GuideStar(t, beat, ring1, posePoint, poseSquat) {
       dashedRingAlpha: 0,
       burst: Math.exp(-Math.pow((t - 16.05) / 0.25, 2)) * 0.9,
       companionSparks: 0,
+      speedNorm: clamp(speedEnv * 1.25, 0, 1),
       tailPoints,
     };
   }
 
-  // 站 4 (`19.70–29.74s`): 柔和 3D 漂浮伴飞 -> 27.07s 起优雅螺旋旋入中心翠绿示波奇点
+  // 站 4 (`19.70–29.74s`): 阻尼进站落定 + 柔和 3D 漂浮伴飞 -> 27.07s 起优雅螺旋旋入中心翠绿示波奇点
   const dt4 = t - 19.70;
   const pinchP = easeInOutCubic(clamp((t - 27.07) / 1.95, 0, 1));
   const driftEnv = smoothstep(19.70, 20.65, t) * (1 - pinchP);
-  const holdX = star4Pos.x + Math.sin(dt4 * 0.92) * 0.16 * driftEnv;
-  const holdY = star4Pos.y + Math.sin(dt4 * 1.45) * 0.11 * driftEnv;
-  const holdZ = star4Pos.z + Math.sin(dt4 * 0.72) * 0.10 * driftEnv;
+  const settle4 = Math.exp(-dt4 * 4.5) * Math.sin(dt4 * 8.2);
+  const holdX = star4Pos.x + Math.sin(dt4 * 0.92) * 0.16 * driftEnv + settle4 * 0.055;
+  const holdY = star4Pos.y + Math.sin(dt4 * 1.45) * 0.11 * driftEnv - settle4 * 0.032;
+  const holdZ = star4Pos.z + Math.sin(dt4 * 0.72) * 0.10 * driftEnv + settle4 * 0.04;
 
   // 27.07s 起沿柔和螺旋线旋入中心奇点 (0, 0.06, STATION_4.z)，告别僵硬直线拉扯
   const dx0 = holdX;
@@ -293,12 +369,15 @@ function buildAct1GuideStar(t, beat, ring1, posePoint, poseSquat) {
     dashedRingAlpha: 0,
     burst: 0,
     companionSparks: 0,
+    speedNorm: pinchP * 0.45,
     tailPoints: null,
   };
 }
 
 /**
- * 连续一镜到底 3D 走廊摄像机轨迹（纯函数 f(t)，0.00s – 29.74s 全程零跳变！）
+ * V11 连续一镜到底 3D 走廊摄像机轨迹（纯函数 f(t)，0.00s – 29.74s 全程零跳变）：
+ *   - 飞行段叠加电影级压弯侧倾 (Banking Roll) 与 16s 拉弓收焦 -> 宽广释放 (Whip-FOV)
+ *   - 驻留段带极克制低频呼吸微晃，27.07s–27.60s 严格回正至 roll=0 交接 Scene 2
  */
 function evalCorridorCamera(t) {
   let x = 0;
@@ -306,6 +385,10 @@ function evalCorridorCamera(t) {
   let z = 0;
   let yaw = 0;
   let pitch = 0;
+  let focal = 1040;
+  // 极克制低频空气感呼吸侧倾，27.6s 前完全归零
+  const calmEnv = smoothstep(0.2, 1.5, t) * (1 - smoothstep(26.8, 27.6, t));
+  let roll = Math.sin(t * 0.62) * 0.0022 * calmEnv;
 
   if (t < 6.00) {
     // 站 1 驻留：开场低机位仰望靴影 -> 平滑抬升至全身视平线并柔和围绕站 1 中心 (0, 3.0) 做真实 3D 轨道视差！
@@ -317,13 +400,16 @@ function evalCorridorCamera(t) {
     yaw = -Math.atan2(x, Math.max(1.5, STATION_1.z - z));
     pitch = lerp(-0.055, 0.0, liftP);
   } else if (t < 8.45) {
-    // 飞行 1 -> 2：摄像机稳步前推至站 2 前景 (z: 0.42 -> 4.55)，控制室内前进节奏
-    const p12 = easeInOutCubic(clamp((t - 6.00) / 2.45, 0, 1));
+    // 飞行 1 -> 2：摄像机稳步前推至站 2 前景 (z: 0.42 -> 4.55)，叠加柔和右倾压弯
+    const u12 = clamp((t - 6.00) / 2.45, 0, 1);
+    const p12 = easeInOutCubic(u12);
     x = lerp(0.0, -0.14, p12);
     y = 0.05;
     z = lerp(0.42, 4.55, p12);
     yaw = lerp(0.0, 0.020, p12);
     pitch = -0.008 * p12;
+    roll += Math.sin(u12 * Math.PI) * 0.030;
+    focal = lerp(1040, 1004, Math.sin(u12 * Math.PI));
   } else if (t < 10.75) {
     // 站 2 驻留：平滑微推左侧指星雕塑，展现 3D 发丝与星饰视差
     const p2 = clamp((t - 8.45) / 2.30, 0, 1);
@@ -333,23 +419,28 @@ function evalCorridorCamera(t) {
     yaw = lerp(0.020, -0.015, p2);
     pitch = -0.01;
   } else if (t < 12.85) {
-    // 飞行 2 -> 3：镜头平滑前推 (z: 4.90 -> 8.70) 并摆向右侧，跟随彗星丝带横扫
-    const p23 = easeInOutCubic(clamp((t - 10.75) / 2.10, 0, 1));
+    // 飞行 2 -> 3：镜头平滑前推 (z: 4.90 -> 8.70) 并摆向右侧，叠加左倾压弯跟随彗星横扫
+    const u23 = clamp((t - 10.75) / 2.10, 0, 1);
+    const p23 = easeInOutCubic(u23);
     x = lerp(-0.05, 0.14, p23);
     y = lerp(0.05, 0.22, p23);
     z = lerp(4.90, 8.70, p23);
     yaw = lerp(-0.015, 0.020, p23);
     pitch = lerp(-0.01, 0.028, p23);
+    roll -= Math.sin(u23 * Math.PI) * 0.036;
+    focal = lerp(1040, 998, Math.sin(u23 * Math.PI));
   } else if (t < 16.00) {
-    // 站 3 驻留：压低机位贴近蹲姿视平线，柔和推近她与地面落星
+    // 站 3 驻留：压低机位贴近蹲姿视平线，15.10–16.00s 双军鼓轻微收焦拉弓蓄力
     const p3 = clamp((t - 12.85) / 3.15, 0, 1);
     x = lerp(0.14, 0.06, easeInOutCubic(p3));
     y = lerp(0.22, 0.30, easeOutCubic(p3));
     z = lerp(8.70, 9.10, easeOutCubic(p3));
     yaw = lerp(0.020, -0.012, p3);
     pitch = lerp(0.028, 0.036, p3);
+    const bowP = smoothstep(15.05, 16.00, t);
+    focal = lerp(1040, 1082, bowP);
   } else if (t < 19.70) {
-    // 飞行 3 -> 4 (16.00s–19.70s)：推至展厅尽头站 4 前景 (z: 9.10 -> 13.95)，追随前方奔涌的 3D 彗星丝带
+    // 飞行 3 -> 4 (16.00s–19.70s)：16.00s 瞬时宽焦释放 (Whip-FOV 1082 -> 928 -> 1040) + 明显右倾冲刺压弯
     const u34 = clamp((t - 16.00) / 3.70, 0, 1);
     const p34 = easeInOutCubic(u34);
     const p34Z = easeInOutCubic(Math.pow(u34, 1.08));
@@ -358,6 +449,10 @@ function evalCorridorCamera(t) {
     z = lerp(9.10, 13.95, p34Z);
     yaw = lerp(-0.012, -Math.atan2(-0.22, STATION_4.z - 13.95), p34);
     pitch = lerp(0.036, -0.01, p34);
+    roll += Math.sin(u34 * Math.PI) * 0.048;
+    const releaseIn = smoothstep(0.0, 0.20, u34);
+    const settleBack = smoothstep(0.32, 0.92, u34);
+    focal = lerp(lerp(1082, 928, releaseIn), 1040, settleBack);
   } else {
     // 站 4 驻留 + 示波器磁箍：展厅尽头以 stardust_chair 为中心做克制 3D 环绕推进 -> 27.07s 回正奇点
     const isPinch = t >= 27.07;
@@ -380,7 +475,7 @@ function evalCorridorCamera(t) {
     }
   }
 
-  return buildCorridorCamera(x, y, z, yaw, pitch, 1040);
+  return buildCorridorCamera(x, y, z, yaw, pitch, focal, roll);
 }
 
 /**
@@ -406,7 +501,26 @@ function buildParticleShockWaves(t, hitTimes, { cx = 0, cy = 0, duration = 0.54,
 }
 
 /**
- * 纯黑深空底色（#04040A，末段 28.0s–29.74s 平滑过渡至 Scene 2 示波器底色 #060B0A）
+ * V11 两侧霓虹跑道重拍纵深扫光波（沿走廊 Z 轴由近向远推进，将音乐重拍转化为空间纵深感）
+ */
+function buildRunwayBeatWaves(t, camZ, hitTimes, { duration = 0.95, speed = 15.5 } = {}) {
+  const waves = [];
+  for (let i = 0; i < hitTimes.length; i++) {
+    const dt = t - hitTimes[i];
+    if (dt >= 0 && dt <= duration) {
+      const p = dt / duration;
+      waves.push({
+        z: camZ + 0.8 + dt * speed,
+        amp: (1 - p) * (1 - p) * 0.52,
+      });
+    }
+  }
+  return waves.length ? waves : null;
+}
+
+/**
+ * V11 深空暗室柔雾底色（克制深靛蓝紫中心渐变 #0B091D -> #050510 -> #020207，
+ * 末段 28.0s–29.74s 平滑过渡至 Scene 2 示波器纯底色 #060B0A）
  */
 function drawVoidBackdrop(ctx, w, h, t) {
   if (t >= 28.0) {
@@ -415,9 +529,15 @@ function drawVoidBackdrop(ctx, w, h, t) {
     const g = Math.round(lerp(4, 11, p));
     const b = Math.round(lerp(10, 10, p));
     ctx.fillStyle = `rgb(${r},${g},${b})`;
-  } else {
-    ctx.fillStyle = '#04040A';
+    ctx.fillRect(0, 0, w, h);
+    return;
   }
+
+  const grad = ctx.createRadialGradient(w * 0.5, h * 0.44, 0, w * 0.5, h * 0.50, Math.max(w, h) * 0.72);
+  grad.addColorStop(0.0, '#0B091D');
+  grad.addColorStop(0.52, '#050510');
+  grad.addColorStop(1.0, '#020207');
+  ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
 }
 
@@ -607,38 +727,11 @@ export function renderAct1SiliconGenesis(ctx, state) {
   };
   const orbitRings = ring1.alpha > 0.005 ? [ring1] : null;
 
-  // 宽敞暗室两侧双色霓虹虚线灯条（洋红 #E84BFF + 暖金 #F5C04A，无端墙横边）：
-  // 首镜完全关闭 -> 5.75s–8.00s 沿纵深从近到远逐节依次点亮至尽头完整末段 -> 27.25s 渐熄
-  const runwayAlpha =
-    smoothstep(5.72, 5.86, t) * (1 - smoothstep(27.25, 28.55, t)) * 0.72;
-  const neonRunway =
-    runwayAlpha > 0.005
-      ? {
-          alpha: runwayAlpha,
-          igniteZ: lerp(2.2, HALL_END_Z + 1.2, clamp((t - 5.75) / 2.25, 0, 1)),
-          halfW: 2.85,
-          floorY: 1.08,
-          zMax: HALL_END_Z,
-          endWall: false,
-          colA: '#E84BFF',
-          coreA: '#FFD6FF',
-          colB: '#F5C04A',
-          coreB: '#FFF4D0',
-          pulseBoost: beat.pulse || 0,
-          sprintStretch: smoothstep(16.00, 17.20, t) * (1 - smoothstep(18.80, 19.80, t)),
-        }
-      : null;
+  // V11 先行构建单轨 3D 主轴与领航十字星 ✦（供走廊跑道近星点亮、地面柔焦倒影与粒子引力牵引共享）
+  const flightSpecs = buildAct1FlightSpecs(ring1, posePoint, poseSquat);
+  const guideStar = buildAct1GuideStar(t, beat, ring1, flightSpecs);
 
-  const ambientFade = t < 27.6 ? smoothstep(0.15, 1.2, t) * 0.82 : 0.82 * (1 - smoothstep(27.6, 28.8, t));
-  renderCorridorEnvironment(ctx, w, h, t, cam, prevCam, {
-    floorAlpha,
-    ambientAlpha: ambientFade,
-    ambientTravel,
-    orbitRings,
-    neonRunway,
-  });
-
-  // 3. 根据时间确定唯一 24,000 粒子团当前所在的「站位 / 3D 飞行区间」与 V7.3 四站色彩剧本
+  // 3. 根据时间确定唯一 24,000 粒子团当前所在的「站位 / 3D 飞行区间」与 V11 光学参数
   let poseA = p1;
   let poseB = p1;
   let stA = STATION_1;
@@ -648,6 +741,10 @@ export function renderAct1SiliconGenesis(ctx, state) {
   let flightU = 0;
   let flightRate = 0;
   let flightProfile = 'overtake_left';
+  let activeGuideSpec = null;
+  let rimLift = 0.04;
+  let backlightColor = '#3A2868';
+  let subjectReflectColor = '#D8B46C';
   let entryGather = 1.0;
   let entryGatherRate = 0;
   let shockWaves = null;
@@ -669,13 +766,16 @@ export function renderAct1SiliconGenesis(ctx, state) {
     poseGradeA = 'gold_violet';
     poseGradeB = 'gold_violet';
     flightU = 0;
+    rimLift = 0.04;
+    backlightColor = '#3A2868';
+    subjectReflectColor = '#D8B46C';
     const gDur = 2.45;
     entryGather = clamp((t - 0.15) / gDur, 0, 1);
     entryGatherRate = entryGather < 1 ? 1 / gDur : 0;
     swarmAlpha = smoothstep(0.12, 0.45, t);
     shockWaves = buildParticleShockWaves(t, [1.25, 4.00], { cx: 0, cy: 0.25, duration: 0.56, amp: 0.036 });
   } else if (t < 8.45) {
-    // 飞行 1 -> 2：金 65%->15% / 皇家紫 35%->85%，由站 1 ('gold_violet') 飞向站 2 ('royal_violet')
+    // 飞行 1 -> 2：金 65%->15% / 皇家紫 35%->85%，沿单轨 Hermite 主轴由站 1 飞向站 2
     const dur = 2.35;
     poseA = p1;
     poseB = p2;
@@ -686,8 +786,12 @@ export function renderAct1SiliconGenesis(ctx, state) {
     flightU = clamp((t - 6.10) / dur, 0, 1);
     flightRate = 1 / dur;
     flightProfile = 'overtake_left';
+    activeGuideSpec = flightSpecs.flight12;
+    rimLift = lerp(0.04, 0.14, flightU);
+    backlightColor = '#4A38A8';
+    subjectReflectColor = '#A478FF';
   } else if (t < 10.75) {
-    // 站 2 驻留：皇家紫晶主导 + 极微金星饰 ('royal_violet')，异色双瞳首次炽烈点亮！
+    // 站 2 驻留：皇家紫晶主导 + 极微金星饰 ('royal_violet')，外缘 rimLift 防暗部沉底
     poseA = p2;
     poseB = p2;
     stA = STATION_2;
@@ -695,10 +799,13 @@ export function renderAct1SiliconGenesis(ctx, state) {
     poseGradeA = 'royal_violet';
     poseGradeB = 'royal_violet';
     flightU = 1;
+    rimLift = 0.14;
+    backlightColor = '#4A38A8';
+    subjectReflectColor = '#9C6CFF';
     eyeGlowBoost = 1.12 + Math.exp(-Math.pow((t - 10.00) / 0.24, 2)) * 0.42;
     shockWaves = buildParticleShockWaves(t, [10.00], { cx: -0.45, cy: -0.78, duration: 0.55, amp: 0.044 });
   } else if (t < 12.85) {
-    // 飞行 2 -> 3：皇家紫 80%->25% / 紫蓝 20%->65% / 微金 0%->10%，飞向原生提取色站 3 ('original')
+    // 飞行 2 -> 3：沿单轨 Hermite 主轴横扫走廊落入站 3
     const dur = 2.10;
     poseA = p2;
     poseB = p3;
@@ -709,8 +816,12 @@ export function renderAct1SiliconGenesis(ctx, state) {
     flightU = clamp((t - 10.75) / dur, 0, 1);
     flightRate = 1 / dur;
     flightProfile = 'sweep_right';
+    activeGuideSpec = flightSpecs.flight23;
+    rimLift = lerp(0.14, 0.06, flightU);
+    backlightColor = '#344296';
+    subjectReflectColor = '#8E9BFF';
   } else if (t < 16.00) {
-    // 站 3 驻留：原生提取冷星尘原色 ('original')，与暖金地面落星形成优雅冷暖对比！
+    // 站 3 驻留：原生提取冷星尘原色 ('original')，与暖金地面落星形成优雅冷暖对比
     poseA = p3;
     poseB = p3;
     stA = STATION_3;
@@ -718,9 +829,12 @@ export function renderAct1SiliconGenesis(ctx, state) {
     poseGradeA = 'original';
     poseGradeB = 'original';
     flightU = 1;
+    rimLift = 0.06;
+    backlightColor = '#344296';
+    subjectReflectColor = '#8E9BFF';
     shockWaves = buildParticleShockWaves(t, [15.10, 15.55], { cx: -0.55, cy: 0.78, duration: 0.44, amp: 0.052 });
   } else if (t < 19.70) {
-    // 飞行 3 -> 4 (16.00s–19.70s，3.70s)：70% 电光紫蓝 + 20% 宇宙紫 + 10% 香槟微金 3D 斜向彗星丝带，舒展飞行并缓和凝结成原生站 4！
+    // 飞行 3 -> 4 (16.00s–19.70s，3.70s)：沿单轨 Hermite 大弧冲刺奔涌并绕凝成站 4
     const dur = 3.70;
     poseA = p3;
     poseB = p4;
@@ -731,6 +845,10 @@ export function renderAct1SiliconGenesis(ctx, state) {
     flightU = clamp((t - 16.00) / dur, 0, 1);
     flightRate = 1 / dur;
     flightProfile = 'tunnel_sprint';
+    activeGuideSpec = flightSpecs.flight34;
+    rimLift = lerp(0.06, 0.18, flightU);
+    backlightColor = '#344296';
+    subjectReflectColor = '#8E9BFF';
     swarmAlpha = 1.0;
   } else {
     // 站 4 驻留：100% 还原原生空灵蓝紫银星尘 + 精致微金星饰 ('original') -> 27.07s 示波器磁箍交接 Scene 2！
@@ -741,6 +859,8 @@ export function renderAct1SiliconGenesis(ctx, state) {
     poseGradeA = 'original';
     poseGradeB = 'original';
     flightU = 1;
+    backlightColor = '#344296';
+    subjectReflectColor = '#7C98FF';
 
     const isPinch = t >= 27.07;
     if (isPinch) {
@@ -752,13 +872,69 @@ export function renderAct1SiliconGenesis(ctx, state) {
       horizCollapse = smoothstep(29.36, 29.72, t);
       eyeGlowBoost = 1 - beamColorMix * 0.9;
       flareDensity = lerp(1.0, 0.25, horizCollapse);
+      rimLift = 0.18 * (1 - pinchAmount);
     } else {
       const holdP = clamp((t - 19.70) / 7.37, 0, 1);
       emberLift = smoothstep(19.70, 20.80, t) * (0.38 + holdP * 0.34);
       flareDensity = lerp(1.05, 1.15, smoothstep(19.70, 20.50, t));
+      rimLift = 0.18;
       shockWaves = buildParticleShockWaves(t, [21.55, 23.38, 25.25, 26.62], { cx: 0, cy: 0, duration: 0.56, amp: 0.044 });
     }
   }
+
+  // 宽敞暗室两侧双色霓虹虚线灯条（近星激活 + 重拍纵深扫光 + 立柱肋光 + 湿润地面倒影）：
+  // 首镜完全关闭 -> 5.75s–8.00s 沿纵深从近到远逐节依次点亮至尽头完整末段 -> 27.25s 渐熄
+  const runwayAlpha =
+    smoothstep(5.72, 5.86, t) * (1 - smoothstep(27.25, 28.55, t)) * 0.72;
+  const beatWaveZs = buildRunwayBeatWaves(t, cam.z, [4.00, 10.00, 15.10, 15.55, 16.00]);
+  const neonRunway =
+    runwayAlpha > 0.005
+      ? {
+          alpha: runwayAlpha,
+          igniteZ: lerp(2.2, HALL_END_Z + 1.2, clamp((t - 5.75) / 2.25, 0, 1)),
+          halfW: 2.85,
+          floorY: 1.08,
+          zMax: HALL_END_Z,
+          endWall: false,
+          colA: '#E84BFF',
+          coreA: '#FFD6FF',
+          colB: '#F5C04A',
+          coreB: '#FFF4D0',
+          pulseBoost: beat.pulse || 0,
+          sprintStretch: smoothstep(16.00, 17.20, t) * (1 - smoothstep(18.80, 19.80, t)),
+          guideZ: guideStar.wz,
+          beatWaveZs,
+          ribAlpha: 0.16,
+        }
+      : null;
+
+  // V11 暗室湿润地面柔焦反光 + 前景极近景焦外微尘层
+  const floorReflectAlpha = smoothstep(0.6, 2.0, t) * (1 - smoothstep(27.2, 28.4, t));
+  const floorReflect =
+    floorReflectAlpha > 0.01
+      ? {
+          alpha: floorReflectAlpha,
+          floorY: 1.08,
+          guide: guideStar,
+          subject: {
+            x: lerp(stA.x, stB.x, flightU),
+            z: lerp(stA.z, stB.z, flightU),
+            color: subjectReflectColor,
+          },
+        }
+      : null;
+  const fgBokehAlpha = smoothstep(0.4, 1.8, t) * (1 - smoothstep(27.2, 28.4, t));
+
+  const ambientFade = t < 27.6 ? smoothstep(0.15, 1.2, t) * 0.82 : 0.82 * (1 - smoothstep(27.6, 28.8, t));
+  renderCorridorEnvironment(ctx, w, h, t, cam, prevCam, {
+    floorAlpha,
+    ambientAlpha: ambientFade,
+    ambientTravel,
+    orbitRings,
+    neonRunway,
+    floorReflect,
+    fgBokehAlpha,
+  });
 
   const swarmRes = renderSwarmCorridor3D(ctx, poseA, poseB, w, h, t, cam, prevCam, {
     stationA: stA,
@@ -767,6 +943,10 @@ export function renderAct1SiliconGenesis(ctx, state) {
     poseGradeB,
     flightU,
     flightProfile,
+    guideSpec: activeGuideSpec,
+    guidePos: guideStar,
+    rimLift,
+    backlightColor,
     entryGather,
     emberLift,
     shockWaves,
@@ -781,8 +961,7 @@ export function renderAct1SiliconGenesis(ctx, state) {
     beat,
   });
 
-  // 全程唯一 3D 领航十字星 ✦（首镜替代轨道亮点 -> 三段飞行中领航在粒子路径前方 -> 驻留各站呼应动作）
-  const guideStar = buildAct1GuideStar(t, beat, ring1, posePoint, poseSquat);
+  // 全程唯一 3D 领航十字星 ✦（紧贴粒子最前端渲染）
   renderGuideStar3D(ctx, w, h, t, cam, guideStar);
 
   // 站 4 末段示波器电子束与翠绿奇点
