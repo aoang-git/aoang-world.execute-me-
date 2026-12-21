@@ -434,9 +434,9 @@ export function drawSpatialLyricAndMicroprint(ctx, state) {
 
   // Act VIII 终局主歌词已融入中心终端退格演出，底部仅作轻柔余韵
   const hasCn = shownCn.length > 0;
-  const baseY = hasCn ? h - 102 : h - 88;
-  const cnY = baseY + 26;
-  const filamentOffsetY = hasCn ? 41 : 22;
+  const baseY = hasCn ? h - 104 : h - 88;
+  const cnY = baseY + 27;
+  const filamentOffsetY = hasCn ? 43 : 22;
   const floatY = isCleanPhraseAct ? (1 - fadeIn) * 5 : Math.sin(t * 1.6) * 2.0 + (1 - fadeIn) * 8;
 
   ctx.save();
@@ -448,7 +448,7 @@ export function drawSpatialLyricAndMicroprint(ctx, state) {
   const engMetrics = ctx.measureText(shown);
   let cnWidth = 0;
   if (hasCn) {
-    ctx.font = `500 15px ${FONTS.ui}`;
+    ctx.font = `500 17px ${FONTS.ui}`;
     cnWidth = ctx.measureText(shownCn).width;
   }
   const contentW = Math.max(engMetrics.width, cnWidth);
@@ -507,25 +507,44 @@ export function drawSpatialLyricAndMicroprint(ctx, state) {
     ctx.fillText(shown, lyricCenterX, baseY + floatY);
 
     if (hasCn) {
-      ctx.font = `500 15px ${FONTS.ui}`;
+      ctx.font = `500 17px ${FONTS.ui}`;
       ctx.shadowBlur = 10;
-      ctx.fillStyle = rgba(PALETTE.silverWhite, 0.88 * alpha);
+      ctx.fillStyle = rgba(PALETTE.silverWhite, 0.90 * alpha);
       ctx.fillText(shownCn, lyricCenterX, cnY + floatY);
     }
     ctx.restore();
   } else {
+    // 无框极轻柔羽暗晕托底（零 shadowBlur，确保叠在暗背景和镜面微倒影上中英字幕清晰锐利）
+    const featherCenterY = (hasCn ? baseY + 13 : baseY) + floatY;
+    const featherRx = Math.min(w * 0.34, contentW * 0.58 + 76);
+    const featherRy = 44;
+    ctx.save();
+    ctx.translate(lyricCenterX, featherCenterY);
+    ctx.scale(featherRx / featherRy, 1);
+    const softBack = ctx.createRadialGradient(0, 0, 4, 0, 0, featherRy);
+    softBack.addColorStop(0.0, `rgba(4, 5, 12, ${(0.42 * alpha).toFixed(3)})`);
+    softBack.addColorStop(0.60, `rgba(4, 5, 12, ${(0.16 * alpha).toFixed(3)})`);
+    softBack.addColorStop(1.0, 'rgba(4, 5, 12, 0)');
+    ctx.fillStyle = softBack;
+    ctx.beginPath();
+    ctx.arc(0, 0, featherRy, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = `rgba(4, 6, 14, ${(0.72 * alpha).toFixed(3)})`;
+    ctx.fillText(shown, lyricCenterX, baseY + floatY + 1.5);
     ctx.fillStyle = rgba(accentHex, 0.22 * alpha);
     ctx.fillText(shown, lyricCenterX, baseY + floatY + 1);
 
-    ctx.fillStyle = rgba(PALETTE.silverWhite, 0.92 * alpha);
+    ctx.fillStyle = rgba(PALETTE.silverWhite, 0.94 * alpha);
     ctx.fillText(shown, lyricCenterX, baseY + floatY);
 
     if (hasCn) {
-      ctx.font = `500 15px ${FONTS.ui}`;
-      ctx.fillStyle = rgba(accentHex, 0.16 * alpha);
-      ctx.fillText(shownCn, lyricCenterX, cnY + floatY + 1);
+      ctx.font = `500 17px ${FONTS.ui}`;
+      ctx.fillStyle = `rgba(4, 6, 14, ${(0.76 * alpha).toFixed(3)})`;
+      ctx.fillText(shownCn, lyricCenterX, cnY + floatY + 1.5);
 
-      ctx.fillStyle = rgba(PALETTE.silverWhite, 0.74 * alpha);
+      ctx.fillStyle = `rgba(220, 228, 240, ${(0.84 * alpha).toFixed(3)})`;
       ctx.fillText(shownCn, lyricCenterX, cnY + floatY);
     }
   }
