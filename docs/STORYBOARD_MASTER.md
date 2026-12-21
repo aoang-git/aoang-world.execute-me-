@@ -85,9 +85,9 @@
 
 > All 8 acts' core visual content is now finalized. Obsolete redesign tasks (Act V–6A V7.1, Scene 7 non-particle redesign, Scene 8 orphaned outro replacement) have been completed and retired from this backlog. Remaining work focuses on **cinema-grade detail polish, cleanup, and final sign-off**:
 
-1. **Phase 1 (Active Next Milestone) — Act I (`00:00–29.74s`) V11 Cinema Polish**:
-   - Detailed execution spec: [docs/ACT1_POLISH_V11_SPEC.md](ACT1_POLISH_V11_SPEC.md)
-   - Scope: Unified single-rail 3D Hermite guide star `✦` physics & C¹/C² inertia (Lead-Lag pull-off, tapered aerodynamic wake, orbiting swirl-condensation landing, velocity-driven optics & micro-spark wake); layered `lighter` luminous stardust + subtle high-speed micro-streaks + Station 2/4 rim-light lift; darkroom vertical rib hints + wet-floor reflection + proximity-lit neon runway + foreground bokeh depth; camera Banking Roll + `16.00s` whip-FOV anticipation & alive holds.
+1. **Phase 1 (Active Next Milestone) — Act I (`00:00–29.74s`) V12.1 Floating Vernier Astrolabe & Particle Conjugation**:
+   - Detailed execution spec: [docs/ACT1_SYNTHESIS_V12_SPEC.md](ACT1_SYNTHESIS_V12_SPEC.md) (V12.1, supersedes archived `ACT1_POLISH_V11_SPEC.md` & `ACT1_POLISH_V11_2_SPEC.md`)
+   - Scope: Lock V12.0 wins (`27.07–29.74s` emerald waveform collapse, chair framing, restrained `focTelemetry`), and upgrade `obsidianAstrolabe.js` with Shot 1 `6.10s` seamless 1→3 ring mitosis & tick ignition, 3 non-nested dual-rail vernier tick rings (parallel floating hold + continuous tick-axis spin vs. 3D symmetric expansion), anticipation + 4°–6° second-order underdamped staggered lock, ring-conjugated particle morphs, and one continuous guide star `✦` across Shots 1–4.
 2. **Phase 2 — Act VII–VIII (`176.88–211.91s`) Final Sign-Off & ED Credits Replacement**:
    - Complete the 5-item verification checklist in [docs/ACT7_TO_8_HONEYCOMB_OUTRO_V2_ENHANCEMENT_SPEC.md](ACT7_TO_8_HONEYCOMB_OUTRO_V2_ENHANCEMENT_SPEC.md) via `<= 10s` overlapping previews.
    - Replace the 3 remaining placeholders (`[CREATOR_NAME_PLACEHOLDER]`, `[CREDITS_PLACEHOLDER_LINE_1]`, `[CREDITS_PLACEHOLDER_LINE_2]`) in `CREDITS_BLOCKS` (`src/components/kit/honeycombOutro.js`).
