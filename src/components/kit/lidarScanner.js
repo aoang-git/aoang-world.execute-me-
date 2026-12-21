@@ -1741,10 +1741,12 @@ function renderLinuxEmbodiedBoot(ctx, w, h, t) {
  *   EIN -> backspace -> DOS -> backspace -> TROIS -> backspace -> NE -> backspace -> FEM -> backspace -> LIU -> backspace -> EXECUTION -> [ENTER]!
  */
 function renderRootAsciiCountdown(ctx, w, h, t, beat) {
-  let step = ASCII_COUNTDOWN_STEPS[ASCII_COUNTDOWN_STEPS.length - 1];
+  let stepIdx = ASCII_COUNTDOWN_STEPS.length - 1;
+  let step = ASCII_COUNTDOWN_STEPS[stepIdx];
   for (let i = 0; i < ASCII_COUNTDOWN_STEPS.length; i++) {
     const s = ASCII_COUNTDOWN_STEPS[i];
     if (t >= s.start && t < s.end) {
+      stepIdx = i;
       step = s;
       break;
     }
@@ -1844,6 +1846,21 @@ function renderRootAsciiCountdown(ctx, w, h, t, beat) {
     ctx.fillText(mode === 'ENTER' ? '\\  [RETURN]' : '\\', leftX + wP + 2, promptY + 2);
   }
 
+  // Stage 5: Subtle 1–2 frame CRT phosphor persistence ghost of previous ASCII word right after switch
+  if (stepIdx > 0 && frac < 0.16) {
+    const prevStep = ASCII_COUNTDOWN_STEPS[stepIdx - 1];
+    const ghostAlpha = (1 - frac / 0.16) * 0.14;
+    if (ghostAlpha > 0.005) {
+      ctx.save();
+      ctx.font = `700 ${fontSize}px ${FONTS.mono}`;
+      ctx.fillStyle = rgba(prevStep.accent, ghostAlpha);
+      for (let gi = 0; gi < Math.min(totalLines, prevStep.lines.length); gi++) {
+        ctx.fillText(prevStep.lines[gi].replace(/\s+$/, ''), blockLeftX + 1, startY + gi * lineH);
+      }
+      ctx.restore();
+    }
+  }
+
   // Render live left-aligned char-by-char ASCII input directly under `root@gemini-body:~#`!
   ctx.font = `700 ${fontSize}px ${FONTS.mono}`;
   let remaining = shownChars;
@@ -1886,6 +1903,12 @@ function renderRootAsciiCountdown(ctx, w, h, t, beat) {
       ctx.fillStyle = rgba(mode === 'BACKSPACE' ? '#FF4668' : mode === 'ENTER' ? '#FFFFFF' : step.accent, 0.98);
       ctx.fillRect(curX, curY + 2, Math.max(8, Math.round(fontSize * 0.52)), Math.round(fontSize * 0.92));
     }
+  }
+
+  // Stage 5: Ultra-subtle dark CRT horizontal scanlines uniting terminal aesthetics with LiDAR optics
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.13)';
+  for (let sy = 0; sy < h; sy += 3) {
+    ctx.fillRect(0, sy, w, 1);
   }
 
   // Horizontal laser-ignition flash on final [RETURN] keystroke right before `162.63s` (`If I can`)!
