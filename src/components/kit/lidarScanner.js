@@ -26,7 +26,10 @@ export const LIDAR_END_T = 177.50;
 const SLOW_SWEEP_DUR = (60 / 130.0) * 2; // 0.923077s (exact 2-beat lockstep @ 130 BPM)
 const ERASE_SWEEP_DUR = (60 / 130.0) * 1.6; // 0.738462s (brisk 10-sweep / 16-beat exact 4-bar erasure -> ends 173.385s)
 const PHASE2_T = LIDAR_START_T + 4 * SLOW_SWEEP_DUR; // 151.3523s (Sweep 5 SLAM lock-in)
-const CHAIR_MOVE_T = 154.00;                         // Huge drum slam (rms=0.953) -> cloud2
+const PHANTOM_ECHO_START_T = 150.08;                 // Subtle non-fullscreen in-cloud range echo (Sweep 3)
+const PHANTOM_ECHO_END_T = 150.24;
+const FLASH2_START_T = 153.90;                       // 100ms sole fullscreen dual-eye NEAR_CLIP flash (blink-swaps into cloud2)
+const CHAIR_MOVE_T = 154.00;                         // Huge drum slam (rms=0.953) -> cloud2 immediately after Flash #2
 const PHASE3A_T = 155.58;                            // Multipath tear start (trimmed 1 sweep for meaty Linux boot)
 const LINUX_BOOT_T = 157.08;                         // 2.00s Embodied Linux reboot + hardware probe + root login
 const LINUX_LOGIN_T = 158.38;                        // 0.70s root login -> seamless persistent shell into ASCII typing
@@ -592,36 +595,55 @@ function drawLaserSweepOptics(ctx, w, h, scanX, waveR, opts = {}) {
     }
   }
 
-  // 2. Volumetric laser scan plane trailing phosphor gradient
+  // 2. Volumetric laser scan plane trailing phosphor gradient (attenuated over dark void, focused on room band)
   if (beamX > -trailWidth && beamX < w + trailWidth) {
-    const leadPad = hyperWipe ? 26 : 10;
+    const leadPad = hyperWipe ? 26 : 9;
+    const bandTop = hyperWipe ? 0 : h * 0.11;
+    const bandBot = hyperWipe ? h : h * 0.94;
     const grad = ctx.createLinearGradient(beamX - trailWidth, 0, beamX + leadPad, 0);
     grad.addColorStop(0.0, rgba(edgeCol, 0));
-    grad.addColorStop(0.55, rgba(edgeCol, (hyperWipe ? 0.14 : isFast ? 0.06 : 0.04) * alpha));
-    grad.addColorStop(0.86, rgba(edgeCol, (hyperWipe ? 0.42 : isFast ? 0.19 : 0.14) * alpha));
-    grad.addColorStop(0.95, rgba(coreCol, (hyperWipe ? 0.88 : isFast ? 0.36 : 0.28) * alpha));
+    grad.addColorStop(0.55, rgba(edgeCol, (hyperWipe ? 0.14 : isFast ? 0.032 : 0.020) * alpha));
+    grad.addColorStop(0.86, rgba(edgeCol, (hyperWipe ? 0.42 : isFast ? 0.105 : 0.072) * alpha));
+    grad.addColorStop(0.95, rgba(coreCol, (hyperWipe ? 0.88 : isFast ? 0.22 : 0.155) * alpha));
     grad.addColorStop(1.0, rgba(edgeCol, 0));
     ctx.fillStyle = grad;
-    ctx.fillRect(beamX - trailWidth, 0, trailWidth + leadPad, h);
+    ctx.fillRect(beamX - trailWidth, bandTop, trailWidth + leadPad, bandBot - bandTop);
+
+    // Soft core-zone reinforcement across the main room elevation band (reduces flat 2D bar feel)
+    if (!hyperWipe) {
+      const midGrad = ctx.createLinearGradient(beamX - trailWidth * 0.55, 0, beamX + 6, 0);
+      midGrad.addColorStop(0.0, rgba(edgeCol, 0));
+      midGrad.addColorStop(0.75, rgba(edgeCol, (isFast ? 0.055 : 0.036) * alpha));
+      midGrad.addColorStop(0.95, rgba(coreCol, (isFast ? 0.11 : 0.075) * alpha));
+      midGrad.addColorStop(1.0, rgba(edgeCol, 0));
+      ctx.fillStyle = midGrad;
+      ctx.fillRect(beamX - trailWidth * 0.55, h * 0.22, trailWidth * 0.55 + 6, h * 0.62);
+    }
 
     // Conical subtle perspective laser rays from bottom-center origin up to leading edge
     const originX = w * 0.5;
     const originY = h * 1.08;
-    ctx.strokeStyle = rgba(edgeCol, (hyperWipe ? 0.26 : 0.11) * alpha);
+    ctx.strokeStyle = rgba(edgeCol, (hyperWipe ? 0.26 : 0.09) * alpha);
     ctx.lineWidth = hyperWipe ? 1.4 : 1.0;
     ctx.beginPath();
     ctx.moveTo(originX, originY);
-    ctx.lineTo(beamX, h * 0.06);
+    ctx.lineTo(beamX, h * 0.08);
     ctx.moveTo(originX, originY);
     ctx.lineTo(beamX, h * 0.52);
     ctx.stroke();
 
-    // Razor-thin leading laser line
-    ctx.strokeStyle = rgba(coreCol, (hyperWipe ? 1.0 : isFast ? 0.85 : 0.72) * alpha);
-    ctx.lineWidth = hyperWipe ? 3.2 : isFast ? 1.8 : 1.4;
+    // Tapered leading laser line (soft top/bottom falloff so it doesn't cut hard across HUD/void)
+    const lineGrad = ctx.createLinearGradient(0, 32, 0, h - 12);
+    lineGrad.addColorStop(0.0, rgba(coreCol, 0));
+    lineGrad.addColorStop(0.14, rgba(coreCol, (hyperWipe ? 0.96 : isFast ? 0.72 : 0.56) * alpha));
+    lineGrad.addColorStop(0.50, rgba(coreCol, (hyperWipe ? 1.0 : isFast ? 0.84 : 0.68) * alpha));
+    lineGrad.addColorStop(0.88, rgba(coreCol, (hyperWipe ? 0.92 : isFast ? 0.68 : 0.52) * alpha));
+    lineGrad.addColorStop(1.0, rgba(coreCol, 0));
+    ctx.strokeStyle = lineGrad;
+    ctx.lineWidth = hyperWipe ? 3.2 : isFast ? 1.7 : 1.35;
     ctx.beginPath();
-    ctx.moveTo(beamX, 42);
-    ctx.lineTo(beamX, h - 18);
+    ctx.moveTo(beamX, 32);
+    ctx.lineTo(beamX, h - 12);
     ctx.stroke();
 
     // Animated range-return tick blips where laser plane intersects cloud objects
@@ -680,23 +702,29 @@ function renderLidarPointCloud(ctx, w, h, cloud, params) {
     baseBrightness = 1.0,
     unscannedDim = 1.0,
     persistenceFloor = 0.58,
+    prevRoomDensity = null,       // Stage 1: sweep-synced previous state (frozen on pu > scanX)
+    prevScatterPx = null,
+    prevTileDropout = null,
+    prevUseScrambleRank = null,
+    prevPersistenceFloor = null,
+    phantomEcho = 0.0,            // Stage 2: subtle non-fullscreen in-cloud range echo (Sweep 3)
     useScrambleRank = false,
-    tileDropout = 0.0,      // 11×7 spatial patch masking for unreadable Sweeps 1–4
+    tileDropout = 0.0,            // 11×7 spatial patch masking for unreadable Sweeps 1–4
     tileSeed = 0,
-    scatterPx = 0.0,        // uncalibrated range-registration scatter jitter (±54 -> 0px)
-    transitionJitter = 0.0, // crisp 0.10s horizontal scanline glitch at 154.00s
-    tearLevel = 0.0,        // multipath interference shear & crimson/amber false returns
-    shockR = -1,            // radial golden-violet stardust shockwave radius (Phase 4B)
+    scatterPx = 0.0,              // uncalibrated range-registration scatter jitter (±56 -> 0px)
+    transitionJitter = 0.0,       // optional horizontal scanline glitch
+    tearLevel = 0.0,              // multipath interference shear & crimson/amber false returns
+    shockR = -1,                  // radial golden-violet stardust shockwave radius (Phase 4B)
     shockStrength = 0.0,
     isFast = false,
     trailWindowOverride = null,
-    uMin = -0.05,           // horizontal window clip for real-time laser-edge swap
+    uMin = -0.05,                 // horizontal window clip for real-time laser-edge swap
     uMax = 1.05,
     leadBoost = 1.0,
-    eraseSweepIdx = -1,     // Phase 5 sweep-synced object erasure (0..9 -> objId 1..10)
+    eraseSweepIdx = -1,           // Phase 5 sweep-synced object erasure (0..9 -> objId 1..10)
     eraseScanX = -1,
-    voidStillness = 0.0,    // 0 -> 1 smooth transition after laser powers down into pure void
-    figureFlicker = 0.0,    // 0 -> 1 unstable holographic point-cloud flicker/dropout on Gemini-chan
+    voidStillness = 0.0,          // 0 -> 1 smooth transition after laser powers down into pure void
+    figureFlicker = 0.0,          // 0 -> 1 unstable holographic point-cloud flicker/dropout on Gemini-chan
   } = params;
 
   const count = cloud.count;
@@ -711,6 +739,10 @@ function renderLidarPointCloud(ctx, w, h, cloud, params) {
   const gDistArr = cloud.groundDist;
   const cDistArr = cloud.centerDist;
   const rankArr = useScrambleRank ? cloud.scrambleRank : cloud.revealRank;
+  const prevRankArr = prevUseScrambleRank !== null
+    ? (prevUseScrambleRank ? cloud.scrambleRank : cloud.revealRank)
+    : rankArr;
+  const hasSweepSplit = prevRoomDensity !== null || prevScatterPx !== null || prevTileDropout !== null;
   const scDxArr = cloud.scatterDx;
   const scDyArr = cloud.scatterDy;
   const seedAArr = cloud.seedA;
@@ -756,8 +788,14 @@ function renderLidarPointCloud(ctx, w, h, cloud, params) {
       }
     }
 
-    // 1. Progressive SLAM accumulation filter per semantic tag
-    let densityCap = roomDensity;
+    // 1. Signed sweep lag behind active laser plane (evaluated first so pu <= scanX vs pu > scanX splits mapping state)
+    const ahead = pu > scanX;
+    let dtSinceHit = scanX - pu;
+    if (dtSinceHit < 0) dtSinceHit += scanSpan;
+
+    // 1b. Progressive SLAM accumulation filter per semantic tag (sweep-synchronized when prev* state provided)
+    const usePrevSide = ahead && hasSweepSplit;
+    let densityCap = (usePrevSide && prevRoomDensity !== null) ? prevRoomDensity : roomDensity;
     if (ptag === 4) {
       densityCap = knockedChairDensity;
     } else if (ptag === 3) {
@@ -767,27 +805,35 @@ function renderLidarPointCloud(ctx, w, h, cloud, params) {
       densityCap = eyeGlow > 0.05 ? 1.0 : figureUpperDensity;
     }
 
+    const ptRank = usePrevSide ? prevRankArr[i] : rankArr[i];
     if (densityCap <= 0.002) continue;
-    if (densityCap < 0.999 && rankArr[i] > densityCap) continue;
+    if (densityCap < 0.999 && ptRank > densityCap) continue;
 
-    // 1b. Spatial 11×7 tile/patch dropout during Sweeps 1–4 so NO recognizable silhouette forms early!
-    if (tileDropout > 0.005) {
+    // 1c. Spatial 11×7 tile/patch dropout (monotonically unlocked right as scanX passes each tile)
+    const effTileDropout = (usePrevSide && prevTileDropout !== null) ? prevTileDropout : tileDropout;
+    let tileH = 1.0;
+    if (effTileDropout > 0.005 || (prevTileDropout !== null && prevTileDropout > 0.005)) {
       const tx = Math.min(10, Math.max(0, (pu * 11) | 0));
       const ty = Math.min(6, Math.max(0, (pv * 7) | 0));
-      const tileH = hash1D(ty * 13 + tx + tileSeed * 97, 6529);
-      if (tileH < tileDropout) continue;
+      tileH = hash1D(ty * 13 + tx + tileSeed * 97, 6529);
+      if (effTileDropout > 0.005 && tileH < effTileDropout) continue;
     }
 
-    // 2. Signed sweep lag behind active laser plane
-    const ahead = pu > scanX;
-    let dtSinceHit = scanX - pu;
-    if (dtSinceHit < 0) dtSinceHit += scanSpan;
-
-    if (ahead && unscannedDim < 0.99) {
-      if (unscannedDim <= 0.02 || rankArr[i] > densityCap * unscannedDim) continue;
+    if (ahead && !hasSweepSplit && unscannedDim < 0.99) {
+      if (unscannedDim <= 0.02 || ptRank > densityCap * unscannedDim) continue;
     }
 
-    // 3. Spatial position + uncalibrated range scatter / transition jitter / multipath tear
+    // Detect points freshly written by the current laser sweep for crisp Hit-Rim reveal flare
+    let justRevealed = 0.0;
+    if (!ahead && hasSweepSplit && dtSinceHit < 0.068) {
+      const wasHiddenByDens = prevRoomDensity !== null && prevRankArr[i] > prevRoomDensity;
+      const wasHiddenByTile = prevTileDropout !== null && prevTileDropout > 0.005 && tileH < prevTileDropout;
+      if (wasHiddenByDens || wasHiddenByTile) {
+        justRevealed = 1 - dtSinceHit / 0.068;
+      }
+    }
+
+    // 3. Spatial position + sweep-synced scatter convergence / transition jitter / multipath tear
     let px = pu * w;
     let py = pv * h;
 
@@ -817,9 +863,25 @@ function renderLidarPointCloud(ctx, w, h, cloud, params) {
       }
     }
 
-    if (scatterPx > 0.05) {
-      px += scDxArr[i] * scatterPx;
-      py += scDyArr[i] * scatterPx * 0.72;
+    let effScatterPx = (usePrevSide && prevScatterPx !== null) ? prevScatterPx : scatterPx;
+    if (!ahead && prevScatterPx !== null && prevScatterPx > scatterPx && dtSinceHit < 0.048) {
+      const settleF = easeOutCubic(clamp(dtSinceHit / 0.048, 0, 1));
+      effScatterPx = lerp(prevScatterPx, scatterPx, settleF);
+    }
+    if (effScatterPx > 0.05) {
+      px += scDxArr[i] * effScatterPx;
+      py += scDyArr[i] * effScatterPx * 0.72;
+    }
+
+    // Subtle localized in-cloud range echo anomaly (replaces duplicate fullscreen Flash #1)
+    let isPhantomEchoPt = false;
+    if (phantomEcho > 0.01 && pu > 0.40 && pu < 0.60 && pv > 0.30 && pv < 0.74) {
+      const echoSeed = hash1D(i * 11 + jitterTick * 23, 6917);
+      if (echoSeed < 0.42 * phantomEcho) {
+        isPhantomEchoPt = true;
+        px += (hash1D(i * 17 + jitterTick * 7, 6949) - 0.5) * 42 * phantomEcho;
+        py += (hash1D(i * 19 + jitterTick * 13, 6971) - 0.5) * 18 * phantomEcho;
+      }
     }
 
     if (transitionJitter > 0.01) {
@@ -887,7 +949,9 @@ function renderLidarPointCloud(ctx, w, h, cloud, params) {
       cb = Math.round(lerp(72, 128, eyeGlow * 0.5));
     }
 
-    let intensity = baseBrightness * (persistenceFloor + trailSpan * trailGlow + 0.26 * waveHit);
+    const effPersist = (usePrevSide && prevPersistenceFloor !== null) ? prevPersistenceFloor : persistenceFloor;
+    const effTrailSpan = Math.max(0.05, 1.0 - effPersist);
+    let intensity = baseBrightness * (effPersist + effTrailSpan * trailGlow + 0.26 * waveHit);
     if (voidStillness > 0.005 && (ptag === 3 || ptag === 1 || ptag === 2)) {
       const breathe = 0.92 + 0.10 * Math.sin(t * 2.6 + twkArr[i]);
       intensity = lerp(intensity, baseBrightness * (0.94 + pw * 0.14) * breathe, voidStillness);
@@ -895,7 +959,7 @@ function renderLidarPointCloud(ctx, w, h, cloud, params) {
     if (figureFlicker > 0.01 && ptag === 3) {
       intensity *= figSparkBoost;
     }
-    if (ahead && unscannedDim < 0.99) {
+    if (ahead && !hasSweepSplit && unscannedDim < 0.99) {
       intensity *= 0.38;
     }
 
@@ -907,7 +971,15 @@ function renderLidarPointCloud(ctx, w, h, cloud, params) {
     let dotH = dotW;
     let useAddPass = false;
 
-    if (eraseEdgeFlash > 0.05) {
+    if (isPhantomEchoPt) {
+      cr = 255;
+      cg = 74;
+      cb = 142;
+      intensity = Math.max(intensity, 1.12 * phantomEcho);
+      dotW = Math.max(dotW, 2.3 + phantomEcho * 1.8);
+      dotH = 1.65;
+      useAddPass = true;
+    } else if (eraseEdgeFlash > 0.05) {
       const ef = clamp(eraseEdgeFlash, 0, 1);
       cr = Math.min(255, lerp(cr, 224, 0.85 * ef));
       cg = Math.min(255, lerp(cg, 252, 0.90 * ef));
@@ -916,14 +988,14 @@ function renderLidarPointCloud(ctx, w, h, cloud, params) {
       dotW = Math.max(dotW, 2.2 + ef * 2.4);
       dotH = 1.45 + ef * 0.55;
       useAddPass = true;
-    } else if (isLeading && !isClimaxFigure && voidStillness < 0.85) {
-      const edgeF = 1 - dtSinceHit / leadWindow;
-      cr = Math.min(255, lerp(cr, 236, 0.72 * edgeF));
-      cg = Math.min(255, lerp(cg, 255, 0.85 * edgeF));
+    } else if ((isLeading || justRevealed > 0.05) && !isClimaxFigure && voidStillness < 0.85) {
+      const edgeF = Math.max(isLeading ? (1 - dtSinceHit / leadWindow) : 0, justRevealed * 0.95);
+      cr = Math.min(255, lerp(cr, 238, 0.78 * edgeF));
+      cg = Math.min(255, lerp(cg, 255, 0.90 * edgeF));
       cb = 255;
-      intensity = Math.max(intensity, 1.15);
-      dotW = pw > 0.32 ? 2.5 + edgeF * 3.8 : 2.1;
-      dotH = 1.50 + edgeF * 0.55;
+      intensity = Math.max(intensity, 1.18 + justRevealed * 0.16);
+      dotW = pw > 0.32 ? 2.5 + edgeF * 4.0 : 2.1 + justRevealed * 1.2;
+      dotH = 1.50 + edgeF * 0.60;
       useAddPass = true;
     } else if (waveHit > 0.25 && !isClimaxFigure) {
       cr = Math.min(255, cr + 68 * waveHit);
@@ -1224,9 +1296,9 @@ function renderPhantomIllusionFlash(ctx, w, h, t, assets, flashId) {
 
   const eyesCloud = compileFlashEyesCloud(assets?.gemini_eyes);
   if (flashId === 2 && eyesCloud) {
-    // Dramatic close-up pressing right into the LiDAR lens across the 80ms flash (153.62s -> 153.70s)
-    const flashProgress = clamp((t - 153.62) / 0.08, 0, 1);
-    const scale = Math.min(w * 0.475, h * 0.85) * lerp(0.985, 1.035, flashProgress);
+    // Dramatic close-up pressing right into the LiDAR lens across the 100ms blink-swap flash (153.90s -> 154.00s)
+    const flashProgress = clamp((t - FLASH2_START_T) / (CHAIR_MOVE_T - FLASH2_START_T), 0, 1);
+    const scale = Math.min(w * 0.475, h * 0.85) * lerp(0.985, 1.045, flashProgress);
     const eyeCy = h * 0.505;
 
     const computeBandShift = (nyVal, isIrisOrCatch) => {
@@ -2476,7 +2548,7 @@ export function renderLidarExecutionScene(ctx, state) {
   const introAlpha = smoothstep(LIDAR_START_T, LIDAR_START_T + 0.05, t);
 
   // ============================================================================================
-  // PHASE 1 (147.66s – 151.352s, Sweeps 1–4): Scrambled & Unreadable Void Cloud + Flash #1
+  // PHASE 1 (147.66s – 151.352s, Sweeps 1–4): Sweep-Synced Mapping + Subtle In-Cloud Echo
   // ============================================================================================
   if (t < PHASE2_T) {
     const elapsed = Math.max(0, t - LIDAR_START_T);
@@ -2485,119 +2557,120 @@ export function renderLidarExecutionScene(ctx, state) {
     const scanX = lerp(-0.15, 1.15, sweepFrac);
     const waveR = sweepFrac * 1.12;
 
-    // Aggressive density holdback + 11×7 tile dropout + uncalibrated ±54->6px range scatter
-    const densBounds = [
-      [0.035, 0.065],
-      [0.065, 0.110],
-      [0.110, 0.175],
-      [0.175, 0.270],
-    ];
-    const tileDropouts = [0.68, 0.54, 0.38, 0.20];
-    const scatterBounds = [
-      [54, 42],
-      [34, 24],
-      [16, 10],
-      [6, 2],
-    ];
-    const currDensity = lerp(densBounds[sweepIdx][0], densBounds[sweepIdx][1], sweepFrac);
-    const tileDropout = tileDropouts[sweepIdx];
-    const scatterPx = lerp(scatterBounds[sweepIdx][0], scatterBounds[sweepIdx][1], sweepFrac);
-    const persistenceFloor = lerp(0.16, 0.38, sweepIdx / 3);
-    const unscannedDim = sweepIdx === 0 ? 0.05 : 1.0;
+    // Stage 1: True sweep-synchronized mapping (pu <= scanX locks into step[sweepIdx+1], pu > scanX freezes at step[sweepIdx])
+    const densSteps = [0.00, 0.065, 0.125, 0.210, 0.320];
+    const dropoutSteps = [0.85, 0.64, 0.44, 0.24, 0.08];
+    const scatterSteps = [56, 42, 26, 13, 4];
+    const persistSteps = [0.16, 0.24, 0.32, 0.40, 0.46];
 
-    // Ultra-brief 80ms Phantom Flash #1 (150.10s – 150.18s)
-    const isFlash1 = t >= 150.10 && t <= 150.18;
+    // Stage 2: Subtle non-fullscreen in-cloud range anomaly during Sweep 3 (replaces duplicate fullscreen Flash #1)
+    const phantomEcho = (t >= PHANTOM_ECHO_START_T && t <= PHANTOM_ECHO_END_T)
+      ? Math.sin(clamp((t - PHANTOM_ECHO_START_T) / (PHANTOM_ECHO_END_T - PHANTOM_ECHO_START_T), 0, 1) * Math.PI)
+      : 0.0;
+
     const ptsCount = renderLidarPointCloud(ctx, w, h, cloud1, {
       t,
       scanX,
       waveR,
-      roomDensity: currDensity,
-      baseBrightness: isFlash1 ? 0.18 : (0.72 + sweepIdx * 0.07) * introAlpha,
-      unscannedDim,
-      persistenceFloor,
+      prevRoomDensity: densSteps[sweepIdx],
+      roomDensity: densSteps[sweepIdx + 1],
+      prevTileDropout: dropoutSteps[sweepIdx],
+      tileDropout: dropoutSteps[sweepIdx + 1],
+      tileSeed: 1, // Fixed tile seed -> monotonic tile reveal right behind the laser beam
+      prevScatterPx: scatterSteps[sweepIdx],
+      scatterPx: scatterSteps[sweepIdx + 1],
+      prevPersistenceFloor: persistSteps[sweepIdx],
+      persistenceFloor: persistSteps[sweepIdx + 1],
+      baseBrightness: lerp(0.76, 0.94, (sweepIdx + sweepFrac) / 4) * introAlpha,
       useScrambleRank: true,
-      tileDropout,
-      tileSeed: sweepIdx + 1,
-      scatterPx,
-      trailWindowOverride: 0.14,
+      prevUseScrambleRank: true,
+      phantomEcho,
+      trailWindowOverride: 0.15,
     });
 
-    if (!isFlash1) {
-      drawLaserSweepOptics(ctx, w, h, scanX, waveR, {
-        alpha: introAlpha * 0.90,
-        isFast: false,
-        t,
-        cloud: null, // keep ticks sparse & mysterious while uncalibrated
-      });
-    } else {
-      renderPhantomIllusionFlash(ctx, w, h, t, assets, 1);
-    }
+    drawLaserSweepOptics(ctx, w, h, scanX, waveR, {
+      alpha: introAlpha * 0.92,
+      isFast: false,
+      t,
+      cloud: sweepIdx >= 1 ? cloud1 : null,
+    });
 
     const punch = easeOutExpo(1 - clamp(sweepFrac * 2.4, 0, 1));
     drawLidarHud(ctx, w, h, {
       scanX,
       rpmLabel: '650',
-      ptsCount: isFlash1 ? 0 : ptsCount,
-      statusLine: isFlash1
-        ? 'ERR: NEAR_CLIP 0.22m'
+      ptsCount,
+      statusLine: phantomEcho > 0.25
+        ? 'WARN // RANGE_ANOMALY'
         : sweepIdx < 3
           ? 'CAL_UNSYNC // RANGE_DRIFT'
           : 'CAL_CONVERGING',
-      statusHex: isFlash1 ? '#FF2A55' : '#40F4FF',
+      statusHex: phantomEcho > 0.25 ? '#FF6CB0' : '#40F4FF',
     });
 
-    if (!isFlash1) {
-      drawLidarBeatStamp(ctx, w, h, {
-        text: 'E X E C U T I O N',
-        sub: `SWEEP_0${sweepIdx + 1} / 12`,
-        alpha: (0.40 + punch * 0.44) * introAlpha,
-        punch,
-        size: 20,
-        accent: '#40F4FF',
-      });
-    }
+    drawLidarBeatStamp(ctx, w, h, {
+      text: 'E X E C U T I O N',
+      sub: `SWEEP_0${sweepIdx + 1} / 12`,
+      alpha: (0.40 + punch * 0.44) * introAlpha,
+      punch,
+      size: 20,
+      accent: '#40F4FF',
+    });
 
     ctx.restore();
     return;
   }
 
   // ============================================================================================
-  // PHASE 2 (151.352s – 156.50s, Sweeps 5–9): Sweep 5 SLAM Lock-In Surge + 154.00s Chair Move!
+  // PHASE 2 (151.352s – 155.58s, Sweeps 5–8+): Sweep-Synced SLAM Lock-In + Blink-Swap Chair Move!
   // ============================================================================================
   if (t < PHASE3A_T) {
     const elapsed = Math.max(0, t - PHASE2_T);
-    const sweepIdx = Math.floor(elapsed / SLOW_SWEEP_DUR); // 0=Sweep5, 1=Sweep6, 2=Sweep7, 3=Sweep8, 4+=Sweep9
+    const sweepIdx = Math.floor(elapsed / SLOW_SWEEP_DUR); // 0=Sweep5, 1=Sweep6, 2=Sweep7, 3=Sweep8
     const sweepFrac = (elapsed - sweepIdx * SLOW_SWEEP_DUR) / SLOW_SWEEP_DUR;
     const scanX = lerp(-0.15, 1.15, sweepFrac);
     const waveR = sweepFrac * 1.12;
 
+    // Stage 2 Plan A: Sole fullscreen dual-eye flash (153.90s – 154.00s) masks cloud1 -> cloud2 blink-swap!
+    const isFlash2 = t >= FLASH2_START_T && t < CHAIR_MOVE_T;
     const afterChairMove = t >= CHAIR_MOVE_T;
     const activeCloud = afterChairMove ? cloud2 : cloud1;
-    // Crisp 0.10s horizontal scanline glitch right on 154.00s drum slam!
-    const transitionJitter = (t >= CHAIR_MOVE_T && t < CHAIR_MOVE_T + 0.10)
-      ? 1 - (t - CHAIR_MOVE_T) / 0.10
-      : 0;
 
-    // Ultra-brief 80ms Phantom Flash #2 (153.62s – 153.70s)
-    const isFlash2 = t >= 153.62 && t <= 153.70;
-
+    let prevDensity = 1.0;
     let currDensity = 1.0;
+    let prevScatterPx = 0;
+    let prevTileDropout = 0;
+    let prevUseScrambleRank = false;
+    let prevPersist = 0.58;
+    let currPersist = 0.58;
     let statusLine = 'OCCUPANCY: 0';
+
     if (sweepIdx === 0) {
-      // Sweep 5 (151.35–152.28s): SLAM LOCK-IN SURGE! First moment room snaps into focus!
-      currDensity = lerp(0.30, 0.68, easeOutCubic(sweepFrac));
+      // Sweep 5 (151.35–152.28s): SLAM LOCK-IN painted directly behind laser (C0-continuous with Sweep 4!)
+      prevDensity = 0.320;
+      currDensity = 0.720;
+      prevScatterPx = 4;
+      prevTileDropout = 0.08;
+      prevUseScrambleRank = true;
+      prevPersist = 0.46;
+      currPersist = 0.56;
       statusLine = 'SLAM_LOCK // CAL_OK';
     } else if (sweepIdx === 1) {
-      // Sweep 6 (152.28–153.20s): Crisp normal empty lab (cloud1)
-      currDensity = lerp(0.68, 0.94, easeOutCubic(sweepFrac));
+      // Sweep 6 (152.28–153.20s): Laser sweeps cloud1 into full razor-sharp density
+      prevDensity = 0.720;
+      currDensity = 0.960;
+      prevPersist = 0.56;
+      currPersist = 0.58;
       statusLine = 'OCCUPANCY: 0';
     } else if (!afterChairMove) {
-      // Sweep 7 pre-154.00s: cloud1 crisp + Flash #2 at 153.62–153.70s
-      currDensity = 0.95;
+      // Sweep 7 pre-154.00s: Full crisp cloud1 -> 153.90–154.00s Flash #2 dual-eye blink-swap
+      prevDensity = 0.960;
+      currDensity = 1.000;
       statusLine = 'OCCUPANCY: 0';
     } else {
-      // 154.00s – 156.50s (Sweeps 8–9): cloud2 dead-center EMPTY wooden chair!
-      currDensity = lerp(0.95, 1.00, clamp((t - CHAIR_MOVE_T) / 0.85, 0, 1));
+      // 154.00s – 155.58s: Blink-swapped cloud2 (chair silently dead-center, zero redundant jitter!)
+      prevDensity = 1.000;
+      currDensity = 1.000;
       statusLine = 'OCCUPANCY: 0 // TARGET_NULL';
     }
 
@@ -2605,10 +2678,18 @@ export function renderLidarExecutionScene(ctx, state) {
       t,
       scanX,
       waveR,
+      prevRoomDensity: prevDensity,
       roomDensity: currDensity,
+      prevScatterPx,
+      scatterPx: 0,
+      prevTileDropout,
+      tileDropout: 0,
+      tileSeed: 1,
+      prevUseScrambleRank,
+      useScrambleRank: false,
+      prevPersistenceFloor: prevPersist,
+      persistenceFloor: currPersist,
       baseBrightness: isFlash2 ? 0.20 : 0.94 + Math.min(0.08, sweepIdx * 0.02),
-      transitionJitter,
-      persistenceFloor: sweepIdx === 0 ? lerp(0.42, 0.58, sweepFrac) : 0.58,
     });
 
     if (!isFlash2) {
