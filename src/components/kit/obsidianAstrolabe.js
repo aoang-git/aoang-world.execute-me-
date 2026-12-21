@@ -1712,14 +1712,18 @@ function evalContinuousGuideStar3D(out3, t, poses, floorWorldY) {
 
   const anc = evalGuideStarAnchors(poses, floorWorldY);
 
-  // Compute exact analytical departure point P0 & tangent velocity V0 at t = 6.10s on Ring 1
-  const dtEps = 0.001;
+  // Compute exact analytical departure point P0, velocity V0 & acceleration A0 at t = 6.10s on Ring 1 (true C² launch!)
+  const dtEps = 0.002;
   evalShot1Ring1Pt(STAR_PT_A, evalShot1StarAngle(6.10), 6.10);
   evalShot1Ring1Pt(STAR_PT_B, evalShot1StarAngle(6.10 - dtEps), 6.10 - dtEps);
+  evalShot1Ring1Pt(out3, evalShot1StarAngle(6.10 - 2 * dtEps), 6.10 - 2 * dtEps);
   const p0x = STAR_PT_A[0], p0y = STAR_PT_A[1], p0z = STAR_PT_A[2];
-  const v0x = (STAR_PT_A[0] - STAR_PT_B[0]) / dtEps;
-  const v0y = (STAR_PT_A[1] - STAR_PT_B[1]) / dtEps;
-  const v0z = (STAR_PT_A[2] - STAR_PT_B[2]) / dtEps;
+  const v0x = (3 * STAR_PT_A[0] - 4 * STAR_PT_B[0] + out3[0]) / (2 * dtEps);
+  const v0y = (3 * STAR_PT_A[1] - 4 * STAR_PT_B[1] + out3[1]) / (2 * dtEps);
+  const v0z = (3 * STAR_PT_A[2] - 4 * STAR_PT_B[2] + out3[2]) / (2 * dtEps);
+  const a0x = (STAR_PT_A[0] - 2 * STAR_PT_B[0] + out3[0]) / (dtEps * dtEps);
+  const a0y = (STAR_PT_A[1] - 2 * STAR_PT_B[1] + out3[1]) / (dtEps * dtEps);
+  const a0z = (STAR_PT_A[2] - 2 * STAR_PT_B[2] + out3[2]) / (dtEps * dtEps);
 
   // Shot 2 hover micro-float helper (fades in smoothly as the spring spiral settles, zeroed by 10.85s)
   const hover2Float = (tt) => {
@@ -1764,30 +1768,39 @@ function evalContinuousGuideStar3D(out3, t, poses, floorWorldY) {
       return out3;
     }
 
-    // Exact C¹ tangent join into the spring helix at tJoin = 7.36s (0° kink, strictly monotonic convex arch)
+    // Exact C² Quintic Hermite launch (6.10s) & join into the spring helix (7.36s): matches position, velocity & acceleration (zero launch jerk!)
     evalHelixPt(tJoin - dtEps, STAR_PT_A);
     evalHelixPt(tJoin + dtEps, STAR_PT_B);
+    evalHelixPt(tJoin, out3);
+    const pJx = out3[0], pJy = out3[1], pJz = out3[2];
     const vJx = (STAR_PT_B[0] - STAR_PT_A[0]) / (2 * dtEps);
     const vJy = (STAR_PT_B[1] - STAR_PT_A[1]) / (2 * dtEps);
     const vJz = (STAR_PT_B[2] - STAR_PT_A[2]) / (2 * dtEps);
-    evalHelixPt(tJoin, STAR_PT_A);
-    const pJx = STAR_PT_A[0], pJy = STAR_PT_A[1], pJz = STAR_PT_A[2];
+    const aJx = (STAR_PT_B[0] - 2 * pJx + STAR_PT_A[0]) / (dtEps * dtEps);
+    const aJy = (STAR_PT_B[1] - 2 * pJy + STAR_PT_A[1]) / (dtEps * dtEps);
+    const aJz = (STAR_PT_B[2] - 2 * pJz + STAR_PT_A[2]) / (dtEps * dtEps);
 
     const dur = tJoin - 6.10;
+    const dur2 = dur * dur;
     const u = clamp((t - 6.10) / dur, 0, 1);
     const u2 = u * u;
     const u3 = u2 * u;
-    const h00 = 2 * u3 - 3 * u2 + 1;
-    const h10 = (u3 - 2 * u2 + u) * dur;
-    const h01 = -2 * u3 + 3 * u2;
-    const h11 = (u3 - u2) * dur;
+    const u4 = u3 * u;
+    const u5 = u4 * u;
+    const q00 = 1 - 10 * u3 + 15 * u4 - 6 * u5;
+    const q10 = (u - 6 * u3 + 8 * u4 - 3 * u5) * dur;
+    const q20 = (0.5 * u2 - 1.5 * u3 + 1.5 * u4 - 0.5 * u5) * dur2;
+    const q01 = 10 * u3 - 15 * u4 + 6 * u5;
+    const q11 = (-4 * u3 + 7 * u4 - 3 * u5) * dur;
+    const q21 = (0.5 * u3 - u4 + 0.5 * u5) * dur2;
 
+    // C²-zero-acceleration arch envelope (sin³ has f=f'=f''=0 at both endpoints!)
     const archEnv = Math.sin(u * Math.PI);
-    const arch2 = archEnv * archEnv;
+    const arch3 = archEnv * archEnv * archEnv;
 
-    out3[0] = h00 * p0x + h10 * v0x + h01 * pJx + h11 * vJx + fl.dx;
-    out3[1] = h00 * p0y + h10 * v0y + h01 * pJy + h11 * vJy - arch2 * 0.42 + fl.dy;
-    out3[2] = h00 * p0z + h10 * v0z + h01 * pJz + h11 * vJz + arch2 * 0.45;
+    out3[0] = q00 * p0x + q10 * v0x + q20 * a0x + q01 * pJx + q11 * vJx + q21 * aJx + fl.dx;
+    out3[1] = q00 * p0y + q10 * v0y + q20 * a0y + q01 * pJy + q11 * vJy + q21 * aJy - arch3 * 0.42 + fl.dy;
+    out3[2] = q00 * p0z + q10 * v0z + q20 * a0z + q01 * pJz + q11 * vJz + q21 * aJz + arch3 * 0.45;
     return out3;
   }
 
