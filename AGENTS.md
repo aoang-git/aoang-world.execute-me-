@@ -1,9 +1,9 @@
 # AGENTS.md — Autonomous Aesthetic & Engineering Constitution (Active)
 
 > This repository is an **art-grade code-rendered MV project** for *world.execute(me);* (Mili, `211.907s`, `130.00 BPM`).
-> **Current Project Status (All 8 Acts Core Content Finalized — Entering Post-Content Cinema Polish Phase)**:
-> - **Active Next Milestone (Phase 1 — Act I V12.1 Floating Vernier Astrolabe & Particle Conjugation)**: Refining Act I (`00:00.00–29.74s`) in `obsidianAstrolabe.js` while locking V12.0 wins (`27.07–29.74s` emerald waveform collapse, chair framing, subtle `focTelemetry`): Shot 1 single-ring seamless 1→3 mitosis & tick ignition at `6.10s`, 3 non-nested dual-rail vernier tick rings (coplanar floating holds + continuous tick-axis spin vs. symmetric 3D expansion), heavy inertial anticipation + 4°–6° second-order underdamped staggered lock, particle-ring kinematic conjugation, and one continuous guide star `✦` across Shots 1–4 per [docs/ACT1_SYNTHESIS_V12_SPEC.md](docs/ACT1_SYNTHESIS_V12_SPEC.md).
-> - **Core Content Finalized (`00:29.74 – 03:31.91`)**: Extended Scene 2 (`lonelyWorkbench.js` + `xyOscilloscope.js` + WebGL1 Fisheye), Act III–IV (`crtNestedSnow.js` + `act34Embodiment.js`), Scene 5A–5C (`neonGenderSwitch.js`, `neonAnamorphicCat.js`, `neonIsolationCorridor.js`), Scene 6A & Solo (`serverCorridorGL.js`, `geminiCosmos3D.js`), Scene 6B (`lidarScanner.js` + V2.0 star-core handoff), and Scenes 7–8 (`honeycombOutro.js` V9.4 / V2.0). Scenes 6B–8 await final preview sign-off & `CREDITS_BLOCKS` placeholder replacement before final cleanup and full-length render approval.
+> **Current Project Status (All 8 Acts Content & Polish Finalized — Pre-Export Housekeeping Only)**:
+> - **All 8 Acts Locked (`00:00.00 – 03:31.91`)**: Act I (`obsidianAstrolabe.js` V12.2: 1→3 floating vernier rings, C² guide-star launch & `16.00s` clean retirement, heavy astrolabe inertia + Euler's Disk settle, sculpted stardust gemstone eyes, smooth `16.00s` horizontal champagne-gold sweep, `27.07–29.74s` emerald oscilloscope wave closing), Extended Scene 2 (`lonelyWorkbench.js` + `xyOscilloscope.js` + WebGL1 Fisheye), Act III–IV (`crtNestedSnow.js` + `act34Embodiment.js` V9.1 unified obsidian-indigo darkroom backdrop & velvet-core silhouette), Scene 5A–5C (`neonGenderSwitch.js`, `neonAnamorphicCat.js`, `neonIsolationCorridor.js`), Scene 6A & Solo (`serverCorridorGL.js`, `geminiCosmos3D.js`), Scene 6B (`lidarScanner.js` + V2.0 star-core handoff), and Scenes 7–8 (`honeycombOutro.js` V9.4 / V2.0). **Zero remaining segment-content redesign plans.**
+> - **Remaining Pre-Export Checklist**: (1) Replace 3 `CREDITS_BLOCKS` placeholders in `src/components/kit/honeycombOutro.js` & final sign-off on Scenes 6B–8; (2) Decide final-cut subtitle preference & clean legacy HUD/dead code (`sim://biped_12dof`, legacy V3 `ACTS` titles, unused `renderFisheyeCrtClimax`); (3) User-approved full-length master export.
 > - **Hard Rule**: Never rush, never batch-rewrite unconfirmed segments at once, and **NEVER presume completion or trigger a full-length MP4 render without explicit user approval.**
 
 ---
@@ -130,8 +130,6 @@
 | :--- | :--- | :---: |
 | [README.md](README.md) | Project overview, current architecture, asset pipeline & CLI quickstart | **Active** |
 | [AGENTS.md](AGENTS.md) | Engineering & aesthetic constitution, camera/polish craft, workflow & doc-sync rules | **Active** |
-| [docs/STORYBOARD_MASTER.md](docs/STORYBOARD_MASTER.md) | Second-by-second master storyboard (`00:00–03:31.91`) & post-content polish backlog | **Active** |
-| [docs/ACT1_POLISH_V11_SPEC.md](docs/ACT1_POLISH_V11_SPEC.md) | Next-phase execution scope & modification guide (Phase 1 Act I V11 + Phase 2–4 roadmap) | **Active** |
+| [docs/STORYBOARD_MASTER.md](docs/STORYBOARD_MASTER.md) | Second-by-second master storyboard (`00:00–03:31.91`) & pre-export housekeeping checklist | **Active** |
 | [docs/KIT.md](docs/KIT.md) | Active Visual Registers (A–H, E retired), kit module map, asset spec & deprecated list | **Active** |
-| [docs/archive/DESIGN_V2_V3.md](docs/archive/DESIGN_V2_V3.md) | Historical V2.0–V3.0 design spec archive | **Archived** |
-| [docs/archive/BENCHMARK_RESEARCH.md](docs/archive/BENCHMARK_RESEARCH.md) | Historical V3.0→V4.0 open-source MV teardown archive | **Archived** |
+| `docs/archive/*` | Completed historical specs (V2–V3 design, benchmark, Act I V11–V12.1, Act V–VIII stage specs) | **Archived** |
