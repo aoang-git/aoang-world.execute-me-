@@ -328,17 +328,40 @@ function evalHeavyAstrolabeFlip(t, tStart, tEnd, delta, weight = 1.0) {
   const inertiaPow = 1.16 + 0.16 * weight;
   const core = smoothstep5(Math.pow(uMove, inertiaPow));
 
-  // 3. Heavy underdamped mechanical detent overshoot + slow rebound
+  // 3. Soft single-axis arrival cushion (hands off cleanly into 2-axis Euler's Disk precession settle)
   let spring = 0;
-  if (u > 0.72) {
-    const ur = clamp((u - 0.72) / 0.28, 0, 1);
-    const freq = lerp(2.05, 1.65, clamp((weight - 0.7) / 0.65, 0, 1));
-    const osc = Math.sin(ur * Math.PI * freq) * Math.exp(-ur * 1.48) * (1 - ur * ur * ur);
-    const overMag = clamp((6.2 + 2.4 * weight) * DEG2RAD, 6.0 * DEG2RAD, 9.4 * DEG2RAD);
-    spring = sgn * (overMag / 0.68) * osc;
+  if (u > 0.74) {
+    const ur = clamp((u - 0.74) / 0.26, 0, 1);
+    const osc = Math.sin(ur * Math.PI) * Math.exp(-ur * 1.35) * (1 - ur * ur);
+    const overMag = clamp((1.6 + 0.8 * weight) * DEG2RAD, 1.6 * DEG2RAD, 2.8 * DEG2RAD);
+    spring = sgn * overMag * osc;
   }
 
   return delta * core + antic + spring;
+}
+
+/**
+ * Low-Amplitude, Low-Frequency Euler's Disk Precession Settle (`evalEulerDiskSettle`):
+ * Models a massive brass astrolabe ring rolling smoothly around its perimeter as it levels out:
+ * - 2-axis circular nutation (`dx = amp * cos(phi)`, `dz = amp * sin(phi)`)
+ * - Smooth C² fade-in right as the main flip approaches flat, followed by a long silky exponential decay
+ * - Subtle natural Euler frequency chirp (`u + 0.16*u²`) staying firmly low-frequency (zero high-freq buzz)
+ */
+function evalEulerDiskSettle(t, tStart, dur, ampDeg, baseHz, phase0, dir = 1) {
+  const dt = t - tStart;
+  if (dt <= 0 || dt >= dur) return { dx: 0, dz: 0, phi: phase0, strength: 0 };
+  const u = clamp(dt / dur, 0, 1);
+  const fadeIn = smoothstep(0, 0.36, dt);
+  const decay = Math.exp(-u * 2.25) * (1 - u * u * u);
+  const env = fadeIn * decay;
+  const amp = ampDeg * DEG2RAD * env;
+  const phi = phase0 + dir * TAU * baseHz * dur * (u + 0.16 * u * u);
+  return {
+    dx: amp * Math.cos(phi),
+    dz: amp * Math.sin(phi),
+    phi,
+    strength: env,
+  };
 }
 
 /**
@@ -1203,11 +1226,12 @@ function evalVernierAstrolabeState(t, emeraldMix) {
       t3Start: 16.08, t3End: 18.24,
       t3Weight: 1.00,
       t3FlipX: 2 * Math.PI, t3FlipZ: 0, t3YawPeak: 0.24,
+      eulerDur: 2.15, eulerAmpDeg: 5.6, eulerHz: 0.56, eulerPhase: 2.2, eulerDir: 1,
       t1TickSpin: 2.8, t2TickSpin: -2.8, t3TickSpin: 4.8,
       isShot1Origin: true,
     },
     {
-      // Ring 2 (Outer Widescreen Champagne-Gold & Pale-Gold Vernier Ring — heaviest moment of inertia)
+      // Ring 2 (Outer Widescreen Champagne-Gold & Pale-Gold Vernier Ring — heaviest moment of inertia & longest Euler's Disk tail)
       id: 1,
       targetCy: 1.06,
       targetRx: 4.32,
@@ -1227,6 +1251,7 @@ function evalVernierAstrolabeState(t, emeraldMix) {
       t3Start: 16.16, t3End: 18.42,
       t3Weight: 1.32,
       t3FlipX: Math.PI, t3FlipZ: 0, t3YawPeak: -0.30,
+      eulerDur: 2.65, eulerAmpDeg: 6.6, eulerHz: 0.44, eulerPhase: 4.1, eulerDir: -1,
       t1TickSpin: -2.4, t2TickSpin: 2.4, t3TickSpin: -3.6,
       isShot1Origin: false,
     },
@@ -1251,6 +1276,7 @@ function evalVernierAstrolabeState(t, emeraldMix) {
       t3Start: 16.00, t3End: 18.08,
       t3Weight: 0.72,
       t3FlipX: -2 * Math.PI, t3FlipZ: 0, t3YawPeak: 0.18,
+      eulerDur: 1.65, eulerAmpDeg: 4.6, eulerHz: 0.72, eulerPhase: 0.4, eulerDir: -1,
       t1TickSpin: 3.2, t2TickSpin: -3.2, t3TickSpin: 5.8,
       isShot1Origin: false,
     },
@@ -1269,9 +1295,10 @@ function evalVernierAstrolabeState(t, emeraldMix) {
     const floatZ = Math.cos((t * TAU) / sp.floatPeriodZ + sp.floatPhase * 1.3) * (1.4 * DEG2RAD) * splitU;
     const floatY = Math.sin((t * TAU) / sp.floatPeriodY + sp.floatPhase * 0.7) * 0.038 * splitU;
 
-    // Heavy tiered astrolabe flips on 16s Rock Drop (T3): massive clutch pullback -> weighty ramp -> cascading mechanical detent lock
+    // Heavy tiered astrolabe flips on 16s Rock Drop (T3) -> seamless lingering low-freq Euler's Disk precession settle into Shot 4
     const flipX = sp.t3FlipX !== 0 ? evalHeavyAstrolabeFlip(t, sp.t3Start, sp.t3End, sp.t3FlipX, sp.t3Weight) : 0;
     const flipZ = sp.t3FlipZ !== 0 ? evalHeavyAstrolabeFlip(t, sp.t3Start, sp.t3End, sp.t3FlipZ, sp.t3Weight) : 0;
+    const euler = evalEulerDiskSettle(t, sp.t3End - 0.34, sp.eulerDur, sp.eulerAmpDeg, sp.eulerHz, sp.eulerPhase, sp.eulerDir);
     const t3U = clamp((t - sp.t3Start) / Math.max(1e-4, sp.t3End - sp.t3Start), 0, 1);
     const t3ObliqueYaw = t >= sp.t3Start && t <= sp.t3End ? Math.sin(t3U * Math.PI) * sp.t3YawPeak : 0;
 
@@ -1279,8 +1306,8 @@ function evalVernierAstrolabeState(t, emeraldMix) {
     const closeYaw = t > 27.07 ? easeInOutCubic(clamp((t - 27.07) / 1.13, 0, 1)) * (idx === 1 ? -0.22 : 0.20) : 0;
 
     // Base coplanar orientation: seamlessly blends from exact Shot 1 ring at t=6.10s to parallel holds
-    const baseTiltX = lerp(shot1TiltX, holdBaseTiltX, splitU) + floatX + flipX;
-    const baseTiltZ = lerp(shot1TiltZ, holdBaseTiltZ, splitU) + floatZ + flipZ;
+    const baseTiltX = lerp(shot1TiltX, holdBaseTiltX, splitU) + floatX + flipX + euler.dx;
+    const baseTiltZ = lerp(shot1TiltZ, holdBaseTiltZ, splitU) + floatZ + flipZ + euler.dz;
     const totalYaw = closeYaw + t3ObliqueYaw;
 
     // Exact Shot 1 bit-for-bit match when totalYaw=0: matRotZ(tiltZ) * matRotX(π/2 + tiltX)
@@ -1314,6 +1341,8 @@ function evalVernierAstrolabeState(t, emeraldMix) {
       tickIgniteU: sp.isShot1Origin ? tickIgniteU : 1.0,
       tickIgniteOrigin: SHOT1_STAR_END_ANG,
       tickPhase,
+      eulerPhi: euler.phi,
+      eulerStrength: euler.strength,
       isShot1Origin: sp.isShot1Origin,
     };
   }
@@ -1468,6 +1497,11 @@ function renderVernierAstrolabePass3D(ctx, cam, astroState, splitZCam, pass, t, 
       if (lockSheen.strength > 0.02) {
         const lockWave = Math.pow(Math.max(0, Math.cos(ang - lockSheen.phase)), 4);
         sheenWave += lockWave * lockSheen.strength * 1.15;
+      }
+      // Subtle rolling brass specular riding the lowest dipping rim during Euler's Disk precession settle
+      if (ring.eulerStrength > 0.01) {
+        const eulerGlint = Math.pow(Math.max(0, Math.cos(ang - ring.eulerPhi)), 5);
+        sheenWave += eulerGlint * ring.eulerStrength * 0.78;
       }
 
       // Enhanced foreground brass-obsidian mass & specular glint as heavy rings sweep close to camera on T3 (16.00–18.45s)
