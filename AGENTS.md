@@ -1,9 +1,9 @@
 # AGENTS.md — Autonomous Aesthetic & Engineering Constitution (Active)
 
 > This repository is an **art-grade code-rendered MV project** for *world.execute(me);* (Mili, `211.907s`, `130.00 BPM`).
-> **Current Project Status (~100% Implemented — Scenes 7–8 V9.4 / V2.0 Enhanced Audited & Awaiting Final User Sign-Off)**:
-> - **Implemented & Locked (`00:00.00 – 02:56.88`)**: Scene 1 (`stardustCorridor.js`), Extended Scene 2 (`lonelyWorkbench.js` + `xyOscilloscope.js` + WebGL1 Fisheye), Act III–IV (`crtNestedSnow.js` + `act34Embodiment.js`), Scene 5A (`neonGenderSwitch.js`), Scene 5B (`neonAnamorphicCat.js`), Scene 5C (`neonIsolationCorridor.js`), Scene 6A (`serverCorridorGL.js` WebGL2), Scene 6A-Solo (`geminiCosmos3D.js`), and Scene 6B core (`lidarScanner.js`).
-> - **Implemented & Preview-Ready (`02:56.88 – 03:31.91`)**: Seamless V2.0 Stardust Vortex Implosion → Dual-Eye Star Core (`176.88–177.50s` in `lidarScanner.js`) handing off into Scene 7 (Love Bridge, `177.50–192.21s`: T3 Star-Core Bloom, converged `particleRing`, 124-cell heart honeycomb, star-sea depth backdrop, top micro-HUD, 4-cue etched love formulas) and Scene 8 (Cinema ED & Finale, `192.21–211.91s`: zero-pollution Stage 2 C² left dock, ED credits roll + `gemini_fullbody` hologram, `EXECUTION.` ECG finale) via `honeycombOutro.js` (V9.4). Awaiting user review of overlapping `<= 10s` previews before lock & any full-length render approval.
+> **Current Project Status (All 8 Acts Core Content Finalized — Entering Post-Content Cinema Polish Phase)**:
+> - **Active Next Milestone (Phase 1 — Act I V11 Polish)**: Refining Act I (`00:00.00–29.74s`) guide star `✦` single-rail physics & inertia, tapered luminous stardust, darkroom architectural depth/reflections/proximity runway, and Banking Roll / 16s whip-FOV camera craft per [docs/ACT1_POLISH_V11_SPEC.md](docs/ACT1_POLISH_V11_SPEC.md).
+> - **Core Content Finalized (`00:29.74 – 03:31.91`)**: Extended Scene 2 (`lonelyWorkbench.js` + `xyOscilloscope.js` + WebGL1 Fisheye), Act III–IV (`crtNestedSnow.js` + `act34Embodiment.js`), Scene 5A–5C (`neonGenderSwitch.js`, `neonAnamorphicCat.js`, `neonIsolationCorridor.js`), Scene 6A & Solo (`serverCorridorGL.js`, `geminiCosmos3D.js`), Scene 6B (`lidarScanner.js` + V2.0 star-core handoff), and Scenes 7–8 (`honeycombOutro.js` V9.4 / V2.0). Scenes 6B–8 await final preview sign-off & `CREDITS_BLOCKS` placeholder replacement before final cleanup and full-length render approval.
 > - **Hard Rule**: Never rush, never batch-rewrite unconfirmed segments at once, and **NEVER presume completion or trigger a full-length MP4 render without explicit user approval.**
 
 ---
@@ -130,7 +130,8 @@
 | :--- | :--- | :---: |
 | [README.md](README.md) | Project overview, current architecture, asset pipeline & CLI quickstart | **Active** |
 | [AGENTS.md](AGENTS.md) | Engineering & aesthetic constitution, camera/polish craft, workflow & doc-sync rules | **Active** |
-| [docs/STORYBOARD_MASTER.md](docs/STORYBOARD_MASTER.md) | Second-by-second master storyboard (`00:00–02:57.50` locked; Scenes 7–8 pending) | **Active** |
-| [docs/KIT.md](docs/KIT.md) | Active Visual Registers (A–G), kit module map, asset spec & deprecated list | **Active** |
+| [docs/STORYBOARD_MASTER.md](docs/STORYBOARD_MASTER.md) | Second-by-second master storyboard (`00:00–03:31.91`) & post-content polish backlog | **Active** |
+| [docs/ACT1_POLISH_V11_SPEC.md](docs/ACT1_POLISH_V11_SPEC.md) | Next-phase execution scope & modification guide (Phase 1 Act I V11 + Phase 2–4 roadmap) | **Active** |
+| [docs/KIT.md](docs/KIT.md) | Active Visual Registers (A–H, E retired), kit module map, asset spec & deprecated list | **Active** |
 | [docs/archive/DESIGN_V2_V3.md](docs/archive/DESIGN_V2_V3.md) | Historical V2.0–V3.0 design spec archive | **Archived** |
 | [docs/archive/BENCHMARK_RESEARCH.md](docs/archive/BENCHMARK_RESEARCH.md) | Historical V3.0→V4.0 open-source MV teardown archive | **Archived** |

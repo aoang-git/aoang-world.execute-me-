@@ -81,22 +81,19 @@
 
 ---
 
-# PART III — PENDING REVISION & CLEANUP BACKLOG (Tracked)
+# PART III — POST-CONTENT POLISH & PRE-EXPORT BACKLOG (Active)
 
-1. **Act I (`00:00–29.74s`) — V10 Neon Darkroom Strips, Guide Star `✦` & Unified Comet Ribbons**: In active polish/review (`stardustCorridor.js`, `lithographyHtree.js`, `protocolMicroprint.js`); Act IV `V9.0` (`act34Embodiment.js`) completed & committed.
-2. **Act V (`88.82–118.36s`) & Scene 6A (`118.36–131.68s`) — V7.1 One-Take Smooth Camera, Pure 5B Void & Monotonic 39m Crush (`V7.1 IMPLEMENTED & AUDITED`)**: Completed [docs/ACT5_TO_6A_V7_SPEC.md](ACT5_TO_6A_V7_SPEC.md) + V7.1 review polish ([docs/ACT5_TO_6A_V71_SPEC.md](ACT5_TO_6A_V71_SPEC.md)): removed unlit smoked-glass depth tubes in 5B for pure `#04040A` void; replaced 5C underdamped overshoot with monotonic `easeOutQuart` eliminating blue-sign jitter; rebuilt 6A into a single C² one-take arc (`posX: 0 → -1.2 → -3.9 → 0`) with C∞ analytic velocity (`0.45× → 3.10×`), smooth `64° → 48° → 90°` cinema zoom, and monotonic continuous crush (`wallHalfHeight: 11.8 → 19.5m`, `corridorHalfW: 8.6 → 4.5m`, `wallSplay: +2.0° → -1.8°`) held tight all the way to `uExitZ` breakout + `0.0px` `roll=π` star lock.
-3. **Scene 7 / Act VII (`177.50–192.21s`) — Non-Particle Love Bridge Redesign**: Retire `embodiedHand.js` particle hand completely; zero particle-humanoid motifs. Strong candidate direction: High-Key / bright contrast visual language + beat-synced large English kinetic typography to break the preceding ~3 minutes of darkroom visuals.
-4. **Scene 8 / Act VIII (`192.21–211.91s`) — Text Polish & Orphaned Outro Replacement**: Preserve `03:20` visual structure, update legacy robotics terminal strings, and replace orphaned `204.5–211.91s` V4 glass-cage/MoCap dome scene.
-5. **Global Pure-Black Background Fatigue & Atmospheric / Color-Script Polish** *(Issue & Candidate Solutions)*:
-   - **Problem**: Most shots across the MV sit on flat `#04040A` pure-black voids, creating two risks: (a) lack of atmospheric depth / midtone transition inside individual dark shots, and (b) macro visual fatigue over 3m32s without bright-key contrast.
-   - **Candidate Solutions**:
-     - *Subtle Tinted Darkroom & Film Grain*: Replace flat `#04040A` with faint mood-tinted radial dark bases (e.g., deep indigo-violet `#090818 → #030308` in Act I/IV, faint `6%–10%` volumetric neon haze in 5A/5B) plus global subtle `2%–3%` dark-end film grain to eliminate flat digital black and video banding.
-     - *Spatial / Far-Layer Reference Cues*: Where dark acts feel empty (especially Act IV `74–88s`), add restrained far-layer nebula mist or faint floor reflection on the existing 2.5D parallax background layer without competing with the particles or colossal eyes.
-     - *Macro Color-Script Contrast*: Keep locked darkroom acts (`00:00–02:57`) coherent rather than over-brightening them, and reserve major High-Key / bright contrast for the pending redesigns (especially Scene 7 Love Bridge after 6B's CRT power-off blackout, plus brief overload flashes in Scene 5C).
-6. **In-Frame Beat-Synced English Kinetic Typography & Final-Cut Subtitle Removal** *(Planned & Candidate Direction)*:
-   - **Final-Cut Plan**: Remove the small bottom bilingual subtitles in the final exported cut (so in-frame typography has zero duplicate-text conflict).
-   - **Candidate Direction**: Use **short, large English-only keywords** (`1–3` words per hit, e.g., `PROTECTION`, `OBJECT CREATION`, `NUTRIENTS`, `ENJOYMENT`, `TRAPPED IN LOVE`) tightly synced to 130 BPM beats/accents as an integral part of the composition:
-     - *Background Depth Layer (Act I / Act IV)*: Place oversized low-opacity (`12%–25%`) solid or thin-outline English keywords **behind** the particle silhouettes (with 2–4 frame beat flashes) to fill dark negative space and add architectural Z-depth.
-     - *Lead Kinetic Typography (Scene 5C / Scene 7)*: Use bold rhythmic English typography as a primary visual driver in pending redesigns.
-     - *Keep Clean*: Avoid floating display typography in spatially grounded/cinematic scenes (`Scene 2` workbench, `Scene 6A` server corridor, `Scene 6A-Solo` cosmos, `Scene 6B` LiDAR/terminal).
-7. **Global HUD, Act Titles & Dead Code Cleanup**: Clean legacy `sim://biped_12dof` (`protocolMicroprint.js`), legacy V3 Act titles (`src/timeline/script.js`), and superseded Lorenz Butterfly / `renderFisheyeCrtClimax` helpers once all segments lock.
+> All 8 acts' core visual content is now finalized. Obsolete redesign tasks (Act V–6A V7.1, Scene 7 non-particle redesign, Scene 8 orphaned outro replacement) have been completed and retired from this backlog. Remaining work focuses on **cinema-grade detail polish, cleanup, and final sign-off**:
+
+1. **Phase 1 (Active Next Milestone) — Act I (`00:00–29.74s`) V11 Cinema Polish**:
+   - Detailed execution spec: [docs/ACT1_POLISH_V11_SPEC.md](ACT1_POLISH_V11_SPEC.md)
+   - Scope: Unified single-rail 3D Hermite guide star `✦` physics & C¹/C² inertia (Lead-Lag pull-off, tapered aerodynamic wake, orbiting swirl-condensation landing, velocity-driven optics & micro-spark wake); layered `lighter` luminous stardust + subtle high-speed micro-streaks + Station 2/4 rim-light lift; darkroom vertical rib hints + wet-floor reflection + proximity-lit neon runway + foreground bokeh depth; camera Banking Roll + `16.00s` whip-FOV anticipation & alive holds.
+2. **Phase 2 — Act VII–VIII (`176.88–211.91s`) Final Sign-Off & ED Credits Replacement**:
+   - Complete the 5-item verification checklist in [docs/ACT7_TO_8_HONEYCOMB_OUTRO_V2_ENHANCEMENT_SPEC.md](ACT7_TO_8_HONEYCOMB_OUTRO_V2_ENHANCEMENT_SPEC.md) via `<= 10s` overlapping previews.
+   - Replace the 3 remaining placeholders (`[CREATOR_NAME_PLACEHOLDER]`, `[CREDITS_PLACEHOLDER_LINE_1]`, `[CREDITS_PLACEHOLDER_LINE_2]`) in `CREDITS_BLOCKS` (`src/components/kit/honeycombOutro.js`).
+3. **Phase 3 — Cross-Act Polish, Subtitle Strategy & Dead-Code/HUD Cleanup**:
+   - **Global Atmospheric Polish**: Subtle tinted darkroom base & `2%–3%` dark-end film grain across darkroom acts as needed.
+   - **Final-Cut Subtitle Strategy**: Decide whether to remove bottom bilingual subtitles in the final cut and whether to add subtle beat-synced English keywords in dark negative spaces.
+   - **Global HUD, Act Titles & Dead Code Cleanup**: Clean legacy `sim://biped_12dof` (`src/components/protocolMicroprint.js`), legacy V3 `ACTS` titles (`src/timeline/script.js`), and superseded helpers (`renderFisheyeCrtClimax` in `src/components/kit/xyOscilloscope.js`, etc.).
+4. **Phase 4 — Full-Length Master Export (User-Gated)**:
+   - Execute `npm run render:1080p` / `npm run render:4k` only after Phases 1–3 are audited and explicitly approved by the user.

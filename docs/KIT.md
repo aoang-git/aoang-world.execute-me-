@@ -1,6 +1,6 @@
 # KIT.md — Active Art × Code Symbiosis Visual & Engineering Handbook
 
-This handbook documents the **active visual registers, rendering kits, deterministic asset extraction pipeline, and deprecated modules** currently used in the repository. It serves as the practical technical reference when designing and building the remaining segments (Scenes 7 & 8).
+This handbook documents the **active visual registers, rendering kits, deterministic asset extraction pipeline, and deprecated modules** currently used in the repository. It serves as the practical technical reference during cinema polish (starting with Act I V11), pre-export cleanup, and final verification across all 8 acts.
 
 ---
 
@@ -88,4 +88,4 @@ npm run render:preview -- --start 177.5 --duration 10 --out output/renders/previ
 npm run render:preview -- --start 184.5 --duration 8 --out output/renders/preview_scene7_p2.mp4
 ```
 
-**Hard Gate**: Full-length 1080p60/4K60 master export is **strictly prohibited** until Scenes 7 & 8 are redesigned, audited, and explicitly approved by the user.
+**Hard Gate**: Full-length 1080p60/4K60 master export is **strictly prohibited** until all active polish milestones (starting with Act I V11), credits/HUD cleanup, and final preview audits are explicitly approved by the user.
