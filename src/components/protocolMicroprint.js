@@ -6,7 +6,7 @@
  */
 
 import { PALETTE, FONTS, rgba } from '../engine/theme.js';
-import { clamp, easeInOutCubic, easeOutCubic, hash1D, lerp, TAU } from '../engine/math.js';
+import { clamp, easeInOutCubic, easeOutCubic, hash1D, lerp, smoothstep, TAU } from '../engine/math.js';
 import { stampGlow } from './opticalDarkroom.js';
 import { getAct56PlateWindow } from './motifs/tactileAndKinematics.js';
 
@@ -26,14 +26,19 @@ export function drawMinimalDarkroomHeader(ctx, w, act, beat, state = null) {
   if (t >= 147.66) {
     return;
   }
-  // 0.00s ~ 6.10s 第一幕首镜纯净留白态、207.8s 后终局 CRT 合闸态、56.75–72.70s 鱼眼 CRT 与递归嵌套雪花长镜头段、Act VI 纯享星空双子宇宙段 (133.15–147.66s) 及语域 B 全屏三墨冲击板帧隐藏顶栏，保持纯粹电影感
+  // Act I 平滑冷启进场 (00.50–02.00s) + Act I 末段平滑淡出避让 Scene 2 绿磷示波器特写 (28.50–29.60s 淡出，31.80–33.20s 随拉远回归)、207.8s 后终局 CRT 合闸态、56.75–72.70s 鱼眼 CRT 与递归嵌套雪花长镜头段、Act VI 纯享星空双子宇宙段 (133.15–147.66s) 及语域 B 全屏三墨冲击板帧隐藏顶栏
+  const act1ScopeYield = t >= 28.50 && t < 31.80
+    ? 1 - smoothstep(28.50, 29.60, t)
+    : t >= 31.80 && t < 33.20
+      ? smoothstep(31.80, 33.20, t)
+      : 1;
   const fisheyeDim = t >= 56.75 && t < 72.70
     ? clamp((57.30 - t) / 0.55, 0, 1)
     : t >= 72.70 && t < 73.35
       ? clamp((t - 72.70) / 0.65, 0, 1)
       : 1;
   const cosmosPureDim = t >= 132.75 && t < 147.66 ? clamp((133.25 - t) / 0.50, 0, 1) : 1;
-  const headerReveal = clamp((t - 6.10) / 0.55, 0, 1) * clamp((208.0 - t) / 0.8, 0, 1) * fisheyeDim * cosmosPureDim;
+  const headerReveal = smoothstep(0.50, 2.00, t) * act1ScopeYield * clamp((208.0 - t) / 0.8, 0, 1) * fisheyeDim * cosmosPureDim;
   if (headerReveal <= 0.01) return;
   if (isAnyPrintPlateActive(t)) {
     return;
