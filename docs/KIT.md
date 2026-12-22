@@ -1,6 +1,6 @@
 # KIT.md — Active Art × Code Symbiosis Visual & Engineering Handbook
 
-This handbook documents the **active visual registers, rendering kits, deterministic asset extraction pipeline, and deprecated modules** currently used in the repository. It serves as the practical technical reference during cinema polish (starting with Act I V11), pre-export cleanup, and final verification across all 8 acts.
+This handbook documents the **active visual registers, rendering kits, deterministic asset extraction pipeline, and deprecated modules** currently used in the repository. It serves as the practical technical reference for maintenance, optional legacy cleanup, and reproducible local rendering across all 8 locked acts.
 
 ---
 
@@ -22,7 +22,7 @@ Every scene across the full `00:00.00 – 03:31.91` runtime belongs to one of **
 ### Shared Infrastructure
 - **Master Scheduler**: `src/scenes/index.js` (`renderMasterFrame`)
 - **Darkroom Backdrop & Post-FX**: `src/components/opticalDarkroom.js` (pre-baked additive glow sprites, film grain, vignette, glitch, CRT collapse)
-- **Timeline & Spatial Lyrics**: `src/timeline/script.js` (8 Acts, 50 calibrated `LYRIC_CUES`), `src/components/protocolMicroprint.js` (top micro-waveform bar + 4 non-intrusive microprint carriers)
+- **Timeline & Spatial Lyrics**: `src/timeline/script.js` (8 Acts, 50 calibrated `LYRIC_CUES`), `src/components/protocolMicroprint.js` (English-only subtitles, `59.38–88.74s` kinetic spatial lyrics, suppressed redundant bottom lyrics in the neon corridor, legacy microprint suppressed from `147.66s` onward)
 - **Asset Loader**: `src/engine/assets.js` (manifest-driven zero-404 preloader with graceful procedural fallbacks)
 
 ---
@@ -42,7 +42,7 @@ Every scene across the full `00:00.00 – 03:31.91` runtime belongs to one of **
 
 ## 3. Canonical Assets & Deterministic Extraction Pipeline
 
-All canonical artwork sources live in `assets/concepts/`; all deterministic extracted outputs live in `src/assets/extracted/` and are indexed by `src/assets/extracted/manifest.json` (currently **22 JSON assets**, plus 2 binary motion-cloud caches and 3 direct-loaded concept images).
+All canonical artwork sources live in `assets/concepts/`; all deterministic extracted outputs live in `src/assets/extracted/` and are indexed by `src/assets/extracted/manifest.json` (currently **22 JSON assets**, plus 2 binary motion-cloud caches and **6 direct-loaded concept images**).
 
 ### Extraction Scripts (`scripts/`)
 | Script | CLI / Usage | Outputs Produced |
@@ -55,8 +55,9 @@ All canonical artwork sources live in `assets/concepts/`; all deterministic extr
 - **Bucket Layout**: `0..599` Left Eye (`#FF3E9D`), `600..1199` Right Eye (`#FFC94A`), `1200..1799` Star Flare Peaks (`✦`), `1800..23999` Hilbert-sorted Rim/Body Particles (Sobel edge + luminance weighted Efraimidis-Spirakis sampling).
 - **Direct-Loaded Raster Artworks** (loaded by `src/engine/assets.js` alongside JSON clouds):
   - `assets/concepts/gemini_fisheye_crt.jpg` → Scene 2D WebGL1 fisheye CRT reveal
+  - `assets/concepts/Generated Image December 20, 2026 - 12_46AM.png` → Unified close-up & recursive CRT bezel (`crt_bezel_closeup_img` / `crt_bezel_nested_img`, fallback `crt_bezel_closeup.png`)
   - `assets/concepts/neon_gemini_female.png` & `neon_gemini_male.png` → Scene 5A darkroom neon standees
-  - `assets/concepts/music_image.png` (`music_image`) → Act VII–VIII V9.3 Honeycomb Matrix primary rotating cover artwork (`SPIN_AVATAR_DISC = true`, `coverSpinSpeed = 0.6`) + deterministic 48×48 hue-bucket palette extraction
+  - `assets/concepts/music_image.png` (`music_image`) → Act VII–VIII V9.4 Honeycomb Matrix primary rotating cover artwork (`SPIN_AVATAR_DISC = true`, 1 full revolution with C² inertial slowdown settling upright at `206.20s`) + deterministic 48×48 hue-bucket palette extraction
   - `assets/concepts/honeycomb_avatar.png` (`honeycomb_avatar`) → Fallback upright avatar crop
 
 ---
@@ -88,4 +89,4 @@ npm run render:preview -- --start 177.5 --duration 10 --out output/renders/previ
 npm run render:preview -- --start 184.5 --duration 8 --out output/renders/preview_scene7_p2.mp4
 ```
 
-**Hard Gate**: Full-length 1080p60/4K60 master export is **strictly prohibited** until all active polish milestones (starting with Act I V11), credits/HUD cleanup, and final preview audits are explicitly approved by the user.
+**Hard Gate**: Any new full-length 1080p60/4K60 re-export still requires explicit user approval after inspecting affected segments and preview slices.
