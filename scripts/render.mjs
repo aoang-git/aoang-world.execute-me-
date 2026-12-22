@@ -20,10 +20,38 @@ import { startServer, findAudioFile, PROJECT_ROOT } from './dev-server.mjs';
 import { findLocalBrowser } from './chrome-finder.mjs';
 
 const PRESETS = {
-  preview: { width: 1280, height: 720, fps: 30, crf: 20, preset: 'veryfast' },
-  '1080p60': { width: 1920, height: 1080, fps: 60, crf: 16, preset: 'medium' },
-  '4k60': { width: 3840, height: 2160, fps: 60, crf: 14, preset: 'slow' },
+  preview: { width: 1280, height: 720, fps: 30, crf: 20, cq: 22, preset: 'veryfast' },
+  '1080p60': { width: 1920, height: 1080, fps: 60, crf: 16, cq: 17, preset: 'medium' },
+  '4k60': { width: 3840, height: 2160, fps: 60, crf: 14, cq: 15, preset: 'slow' },
 };
+
+function buildVideoCodecArgs(opts, threads = 2) {
+  if (opts.hw === 'nvenc') {
+    return [
+      '-c:v', 'h264_nvenc',
+      '-preset', 'p7',
+      '-rc', 'vbr',
+      '-cq', String(opts.cq),
+      '-b:v', '0',
+      '-pix_fmt', 'yuv420p',
+      '-colorspace', 'bt709',
+      '-color_primaries', 'bt709',
+      '-color_trc', 'bt709',
+      '-color_range', 'tv',
+    ];
+  }
+  return [
+    '-c:v', 'libx264',
+    '-preset', opts.x264Preset,
+    '-crf', String(opts.crf),
+    ...(threads > 0 ? ['-threads', String(threads)] : []),
+    '-pix_fmt', 'yuv420p',
+    '-colorspace', 'bt709',
+    '-color_primaries', 'bt709',
+    '-color_trc', 'bt709',
+    '-color_range', 'tv',
+  ];
+}
 
 function parseArgs(argv) {
   const raw = {};
@@ -51,6 +79,8 @@ function parseArgs(argv) {
     height: raw.h ? parseInt(raw.h, 10) : base.height,
     fps: raw.fps ? parseInt(raw.fps, 10) : base.fps,
     crf: raw.crf ? parseInt(raw.crf, 10) : base.crf,
+    cq: raw.cq ? parseInt(raw.cq, 10) : base.cq,
+    hw: raw.hw === 'nvenc' ? 'nvenc' : 'cpu',
     x264Preset: raw['x264-preset'] || base.preset,
     mode: raw.mode === 'png' ? 'png' : 'raw',
     workers: raw.workers ? Math.max(1, parseInt(raw.workers, 10)) : defaultWorkers,
@@ -206,13 +236,11 @@ async function renderSinglePng({ browser, baseUrl, opts, audio, startFrame, endF
   ];
   if (audio) ffArgs.push('-ss', String(opts.startSec), '-i', audio.fullPath);
   ffArgs.push(
-    '-c:v', 'libx264',
-    '-preset', opts.x264Preset,
-    '-crf', String(opts.crf),
-    '-pix_fmt', 'yuv420p',
+    '-vf', 'scale=in_range=full:out_color_matrix=bt709:out_range=tv',
+    ...buildVideoCodecArgs(opts, 0),
     '-movflags', '+faststart',
   );
-  if (audio) ffArgs.push('-c:a', 'aac', '-b:a', '320k', '-shortest');
+  if (audio) ffArgs.push('-c:a', 'aac', '-b:a', '320k', '-ar', '48000', '-shortest');
   ffArgs.push(opts.outFile);
 
   const ff = spawn(ffmpegPath, ffArgs, { stdio: ['pipe', 'ignore', 'pipe'] });
